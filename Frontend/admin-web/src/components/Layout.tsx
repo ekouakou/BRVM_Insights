@@ -56,6 +56,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
     section: 'Entreprises',
     items: [
       { to: '/company', label: 'Tableau de bord entreprise' },
+      { to: '/company-report', label: 'Bulletin & analyse entreprise' },
       { to: '/fundamentals', label: 'Fondamentaux', highlight: true },
       { to: '/volume-ranking', label: 'Classements' },
       { to: '/screener', label: 'Screener' },

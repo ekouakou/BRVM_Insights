@@ -13,6 +13,7 @@ import { Login } from './pages/Login'
 // l'utilisateur n'a pas cliqué sur l'écran correspondant.
 const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })))
 const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard').then((m) => ({ default: m.CompanyDashboard })))
+const CompanyReport = lazy(() => import('./pages/CompanyReport').then((m) => ({ default: m.CompanyReport })))
 const Quotes = lazy(() => import('./pages/Quotes').then((m) => ({ default: m.Quotes })))
 const Sync = lazy(() => import('./pages/Sync').then((m) => ({ default: m.Sync })))
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<Protected><Overview /></Protected>} />
         <Route path="/company" element={<Protected><CompanyDashboard /></Protected>} />
+        <Route path="/company-report" element={<Protected><CompanyReport /></Protected>} />
         <Route path="/quotes" element={<Protected><Quotes /></Protected>} />
         <Route path="/volume-ranking" element={<Protected><VolumeRanking /></Protected>} />
         <Route path="/sync" element={<Protected><Sync /></Protected>} />
