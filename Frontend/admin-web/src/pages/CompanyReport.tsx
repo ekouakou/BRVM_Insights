@@ -14,10 +14,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-// jsPDF/jspdf-autotable/html2canvas ne sont utilisés que par exportPdf() —
-// importés dynamiquement à l'intérieur de cette fonction (voir plus bas)
+// jsPDF/jspdf-autotable/html2canvas-pro ne sont utilisés que par exportPdf()
+// — importés dynamiquement à l'intérieur de cette fonction (voir plus bas)
 // pour rester dans un chunk séparé, chargé seulement au clic sur le
 // bouton d'export plutôt qu'alourdissant le chargement initial de l'écran.
+// Le fork -pro (pas le html2canvas original) est nécessaire : Tailwind v4
+// génère ses couleurs en oklch()/color-mix(), que html2canvas d'origine ne
+// sait pas parser (il lève une erreur silencieuse côté console, le bouton
+// semble alors ne "rien faire").
 import type jsPDF from 'jspdf'
 import type { CellHookData } from 'jspdf-autotable'
 import { callApi } from '../lib/apiClient'
@@ -166,6 +170,8 @@ export function CompanyReport() {
   const [startDate, setStartDate] = useState(daysAgoIso(30))
   const [endDate, setEndDate] = useState(todayIso())
   const [benchmarkCode, setBenchmarkCode] = useState('BRVM-COMPOSITE')
+  const [pdfExporting, setPdfExporting] = useState(false)
+  const [pdfError, setPdfError] = useState<string | null>(null)
 
   const periodEnabled = !!companyId && startDate <= endDate
 
@@ -450,10 +456,13 @@ export function CompanyReport() {
 
   async function exportPdf() {
     if (!selectedCompany) return
+    setPdfError(null)
+    setPdfExporting(true)
+    try {
     const [{ default: jsPDFCtor }, { default: autoTable }, { default: html2canvas }] = await Promise.all([
       import('jspdf'),
       import('jspdf-autotable'),
-      import('html2canvas'),
+      import('html2canvas-pro'),
     ])
     const doc = new jsPDFCtor()
     doc.setProperties({ title: `Bulletin ${selectedCompany.symbol} ${startDate} au ${endDate}`, author: 'BRVM Insights' })
@@ -631,6 +640,12 @@ export function CompanyReport() {
     }
 
     doc.save(`bulletin_${selectedCompany.symbol}_${startDate}_${endDate}.pdf`)
+    } catch (err) {
+      console.error('Échec de la génération du PDF', err)
+      setPdfError(err instanceof Error ? err.message : 'Échec de la génération du PDF (voir la console du navigateur pour le détail).')
+    } finally {
+      setPdfExporting(false)
+    }
   }
 
   return (
@@ -710,9 +725,11 @@ export function CompanyReport() {
             </div>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={exportMarkdown}>Exporter en Markdown</Button>
-              <Button onClick={exportPdf}>Exporter en PDF</Button>
+              <Button onClick={exportPdf} disabled={pdfExporting}>{pdfExporting ? 'Génération du PDF…' : 'Exporter en PDF'}</Button>
             </div>
           </div>
+
+          {pdfError && <ErrorState message={`Export PDF échoué : ${pdfError}`} />}
 
           {(ohlcQuery.isLoading || performanceRankingQuery.isLoading) && <LoadingState label="Chargement du bulletin…" />}
           {ohlcQuery.error && <ErrorState message={(ohlcQuery.error as Error).message} />}
