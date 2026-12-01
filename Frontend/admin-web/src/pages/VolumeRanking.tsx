@@ -14,6 +14,26 @@ function fmt(n: string | number | null | undefined, digits = 0): string {
   return fmtDecimal(n, digits)
 }
 
+type PerfDisplayMode = 'both' | 'gainers' | 'losers'
+
+/**
+ * Filtre et trie le classement par performance selon le mode choisi — même
+ * convention que le Bulletin Officiel de la Cote (« Plus fortes hausses »
+ * triées de la plus forte à la plus faible, « Plus fortes baisses » triées
+ * de la plus forte baisse à la plus faible, donc dans le sens opposé).
+ * Les entreprises sans cotation sur la période (variation_percent null)
+ * ou à variation exactement nulle n'apparaissent que dans « Les deux ».
+ */
+function filterPerfRows(rows: PerformanceRankingRow[], mode: PerfDisplayMode): PerformanceRankingRow[] {
+  if (mode === 'gainers') {
+    return rows.filter((r) => r.variation_percent !== null && r.variation_percent > 0).sort((a, b) => b.variation_percent! - a.variation_percent!)
+  }
+  if (mode === 'losers') {
+    return rows.filter((r) => r.variation_percent !== null && r.variation_percent < 0).sort((a, b) => a.variation_percent! - b.variation_percent!)
+  }
+  return rows
+}
+
 /** Médaille pour le podium (top 3), sinon le rang brut. */
 function RankBadge({ rank }: { rank: number }) {
   const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : null
@@ -51,6 +71,7 @@ export function VolumeRanking() {
   const [endDate, setEndDate] = useState(todayIso())
   const [volumeSelected, setVolumeSelected] = useState<number[]>([])
   const [perfSelected, setPerfSelected] = useState<number[]>([])
+  const [perfDisplayMode, setPerfDisplayMode] = useState<PerfDisplayMode>('both')
 
   // Calendrier de bourse réel (marché entier, pas par entreprise) pour fixer
   // par défaut la période sur les 3 derniers jours de cotation — voir
@@ -104,7 +125,8 @@ export function VolumeRanking() {
   const volumeChartData = volumeRows.map((r) => ({ symbol: r.symbol, volume: r.total_volume }))
 
   const perfRows = perfQuery.data ?? []
-  const perfChartData = perfRows
+  const displayedPerfRows = filterPerfRows(perfRows, perfDisplayMode)
+  const perfChartData = displayedPerfRows
     .filter((r) => r.variation_percent !== null)
     .map((r) => ({ symbol: r.symbol, variation: r.variation_percent as number }))
 
@@ -329,16 +351,27 @@ export function VolumeRanking() {
               uniquement sur le cours.
             </p>
             <p>
-              <strong>Comment lire le tableau.</strong> La performance = (dernier cours de clôture de la période −
-              premier cours de clôture de la période) ÷ premier cours, en %. Les entreprises sont classées de la
-              plus forte hausse à la plus forte baisse. Une entreprise sans aucune cotation sur la période affiche
-              « — » plutôt que 0% : afficher 0% laisserait croire à tort à un cours stable et observé, alors qu'il
-              n'y a simplement pas de donnée.
+              <strong>Comment est calculée la variation.</strong> Pour chaque entreprise : variation % = (dernière
+              clôture de la période − première clôture de la période) ÷ première clôture × 100. Seules les deux
+              bornes de la période comptent — pas la trajectoire entre les deux (voir « Limites » plus bas). Une
+              entreprise sans aucune cotation sur la période affiche « — » plutôt que 0% : afficher 0% laisserait
+              croire à tort à un cours stable et observé, alors qu'il n'y a simplement pas de donnée.
             </p>
+            <p>
+              <strong>Trois vues, comme au Bulletin Officiel de la Cote.</strong> Le bulletin BRVM publie
+              séparément les « Plus fortes hausses » et les « Plus fortes baisses » — ce classement fait de même,
+              avec un troisième choix pour tout voir d'un coup :
+            </p>
+            <ul className="ml-4 list-disc space-y-1">
+              <li><strong>Les deux combinées</strong> : toutes les entreprises, de la plus forte hausse à la plus forte baisse — vue d'ensemble du marché.</li>
+              <li><strong>Hausses seules</strong> : uniquement les variations positives, de la plus forte à la plus faible — pour repérer les locomotives de la séance/période.</li>
+              <li><strong>Baisses seules</strong> : uniquement les variations négatives, de la plus forte baisse à la plus faible — même tri que « Plus fortes baisses » au bulletin (la pire en premier), pour repérer les titres sous pression.</li>
+            </ul>
             <p>
               <strong>Le graphique</strong> est colorié en vert (performance positive) ou rouge (négative), avec une
               ligne de référence à 0% — les entreprises sans donnée n'y figurent pas (impossible de tracer une barre
-              sans les deux cours nécessaires au calcul).
+              sans les deux cours nécessaires au calcul). Les entreprises à variation exactement nulle n'apparaissent
+              que dans la vue « Les deux combinées » (ni une hausse, ni une baisse).
             </p>
             <p>
               <strong>Limites à connaître.</strong> Ce calcul ne tient pas compte des dividendes versés pendant la
@@ -350,11 +383,49 @@ export function VolumeRanking() {
             </p>
           </InfoPanel>
 
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Vue</span>
+            <div className="flex w-fit gap-1 rounded-md border border-gray-300 p-0.5 dark:border-gray-700">
+              {(
+                [
+                  { value: 'both', label: 'Les deux combinées' },
+                  { value: 'gainers', label: 'Hausses seules' },
+                  { value: 'losers', label: 'Baisses seules' },
+                ] as { value: PerfDisplayMode; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setPerfDisplayMode(opt.value)}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    perfDisplayMode === opt.value
+                      ? 'bg-gray-900 dark:bg-gray-100 dark:text-gray-900 text-white'
+                      : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {perfQuery.isLoading && <LoadingState label="Chargement du classement par performance…" />}
           {perfQuery.error && <ErrorState message={(perfQuery.error as Error).message} />}
 
+          {perfQuery.data && displayedPerfRows.length === 0 && (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {perfDisplayMode === 'gainers' && 'Aucune entreprise en hausse sur cette période.'}
+              {perfDisplayMode === 'losers' && 'Aucune entreprise en baisse sur cette période.'}
+              {perfDisplayMode === 'both' && 'Aucune donnée pour cette période.'}
+            </p>
+          )}
+
           {perfChartData.length > 0 && (
-            <Card title="Performance par entreprise">
+            <Card
+              title={
+                perfDisplayMode === 'gainers' ? 'Plus fortes hausses' : perfDisplayMode === 'losers' ? 'Plus fortes baisses' : 'Performance par entreprise'
+              }
+            >
               <ResponsiveContainer width="100%" height={Math.max(240, perfChartData.length * 24)}>
                 <BarChart data={perfChartData} layout="vertical" margin={{ left: 16, right: 24 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-gray-200 dark:stroke-gray-800" />
@@ -373,12 +444,18 @@ export function VolumeRanking() {
             </Card>
           )}
 
-          {perfRows.length > 0 && (
+          {displayedPerfRows.length > 0 && (
             <Card>
               <SelectionHeader
-                selected={perfSelected.length}
-                total={perfRows.length}
-                onToggleAll={() => setPerfSelected(perfSelected.length === perfRows.length ? [] : perfRows.map((r) => r.company_id))}
+                selected={perfSelected.filter((id) => displayedPerfRows.some((r) => r.company_id === id)).length}
+                total={displayedPerfRows.length}
+                onToggleAll={() =>
+                  setPerfSelected(
+                    displayedPerfRows.every((r) => perfSelected.includes(r.company_id))
+                      ? perfSelected.filter((id) => !displayedPerfRows.some((r) => r.company_id === id))
+                      : [...new Set([...perfSelected, ...displayedPerfRows.map((r) => r.company_id)])],
+                  )
+                }
               />
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -404,7 +481,7 @@ export function VolumeRanking() {
                     </tr>
                   </thead>
                   <tbody>
-                    {perfRows.map((r, i) => {
+                    {displayedPerfRows.map((r, i) => {
                       const rank = i + 1
                       const v = r.variation_percent
                       return (
@@ -445,8 +522,13 @@ export function VolumeRanking() {
 
               <ChartAiAnalysis
                 chartType="performance_ranking"
-                parameters={{ start_date: startDate, end_date: endDate, selected_company_ids: [...perfSelected].sort((a, b) => a - b) }}
-                data={perfRows.filter((r) => perfSelected.length === 0 || perfSelected.includes(r.company_id))}
+                parameters={{
+                  start_date: startDate,
+                  end_date: endDate,
+                  display_mode: perfDisplayMode,
+                  selected_company_ids: [...perfSelected].sort((a, b) => a - b),
+                }}
+                data={displayedPerfRows.filter((r) => perfSelected.length === 0 || perfSelected.includes(r.company_id))}
                 companyIdsForReports={perfSelected}
               />
             </Card>
