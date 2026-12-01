@@ -7,6 +7,8 @@ import { BarChart, Bar, LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tool
 import { callApi, reportDownloadUrl, uploadFile, statementTemplateUrl } from '../lib/apiClient'
 import type { BackfillCompanyProgress, ComparisonResult, CompanyMatchResult, DiscoverResult, ReportAnalysis, ReportDetail, ReportProcessResult, ReportSummary } from '../lib/types'
 import { AnalysisBadge, Button, Card, ErrorState, LoadingState, MarkdownBadge, Modal, Select, StatTile, Table } from '../components/ui'
+import { ocrConfigured } from '../lib/ocrClient'
+import { useContentMarkdownJob } from '../lib/useContentMarkdownJob'
 import { BoltIcon, CloseIcon, EditIcon, EyeIcon, IconButton, InfoIcon, RetryIcon, UploadIcon } from '../components/icons'
 import { FinancialsEditForm } from '../components/FinancialsEditForm'
 
@@ -88,6 +90,11 @@ export function Reports() {
       queryClient.invalidateQueries({ queryKey: ['report-detail', viewReportId] })
     },
   })
+
+  // Bouton dédié "Formater via Python" : appelle directement le service Python
+  // (Backend/ocr-service), en parallèle pour le traitement par lot — distinct
+  // du bouton PHP ci-dessus, voir Backend/ocr-service/app/content_markdown.py.
+  const pyMarkdown = useContentMarkdownJob('reports', [['report-detail', viewReportId], ['reports-list']])
 
   const uploadMarkdownMutation = useMutation({
     mutationFn: ({ id, file }: { id: number; file: File }) =>
@@ -551,6 +558,26 @@ export function Reports() {
                       : 'Formater tous les rapports (Markdown)'}
                   </span>
                 </Button>
+                {ocrConfigured && (
+                  <Button
+                    variant="secondary"
+                    disabled={pyMarkdown.batchPending}
+                    onClick={() => {
+                      if (window.confirm('Formater via Python (IA) les rapports en attente, jusqu\'à 4 à la fois en parallèle ?')) {
+                        pyMarkdown.runBatch(20, 4)
+                      }
+                    }}
+                  >
+                    <span className="flex items-center gap-2">
+                      <RetryIcon spinning={pyMarkdown.batchPending} />
+                      {pyMarkdown.batchPending && pyMarkdown.batchProgress
+                        ? `Python (parallèle)… (${pyMarkdown.batchProgress.done}/${pyMarkdown.batchProgress.total})`
+                        : pyMarkdown.batchResult
+                          ? `Terminé : ${pyMarkdown.batchResult.succeeded}/${pyMarkdown.batchResult.processed} réussi(s)`
+                          : 'Formater via Python (parallèle)'}
+                    </span>
+                  </Button>
+                )}
                 <Button onClick={openReportComparison} disabled={selectedReportIds.length === 0}>
                   <span className="flex items-center gap-2">
                     <BoltIcon />
@@ -775,6 +802,14 @@ export function Reports() {
                     </span>
                   </Button>
                 )}
+                {ocrConfigured && viewQuery.data.text_extracted && viewQuery.data.markdown_status !== 'success' && viewQuery.data.markdown_status !== 'processing' && (
+                  <Button variant="secondary" onClick={() => pyMarkdown.runSingle(viewQuery.data!.id)} disabled={pyMarkdown.singlePending}>
+                    <span className="flex items-center gap-2">
+                      <RetryIcon spinning={pyMarkdown.singlePending} />
+                      Formater via Python (IA)
+                    </span>
+                  </Button>
+                )}
                 {viewQuery.data.markdown_status === 'success' && viewQuery.data.formatted_markdown && (
                   <Button
                     variant="secondary"
@@ -820,6 +855,7 @@ export function Reports() {
               {uploadMarkdownMutation.isError && (
                 <ErrorState message={(uploadMarkdownMutation.error as Error).message} />
               )}
+              {pyMarkdown.singleError && <ErrorState message={pyMarkdown.singleError} />}
 
               {viewQuery.data.markdown_status === 'processing' && (
                 <p className="text-xs text-amber-600 dark:text-amber-400">

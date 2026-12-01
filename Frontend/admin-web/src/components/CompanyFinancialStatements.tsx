@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type MouseEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Bar,
@@ -14,8 +14,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { callApi, callApiUpload, statementTemplateUrl } from '../lib/apiClient'
-import type { Company } from '../lib/types'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { callApi, reportDownloadUrl, statementTemplateUrl, uploadFile } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import {
   Button,
   Card,
@@ -28,8 +30,9 @@ import {
   Select,
   StatTile,
   Tabs,
+  type SearchableSelectOption,
 } from '../components/ui'
-import { IconButton, TrashIcon } from '../components/icons'
+import { EditIcon, EyeIcon, IconButton, TrashIcon } from '../components/icons'
 
 /**
  * États financiers saisis à la main, TOUS FORMATS (voir
@@ -107,6 +110,7 @@ interface Statement {
   unit_multiplier: number
   is_active: boolean
   deactivated_reason: string | null
+  source_report_id: number | null
   source_note: string | null
   raw_values: Record<string, number>
   values: Record<string, number>
@@ -118,6 +122,31 @@ interface Statement {
   growth?: Record<string, number | null>
 }
 
+/** Résumé d'un rapport (api_reports.php action=list), pour le sélecteur "Rapport source". */
+interface ReportSummary {
+  id: number
+  report_type: string
+  title: string
+  publish_date: string | null
+}
+
+/** Détail d'un rapport (api_reports.php action=get) : PDF + texte + markdown formaté. */
+interface ReportDetail {
+  id: number
+  company: { id: number | null; symbol: string | null; name: string | null }
+  report_type: string
+  title: string
+  publish_date: string | null
+  file_url: string
+  text_extracted: boolean
+  extraction_error: string | null
+  extracted_text: string | null
+  char_count: number | null
+  formatted_markdown: string | null
+  markdown_status: string | null
+  markdown_error: string | null
+}
+
 interface TypeGroup {
   type: string
   label: string
@@ -127,7 +156,6 @@ interface TypeGroup {
   statements: Statement[]
 }
 
-const nf = new Intl.NumberFormat('fr-FR')
 const fmtF = (v: number | null | undefined) => (v === null || v === undefined ? '—' : nf.format(Math.round(v)))
 const fmtPct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${v.toFixed(2)}%`)
 
@@ -265,7 +293,7 @@ function ImportModal({
   const previewMutation = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error('Aucun fichier sélectionné')
-      const result = await callApiUpload<ImportPreview | UniversalPreview>(
+      const result = await uploadFile<ImportPreview | UniversalPreview>(
         'api_financial_statements.php',
         'import_preview',
         file,
@@ -702,12 +730,14 @@ function StatementForm({
   schema,
   companyId,
   existing,
+  reports,
   onClose,
   onSaved,
 }: {
   schema: Schema
   companyId: number
   existing: Statement | null
+  reports: ReportSummary[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -715,6 +745,13 @@ function StatementForm({
   const [periodType, setPeriodType] = useState(existing?.period_type ?? 'annuel')
   const [unit, setUnit] = useState(String(existing?.unit_multiplier ?? 1))
   const [sourceNote, setSourceNote] = useState(existing?.source_note ?? '')
+  const [sourceReportId, setSourceReportId] = useState(
+    existing?.source_report_id != null ? String(existing.source_report_id) : '',
+  )
+  const reportOptions: SearchableSelectOption[] = reports.map((r) => ({
+    value: String(r.id),
+    label: `${r.report_type} — ${r.title}${r.publish_date ? ` (${r.publish_date})` : ''}`,
+  }))
   const [values, setValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {}
     for (const group of schema.groups) {
@@ -764,6 +801,7 @@ function StatementForm({
         period_type: periodType,
         unit_multiplier: Number(unit),
         source_note: sourceNote || undefined,
+        source_report_id: sourceReportId ? Number(sourceReportId) : undefined,
         values: payload,
       })
     },
@@ -803,7 +841,22 @@ function StatementForm({
             <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Source (facultatif)</span>
             <Input placeholder="ex : États financiers au 31 décembre 2023, page 4" value={sourceNote} onChange={(e) => setSourceNote(e.target.value)} />
           </label>
+          <label className="min-w-[260px] flex-1">
+            <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">
+              Rapport source (facultatif)
+            </span>
+            <SearchableSelect
+              options={reportOptions}
+              value={sourceReportId}
+              onChange={setSourceReportId}
+              placeholder="Aucun rapport lié"
+            />
+          </label>
         </div>
+        <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">
+          Relier un rapport rend son PDF et son texte consultables depuis « Voir le rapport source » (menu contextuel
+          du graphe ou colonne Actions). Sans lien, ce bouton n'affichera rien à consulter.
+        </p>
 
         <SignBanner schema={schema} />
 
@@ -904,9 +957,15 @@ const PERIOD_TYPE_OPTIONS = [
 const DEFAUT_FIN = new Date().toISOString().slice(0, 10)
 const DEFAUT_DEBUT = `${new Date().getFullYear() - 9}-01-01`
 
-export function FinancialStatements() {
+/**
+ * Fusion de la page "États financiers" (saisie/import par format) dans le
+ * Tableau de bord entreprise — même logique que CompanyFundamentals pour
+ * "Fondamentaux"/"Saisie manuelle" : `companyId` vient du sélecteur déjà
+ * présent en haut du tableau de bord, plus besoin de choisir l'entreprise
+ * une seconde fois sur un écran séparé.
+ */
+export function CompanyFinancialStatements({ companyId }: { companyId: number }) {
   const queryClient = useQueryClient()
-  const [companyId, setCompanyId] = useState<number | null>(null)
   const [activeType, setActiveType] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -918,6 +977,21 @@ export function FinancialStatements() {
   // d'effet de réinitialisation explicite, `series.find` renvoie déjà
   // undefined dans ce cas.
   const [selectedStatementId, setSelectedStatementId] = useState<number | null>(null)
+  // Menu contextuel ouvert au clic sur une barre du graphe "Soldes du
+  // format" : propose le même choix d'actions que la ligne du tableau
+  // (voir, modifier, activer/désactiver, supprimer) plutôt que de sauter
+  // directement en édition.
+  const [barMenu, setBarMenu] = useState<{ x: number; y: number; row: Statement } | null>(null)
+  // État dont on veut consulter le rapport source (PDF + markdown formaté).
+  // Peut être ouvert même si source_report_id est vide : la modale explique
+  // alors qu'aucun rapport n'est lié et propose de le faire depuis "Modifier".
+  const [reportModalStatement, setReportModalStatement] = useState<Statement | null>(null)
+
+  const companyReportsQuery = useQuery({
+    queryKey: ['company-reports-picker', companyId],
+    queryFn: () => callApi<ReportSummary[]>('api_reports.php', 'list', { company_id: companyId }),
+  })
+  const companyReports = companyReportsQuery.data ?? []
 
   // Filtres de lecture. Par défaut : les dix dernières années et les seuls
   // états ANNUELS. Un émetteur publie couramment un annuel, deux semestriels
@@ -934,15 +1008,6 @@ export function FinancialStatements() {
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
   }
-
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
-  const companies = useMemo(
-    () => [...(companiesQuery.data ?? [])].sort((a, b) => a.symbol.localeCompare(b.symbol)),
-    [companiesQuery.data],
-  )
 
   const typesQuery = useQuery({
     queryKey: ['fs-types'],
@@ -999,6 +1064,46 @@ export function FinancialStatements() {
     onSuccess: invalidate,
   })
 
+  // Actions partagées entre les lignes du tableau et le menu contextuel du
+  // graphe, pour n'avoir qu'une seule logique à maintenir.
+  function viewStatement(row: Statement) {
+    setSelectedStatementId(row.id)
+    setBarMenu(null)
+  }
+  function editStatement(row: Statement) {
+    setEditing(row)
+    setFormOpen(true)
+    setBarMenu(null)
+  }
+  function toggleActiveStatement(row: Statement) {
+    if (row.is_active) {
+      const reason = window.prompt(
+        "Désactiver cet état ? Il disparaîtra des graphes mais restera consultable.\n\nRaison (facultative) :",
+        '',
+      )
+      if (reason !== null) {
+        activeMutation.mutate({ id: row.id, is_active: false, reason: reason || undefined })
+      }
+    } else {
+      activeMutation.mutate({ id: row.id, is_active: true })
+    }
+    setBarMenu(null)
+  }
+  function deleteStatement(row: Statement) {
+    if (
+      window.confirm(
+        `Supprimer DÉFINITIVEMENT l'état au ${row.period_end_date} et ses ${row.lines_filled} postes ?\n\nPour le retirer des graphes sans perdre la saisie, préférez « Désactiver ».`,
+      )
+    ) {
+      deleteMutation.mutate(row.id)
+    }
+    setBarMenu(null)
+  }
+  function viewSourceReport(row: Statement) {
+    setReportModalStatement(row)
+    setBarMenu(null)
+  }
+
   const group = listQuery.data?.groups.find((g) => g.type === currentType)
   const series = seriesQuery.data?.series ?? []
   const last = series.length > 0 ? series[series.length - 1] : null
@@ -1019,14 +1124,6 @@ export function FinancialStatements() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-xl font-semibold">États financiers</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Saisie directe des documents publiés, compartimentée par format, avec sous-totaux recalculés et ratios de
-          valorisation.
-        </p>
-      </div>
-
       <InfoPanel>
         <p>
           <strong>À quoi sert cet écran.</strong> Les chiffres extraits automatiquement des rapports par l'IA sont
@@ -1052,16 +1149,8 @@ export function FinancialStatements() {
 
       <Card>
         <div className="flex flex-wrap items-end gap-4">
-          <label className="min-w-[260px] flex-1">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Entreprise</span>
-            <SearchableSelect
-              value={companyId !== null ? String(companyId) : ''}
-              onChange={(v) => setCompanyId(v ? Number(v) : null)}
-              options={companies.map((c) => ({ value: String(c.company_id), label: `${c.symbol} — ${c.name}` }))}
-            />
-          </label>
           <Button
-            disabled={companyId === null || !schemaQuery.data}
+            disabled={!schemaQuery.data}
             onClick={() => {
               setEditing(null)
               setFormOpen(true)
@@ -1071,20 +1160,14 @@ export function FinancialStatements() {
           </Button>
           <Button
             variant="secondary"
-            disabled={companyId === null || !schemaQuery.data}
+            disabled={!schemaQuery.data}
             onClick={() => setImportOpen(true)}
           >
             ⭳ Importer un fichier Excel / CSV
           </Button>
         </div>
-        {companyId === null && (
-          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-            Choisissez une entreprise pour consulter ses états financiers ou en saisir un.
-          </p>
-        )}
 
-        {companyId !== null && (
-          <div className="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
+        <div className="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
             <div className="flex flex-wrap items-end gap-4">
               <label className="min-w-[200px] flex-1">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Périodicité</span>
@@ -1147,7 +1230,6 @@ export function FinancialStatements() {
               </p>
             )}
           </div>
-        )}
       </Card>
 
       {companyId !== null && types.length > 0 && (
@@ -1327,13 +1409,18 @@ export function FinancialStatements() {
                     .filter((s) => s.key !== 'ecart_equilibre')
                     .slice(0, 5)
                     .map((s, i) => (
-                      <Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${i + 1})`}>
+                      <Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--chart-${i + 1})`} cursor="pointer">
                         {chartData.map((d, j) => (
                           <Cell
                             key={j}
                             fill={
                               Number(d[s.key]) < 0 ? 'var(--chart-negative)' : `var(--chart-${i + 1})`
                             }
+                            onClick={(event: MouseEvent<SVGElement>) => {
+                              const row = series[j]
+                              if (!row) return
+                              setBarMenu({ x: event.clientX, y: event.clientY, row })
+                            }}
                           />
                         ))}
                       </Bar>
@@ -1342,9 +1429,59 @@ export function FinancialStatements() {
               </ResponsiveContainer>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 Chaque barre est un solde du format : voir fondre l'un au suivant montre où part l'argent. Les
-                montants négatifs apparaissent en rouge. {seriesQuery.data?.note}
+                montants négatifs apparaissent en rouge. <strong>Cliquez une barre</strong> pour choisir une action
+                sur cette période. {seriesQuery.data?.note}
               </p>
             </Card>
+          )}
+
+          {barMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setBarMenu(null)} />
+              <div
+                className="fixed z-50 w-52 overflow-hidden rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+                style={{ left: barMenu.x, top: barMenu.y }}
+              >
+                <div className="border-b border-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                  {barMenu.row.period_end_date}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => viewStatement(barMenu.row)}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                >
+                  <EyeIcon /> Voir le détail
+                </button>
+                <button
+                  type="button"
+                  onClick={() => viewSourceReport(barMenu.row)}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                >
+                  Voir le rapport source
+                </button>
+                <button
+                  type="button"
+                  onClick={() => editStatement(barMenu.row)}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                >
+                  <EditIcon /> Modifier
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleActiveStatement(barMenu.row)}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                >
+                  {barMenu.row.is_active ? 'Désactiver' : 'Réactiver'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteStatement(barMenu.row)}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                >
+                  <TrashIcon /> Supprimer définitivement
+                </button>
+              </div>
+            </>
           )}
 
           {series.length >= 2 && (
@@ -1442,46 +1579,26 @@ export function FinancialStatements() {
                     <td className="py-1.5 whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditing(s)
-                          setFormOpen(true)
-                        }}
+                        onClick={() => viewSourceReport(s)}
+                        className="mr-2 text-xs text-gray-700 underline underline-offset-2 hover:text-black dark:text-gray-200"
+                      >
+                        Rapport
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => editStatement(s)}
                         className="mr-2 text-xs text-gray-700 underline underline-offset-2 hover:text-black dark:text-gray-200"
                       >
                         Modifier
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (s.is_active) {
-                            const reason = window.prompt(
-                              "Désactiver cet état ? Il disparaîtra des graphes mais restera consultable.\n\nRaison (facultative) :",
-                              '',
-                            )
-                            if (reason !== null) {
-                              activeMutation.mutate({ id: s.id, is_active: false, reason: reason || undefined })
-                            }
-                          } else {
-                            activeMutation.mutate({ id: s.id, is_active: true })
-                          }
-                        }}
+                        onClick={() => toggleActiveStatement(s)}
                         className="mr-2 text-xs text-gray-700 underline underline-offset-2 hover:text-black dark:text-gray-200"
                       >
                         {s.is_active ? 'Désactiver' : 'Réactiver'}
                       </button>
-                      <IconButton
-                        title="Supprimer définitivement"
-                        tone="danger"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Supprimer DÉFINITIVEMENT l'état au ${s.period_end_date} et ses ${s.lines_filled} postes ?\n\nPour le retirer des graphes sans perdre la saisie, préférez « Désactiver ».`,
-                            )
-                          ) {
-                            deleteMutation.mutate(s.id)
-                          }
-                        }}
-                      >
+                      <IconButton title="Supprimer définitivement" tone="danger" onClick={() => deleteStatement(s)}>
                         <TrashIcon />
                       </IconButton>
                     </td>
@@ -1511,6 +1628,7 @@ export function FinancialStatements() {
           schema={{ ...schemaQuery.data, key: currentType as string }}
           companyId={companyId}
           existing={editing}
+          reports={companyReports}
           onClose={() => {
             setFormOpen(false)
             setEditing(null)
@@ -1518,6 +1636,124 @@ export function FinancialStatements() {
           onSaved={invalidate}
         />
       )}
+
+      {reportModalStatement && (
+        <ReportViewerModal
+          statement={reportModalStatement}
+          onClose={() => setReportModalStatement(null)}
+          onLinkReport={() => {
+            setReportModalStatement(null)
+            editStatement(reportModalStatement)
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+/**
+ * Lecture seule : PDF + texte + markdown formaté du rapport source d'un état
+ * financier. L'édition du markdown (formatage IA, correction, upload) reste
+ * réservée à la page dédiée "Rapports" — dupliquer ces actions ici ajouterait
+ * une deuxième source de vérité pour le même contenu.
+ */
+function ReportViewerModal({
+  statement,
+  onClose,
+  onLinkReport,
+}: {
+  statement: Statement
+  onClose: () => void
+  onLinkReport: () => void
+}) {
+  const reportId = statement.source_report_id
+  const reportQuery = useQuery({
+    queryKey: ['report-detail', reportId],
+    queryFn: () => callApi<ReportDetail>('api_reports.php', 'get', { id: reportId }),
+    enabled: reportId !== null,
+  })
+  const report = reportQuery.data
+
+  return (
+    <Modal title="Rapport source" onClose={onClose}>
+      {reportId === null ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            Aucun rapport n'est lié à l'état au {statement.period_end_date}. C'est le cas normal pour une saisie
+            manuelle ou un import Excel/CSV, qui ne précisent pas encore de rapport source.
+          </p>
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            Pour pouvoir le consulter ici (PDF + texte + markdown formaté), lie un rapport existant depuis « Modifier ».
+          </p>
+          <Button onClick={onLinkReport}>Lier un rapport…</Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {reportQuery.isLoading && <LoadingState />}
+          {reportQuery.error && <ErrorState message={(reportQuery.error as Error).message} />}
+          {report && (
+            <>
+              <div>
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{report.title}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {report.report_type} · {report.publish_date ?? 'date inconnue'}
+                  {report.char_count ? ` · ${report.char_count.toLocaleString('fr-FR')} caractères extraits` : ''}
+                </p>
+              </div>
+
+              <a
+                href={reportDownloadUrl(report.id)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex w-fit items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+              >
+                <EyeIcon /> Ouvrir le PDF original
+              </a>
+
+              {report.markdown_status === 'success' && report.formatted_markdown ? (
+                <div className="max-h-[60vh] overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      table: (props) => <table className="mb-3 w-full border-collapse text-xs" {...props} />,
+                      th: (props) => (
+                        <th
+                          className="border border-gray-200 bg-gray-50 px-2 py-1 text-left font-semibold dark:border-gray-700 dark:bg-gray-800"
+                          {...props}
+                        />
+                      ),
+                      td: (props) => <td className="border border-gray-200 px-2 py-1 dark:border-gray-700" {...props} />,
+                      h1: (props) => <h1 className="mb-2 text-lg font-bold" {...props} />,
+                      h2: (props) => <h2 className="mb-2 mt-4 text-base font-semibold" {...props} />,
+                      h3: (props) => <h3 className="mb-1 mt-3 text-sm font-semibold" {...props} />,
+                      h4: (props) => <h4 className="mb-1 mt-2 text-sm font-semibold" {...props} />,
+                      p: (props) => <p className="mb-2 text-sm" {...props} />,
+                    }}
+                  >
+                    {report.formatted_markdown}
+                  </ReactMarkdown>
+                </div>
+              ) : report.text_extracted && report.extracted_text ? (
+                <>
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    Pas encore formaté en markdown — texte brut extrait ci-dessous. Le formatage se fait depuis la
+                    page « Rapports ».
+                  </p>
+                  <pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md bg-gray-50 p-3 text-xs text-gray-800 dark:bg-gray-800 dark:text-gray-200">
+                    {report.extracted_text}
+                  </pre>
+                </>
+              ) : (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {report.extraction_error
+                    ? `Texte non disponible (${report.extraction_error}). Ouvre le PDF original ci-dessus pour le consulter.`
+                    : "Texte non encore extrait. Ouvre le PDF original ci-dessus pour le consulter."}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </Modal>
   )
 }

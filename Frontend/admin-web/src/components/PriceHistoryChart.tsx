@@ -1,0 +1,40 @@
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+
+/**
+ * Petit graphe en ligne réutilisé pour l'historique de prix (local et
+ * mondial) d'une entreprise — un seul point n'affiche rien d'utile en
+ * courbe, le composant appelant doit donc filtrer sur data.length >= 2.
+ */
+export function PriceHistoryChart({
+  data,
+  color,
+  unit,
+}: {
+  data: { price_date: string; price_value: number }[]
+  color: string
+  unit: string
+}) {
+  const sorted = [...data].sort((a, b) => a.price_date.localeCompare(b.price_date))
+
+  return (
+    <ResponsiveContainer width="100%" height={160}>
+      <LineChart data={sorted} margin={{ top: 5, right: 10, bottom: 0, left: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-muted)" strokeOpacity={0.3} />
+        <XAxis dataKey="price_date" tick={{ fontSize: 10 }} tickFormatter={(d: string) => d.slice(0, 7)} />
+        <YAxis tick={{ fontSize: 10 }} width={50} domain={['auto', 'auto']} />
+        <Tooltip
+          content={({ active, payload, label }) => {
+            if (!active || !payload?.length) return null
+            return (
+              <div className="rounded-md border border-gray-200 bg-white p-2 text-xs shadow dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
+                <div className="font-medium">{label}</div>
+                <div style={{ color }}>{payload[0].value} {unit}</div>
+              </div>
+            )
+          }}
+        />
+        <Line dataKey="price_value" stroke={color} dot={{ r: 2 }} strokeWidth={1.5} connectNulls />
+      </LineChart>
+    </ResponsiveContainer>
+  )
+}

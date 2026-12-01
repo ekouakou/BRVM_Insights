@@ -97,6 +97,12 @@ export interface Company {
   sector_id?: number | null
   sector_name?: string | null
   active?: number
+  description?: string | null
+  products_services?: string | null
+  is_seasonal?: 'non' | 'partiellement' | 'oui' | null
+  seasonal_detail?: string | null
+  is_trading_company?: number | null
+  trading_classification_note?: string | null
 }
 
 export interface OhlcPoint {
@@ -647,6 +653,166 @@ export interface CompanyMarketEvent {
   impact_assessment: 'positif' | 'negatif' | 'neutre' | 'indetermine' | null
   created_by_admin_user_id: number | null
   created_by_username: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_cyclicality_profile (migration 029) — une ligne par entreprise. */
+export interface CompanyCyclicalityProfile {
+  company_id: number
+  cyclicality_level: 'non_cyclique' | 'modere' | 'fort'
+  cycle_driver: string | null
+  commodity_reference: string | null
+  notes: string | null
+  updated_at: string
+}
+
+/** company_international_pricing_history (migration 032) — historisé. */
+export interface CompanyInternationalPricingEntry {
+  id: number
+  company_id: number
+  pricing_level: 'non' | 'partiellement' | 'oui'
+  explanation: string | null
+  valid_from: string | null
+  valid_to: string | null
+  source_note: string | null
+  created_by_admin_user_id: number | null
+  created_by_username: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_seasonality_calendar (migration 029) — un mois absent = "normale". */
+export interface CompanySeasonalityMonth {
+  month: number
+  activity_level: 'haute' | 'normale' | 'basse'
+  note: string | null
+}
+
+/** company_local_price_history (migration 033) — série de relevés de prix local. */
+export interface CompanyLocalPriceEntry {
+  id: number
+  company_id: number
+  price_date: string
+  price_value: string | number
+  unit: string
+  product_label: string | null
+  source_note: string | null
+  source_url: string | null
+  created_by_admin_user_id: number | null
+  created_by_username: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_world_price_history (migration 035) — pendant mondial de CompanyLocalPriceEntry. */
+export interface CompanyWorldPriceEntry {
+  id: number
+  company_id: number
+  price_date: string
+  price_value: string | number
+  unit: string
+  commodity_label: string | null
+  source_note: string | null
+  source_url: string | null
+  created_by_admin_user_id: number | null
+  created_by_username: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_dividend_yield_history (migration 037) — historique chiffré de la politique de rémunération. */
+export interface CompanyDividendYieldEntry {
+  id: number
+  company_id: number
+  record_date: string
+  metric_type: 'taux_distribution' | 'rendement_dividende'
+  percent_value: string | number
+  fiscal_year: number | null
+  note: string | null
+  source_note: string | null
+  source_url: string | null
+  created_by_admin_user_id: number | null
+  created_by_username: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_subsidiaries (migration 034) — filiales détenues par une société cotée. */
+export interface CompanySubsidiary {
+  id: number
+  company_id: number
+  subsidiary_name: string
+  country: string | null
+  ownership_percent: string | number | null
+  linked_company_id: number | null
+  linked_company_symbol: string | null
+  linked_company_name: string | null
+  description: string | null
+  source_note: string | null
+  source_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_market_position (migration 034) — positionnement/classement face à la concurrence. */
+export interface CompanyMarketPositionEntry {
+  id: number
+  company_id: number
+  scope: 'local' | 'national' | 'regional' | 'mondial'
+  category: string
+  rank_value: number | null
+  rank_label: string
+  market_share_percent: string | number | null
+  source_note: string | null
+  source_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_analysis_notes (migration 029) — perspective, facteurs, leviers de rémunération. */
+export interface CompanyAnalysisNote {
+  id: number
+  company_id: number
+  note_type: 'perspective_generale' | 'facteur_hausse' | 'facteur_baisse' | 'signal_achat' | 'signal_vente' | 'levier_remuneration' | 'perspective_remuneration'
+  content: string
+  display_order: number
+  is_active: number
+  created_by_admin_user_id: number | null
+  created_by_username: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_shareholders (migration 029) — actionnariat historisé. */
+export interface CompanyShareholder {
+  id: number
+  company_id: number
+  shareholder_name: string
+  shareholder_type: 'etat' | 'groupe_industriel' | 'banque_institution_financiere' | 'fonds_investissement' | 'flottant_public' | 'salaries' | 'autre'
+  ownership_percent: string | number | null
+  is_reference_shareholder: number
+  valid_from: string | null
+  valid_to: string | null
+  source_note: string | null
+  source_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** company_business_relationships (migration 029) — partenaires ET clients. */
+export interface CompanyBusinessRelationship {
+  id: number
+  company_id: number
+  relationship_type: 'actionnaire_technique' | 'licence_marque' | 'fournisseur_cle' | 'equipementier' | 'distributeur' | 'client_principal' | 'client_categorie' | 'autre'
+  counterparty_name: string
+  is_named: number
+  rank_importance: number | null
+  description: string | null
+  since_date: string | null
+  until_date: string | null
+  source_note: string | null
+  source_url: string | null
   created_at: string
   updated_at: string
 }

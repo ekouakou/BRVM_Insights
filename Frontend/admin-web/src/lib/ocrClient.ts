@@ -50,7 +50,7 @@ function networkError(): OcrError {
   )
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${OCR_BASE_URL}${path}`, init)
@@ -227,4 +227,79 @@ export function ocrBatch(
 /** Demande l'arrêt d'une tâche ; le travail déjà enregistré est conservé. */
 export function ocrCancel(jobId: string): Promise<{ status: string; message: string }> {
   return request(`/jobs/${jobId}/cancel`, { method: 'POST' })
+}
+
+/**
+ * Formatage markdown via IA pour les rapports, annonces émetteurs et
+ * documents d'entreprise (voir Backend/ocr-service/app/content_markdown.py).
+ * Bouton dédié côté admin, distinct du "Formater en markdown" existant
+ * (PHP) : même base Python que l'OCR ci-dessus, routes différentes.
+ */
+export type ContentTypeName = 'reports' | 'announcements' | 'documents'
+
+export interface ContentMarkdownCandidate {
+  id: number
+  title?: string | null
+  report_type?: string | null
+  publish_date?: string | null
+  symbol?: string | null
+  name?: string | null
+  announcement_type?: string | null
+  char_count: number | null
+  markdown_status: string | null
+}
+
+export function contentMarkdownCandidates(
+  contentType: ContentTypeName,
+  limit = 50,
+): Promise<{ count: number; items: ContentMarkdownCandidate[] }> {
+  return request(`/content/${contentType}/markdown-candidates?limit=${limit}`)
+}
+
+export function contentFormatMarkdown(contentType: ContentTypeName, id: number): Promise<{ job_id: string }> {
+  return request(`/content/${contentType}/${id}/format-markdown`, { method: 'POST' })
+}
+
+export interface ContentMarkdownBatchStarted {
+  mode: 'asynchrone' | 'rien_a_faire'
+  job_id?: string
+  count: number
+  message?: string
+}
+
+/** Traitement par lot EN PARALLÈLE (quelques items à la fois), contrairement au lot séquentiel des bulletins/rapports OCR. */
+export function contentFormatMarkdownBatch(
+  contentType: ContentTypeName,
+  limit: number,
+  maxWorkers: number,
+): Promise<ContentMarkdownBatchStarted> {
+  const form = new FormData()
+  form.append('limit', String(limit))
+  form.append('max_workers', String(maxWorkers))
+  return request(`/content/${contentType}/format-markdown-batch`, { method: 'POST', body: form })
+}
+
+export interface ContentMarkdownBatchResult {
+  items: { id: number; status: 'ok' | 'echec'; markdown_char_count?: number; error?: string }[]
+  processed: number
+  succeeded: number
+  failed: number
+}
+
+/** Suivi générique d'une tâche (même endpoint /jobs/{id} que l'OCR, mais `result` au format libre). */
+export interface GenericJob {
+  id: string
+  kind: string
+  label: string
+  status: 'en_attente' | 'en_cours' | 'termine' | 'echec' | 'annule'
+  progress: Record<string, unknown>
+  started_at: number
+  finished_at: number | null
+  duree_secondes?: number
+  result: unknown
+  error: string | null
+}
+
+export function genericJob(jobId: string): Promise<GenericJob> {
+  return request(`/jobs/${jobId}`)
 }

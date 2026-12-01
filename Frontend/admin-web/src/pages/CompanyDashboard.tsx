@@ -75,6 +75,8 @@ import { CompanyAnnouncements } from '../components/CompanyAnnouncements'
 import { ExecutionFlowPanel, OrderBookLiquidityPanel } from '../components/CompanyOrderBook'
 import { DailyQuotesChart } from '../components/DailyQuotesChart'
 import { EyeIcon, IconButton, RetryIcon, TrashIcon } from '../components/icons'
+import { ocrConfigured } from '../lib/ocrClient'
+import { useContentMarkdownJob } from '../lib/useContentMarkdownJob'
 
 /** Mêmes seuils/couleurs que Quotes.tsx et Backtest.tsx (pas de composant Badge partagé dans ce projet, voir les autres pages). */
 function signalBadgeClass(score: number | null) {
@@ -697,6 +699,13 @@ export function CompanyDashboard() {
       queryClient.invalidateQueries({ queryKey: ['dashboard-company-document-detail', viewDocumentId] })
     },
   })
+
+  // Bouton dédié "Formater via Python" : appelle directement le service
+  // Python (Backend/ocr-service), distinct du bouton PHP ci-dessus.
+  const pyDocumentMarkdown = useContentMarkdownJob('documents', [
+    ['dashboard-company-document-detail', viewDocumentId],
+    ['dashboard-company-documents', companyId],
+  ])
 
   // Dernière analyse IA en cache pour le document actuellement consulté
   // (aucun appel IA ici, juste une lecture) — voir CompanyDocumentAnalysisService::getLatest().
@@ -2714,6 +2723,18 @@ export function CompanyDashboard() {
                     </span>
                   </Button>
                 )}
+                {ocrConfigured && documentDetailQuery.data.text_extracted && documentDetailQuery.data.markdown_status !== 'success' && documentDetailQuery.data.markdown_status !== 'processing' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => pyDocumentMarkdown.runSingle(documentDetailQuery.data!.id)}
+                    disabled={pyDocumentMarkdown.singlePending}
+                  >
+                    <span className="flex items-center gap-2">
+                      <RetryIcon spinning={pyDocumentMarkdown.singlePending} />
+                      Formater via Python (IA)
+                    </span>
+                  </Button>
+                )}
               </div>
 
               {documentDetailQuery.data.markdown_status === 'processing' && (
@@ -2724,6 +2745,7 @@ export function CompanyDashboard() {
               {documentDetailQuery.data.markdown_status === 'failed' && (
                 <ErrorState message={documentDetailQuery.data.markdown_error ?? "Échec du formatage markdown"} />
               )}
+              {pyDocumentMarkdown.singleError && <ErrorState message={pyDocumentMarkdown.singleError} />}
 
               {documentDetailQuery.data.markdown_status === 'success' && documentDetailQuery.data.formatted_markdown && !showRawDocumentText ? (
                 <div className="max-h-[60vh] overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">

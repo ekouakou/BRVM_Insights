@@ -10,6 +10,8 @@ import type {
   IssuerAnnouncementType,
 } from '../lib/types'
 import { Button, Card, ErrorState, LoadingState, MarkdownBadge, AnalysisBadge, Modal, Select } from './ui'
+import { ocrConfigured } from '../lib/ocrClient'
+import { useContentMarkdownJob } from '../lib/useContentMarkdownJob'
 
 /**
  * Annonces émetteurs & publications BRVM d'une entreprise (+ annonces
@@ -106,6 +108,14 @@ export function CompanyAnnouncements({ companyId }: { companyId: number }) {
     onSuccess: invalidateLists,
   })
 
+  // Bouton dédié "Formater via Python" : appelle directement le service
+  // Python (Backend/ocr-service), distinct du bouton PHP ci-dessus.
+  const pyMarkdown = useContentMarkdownJob('announcements', [
+    ['announcements', companyId],
+    ['announcements-market'],
+    ['announcement-detail', viewId],
+  ])
+
   const detailQuery = useQuery({
     queryKey: ['announcement-detail', viewId],
     queryFn: () => callApi<IssuerAnnouncementDetail>('api_issuer_announcements.php', 'get', { id: viewId }),
@@ -187,6 +197,17 @@ export function CompanyAnnouncements({ companyId }: { companyId: number }) {
                       className="mr-2 text-gray-700 underline-offset-2 underline hover:text-black dark:text-gray-200"
                     >
                       Markdown
+                    </button>
+                  )}
+                  {ocrConfigured && !!a.text_extracted && a.markdown_status !== 'success' && a.markdown_status !== 'processing' && (
+                    <button
+                      type="button"
+                      disabled={pyMarkdown.singlePending}
+                      onClick={() => pyMarkdown.runSingle(a.id)}
+                      className="mr-2 text-gray-700 underline-offset-2 underline hover:text-black dark:text-gray-200"
+                      title="Formater via le service Python (IA)"
+                    >
+                      Python
                     </button>
                   )}
                   {!!a.text_extracted && (
