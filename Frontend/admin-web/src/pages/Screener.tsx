@@ -2,61 +2,16 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
 import type { Company, CompositeScoreRow, ScreenerRow } from '../lib/types'
-import { Card, ErrorState, HelpTooltip, InfoPanel, Input, LoadingState, SearchableSelect, Select, Tabs } from '../components/ui'
+import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, SortableTh, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { fmt as fmtDecimal, todayIso, daysAgoIso } from '../lib/format'
+import { compareNullable, type SortDir } from '../lib/sort'
 
 const LIQUIDITY_LEVELS = ['Élevée', 'Moyenne', 'Faible', 'Illiquide'] as const
 const LIQUIDITY_RANK: Record<string, number> = { Illiquide: 0, Faible: 1, Moyenne: 2, Élevée: 3 }
 
-type SortDir = 'asc' | 'desc'
 type ScreenerSortKey = 'symbol' | 'sector' | 'sector_rank' | 'period_performance_percent' | 'close_price' | 'variation_percent' | 'volume' | 'rsi_14' | 'liquidity' | 'score'
 type CompositeSortKey = 'symbol' | 'sector' | 'composite_score' | 'coverage_percent' | 'fundamental' | 'technical' | 'momentum' | 'liquidity' | 'sector_sub' | 'market'
-
-/** Comparateur générique : les valeurs manquantes (null/undefined) finissent toujours en dernier, quel que soit le sens du tri — sinon elles « gagneraient » le tri décroissant par simple absence de donnée. */
-function compareNullable(a: number | string | null | undefined, b: number | string | null | undefined, dir: SortDir): number {
-  const aNull = a === null || a === undefined
-  const bNull = b === null || b === undefined
-  if (aNull && bNull) return 0
-  if (aNull) return 1
-  if (bNull) return -1
-  const cmp = typeof a === 'string' || typeof b === 'string' ? String(a).localeCompare(String(b)) : (a as number) - (b as number)
-  return dir === 'asc' ? cmp : -cmp
-}
-
-/** En-tête de colonne cliquable (tri asc/desc) avec bulle d'aide optionnelle. */
-function SortableTh({
-  label,
-  help,
-  align = 'right',
-  active,
-  dir,
-  onClick,
-}: {
-  label: string
-  help?: string
-  align?: 'left' | 'right'
-  active: boolean
-  dir: SortDir
-  onClick: () => void
-}) {
-  return (
-    <th className={`pb-2 pr-3 ${align === 'right' ? 'text-right' : ''}`}>
-      <span className={`inline-flex items-center gap-1 ${align === 'right' ? 'flex-row-reverse' : ''}`}>
-        {help && <HelpTooltip text={help} />}
-        <button
-          type="button"
-          onClick={onClick}
-          title={`Trier par ${label}`}
-          className={`inline-flex items-center gap-1 normal-case tracking-normal hover:text-gray-700 dark:hover:text-gray-200 ${active ? 'text-gray-700 dark:text-gray-200' : ''}`}
-        >
-          {label}
-          <span aria-hidden="true" className="text-[9px]">{active ? (dir === 'desc' ? '▼' : '▲') : '⇅'}</span>
-        </button>
-      </span>
-    </th>
-  )
-}
 
 function signalBadgeClass(score: number | null) {
   if (score === null) return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'

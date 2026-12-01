@@ -30,6 +30,40 @@ export function HelpTooltip({ text, className = '' }: { text: string; className?
   )
 }
 
+/** En-tête de colonne de tableau cliquable (tri asc/desc) avec bulle d'aide optionnelle — utiliser avec lib/sort.ts. */
+export function SortableTh({
+  label,
+  help,
+  align = 'right',
+  active,
+  dir,
+  onClick,
+}: {
+  label: string
+  help?: string
+  align?: 'left' | 'right'
+  active: boolean
+  dir: 'asc' | 'desc'
+  onClick: () => void
+}) {
+  return (
+    <th className={`pb-2 pr-3 ${align === 'right' ? 'text-right' : ''}`}>
+      <span className={`inline-flex items-center gap-1 ${align === 'right' ? 'flex-row-reverse' : ''}`}>
+        {help && <HelpTooltip text={help} />}
+        <button
+          type="button"
+          onClick={onClick}
+          title={`Trier par ${label}`}
+          className={`inline-flex items-center gap-1 normal-case tracking-normal hover:text-gray-700 dark:hover:text-gray-200 ${active ? 'text-gray-700 dark:text-gray-200' : ''}`}
+        >
+          {label}
+          <span aria-hidden="true" className="text-[9px]">{active ? (dir === 'desc' ? '▼' : '▲') : '⇅'}</span>
+        </button>
+      </span>
+    </th>
+  )
+}
+
 export function Card({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
     <div className={`rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-950 ${className}`}>

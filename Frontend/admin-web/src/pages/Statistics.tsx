@@ -13,8 +13,10 @@ import {
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
 import { todayIso, daysAgoIso } from '../lib/format'
+import { compareNullable, type SortDir } from '../lib/sort'
+import { downloadCsv } from '../lib/csv'
 import type { Company, CorrelationResult, RelativeStrengthSeries, RiskAdjustedResult, RiskMetricsRow, TotalVariationSeries } from '../lib/types'
-import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
+import { Card, ErrorState, InfoPanel, Input, LoadingState, SortableTh, StatTile, Tabs } from '../components/ui'
 import { groupCompaniesBySector, useCompanyColors, usePersistedSelection } from '../lib/companyGroups'
 import { SelectedCompanyColors } from '../components/CompanyColorPicker'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
@@ -23,6 +25,39 @@ import { VolatilityCharts } from '../components/VolatilityCharts'
 type DisplayMode = 'total' | 'split' | 'both'
 
 type StatsTab = 'total_variation' | 'correlation' | 'risk_adjusted' | 'relative_strength' | 'risk_metrics_advanced' | 'volatilite'
+
+type RiskAdjustedSortKey = 'symbol' | 'net_return_percent' | 'total_volatility_percent' | 'risk_adjusted_ratio'
+type RiskMetricsSortKey =
+  | 'symbol'
+  | 'net_return_percent'
+  | 'cagr_percent'
+  | 'annualized_volatility_percent'
+  | 'sharpe_ratio'
+  | 'sortino_ratio'
+  | 'max_drawdown_percent'
+  | 'calmar_ratio'
+  | 'var_percent'
+  | 'cvar_percent'
+  | 'skewness'
+  | 'excess_kurtosis'
+  | 'beta'
+
+/** Moyenne des corrélations hors diagonale (symboles ∈ `subset` si fourni) — un résumé chiffré de la diversification d'une sélection, plutôt que de devoir balayer toute la matrice à l'œil. */
+function averageCorrelation(data: CorrelationResult, subset?: string[]): number | null {
+  const symbols = subset && subset.length > 0 ? data.symbols.filter((s) => subset.includes(s)) : data.symbols
+  let sum = 0
+  let count = 0
+  for (let i = 0; i < symbols.length; i++) {
+    for (let j = i + 1; j < symbols.length; j++) {
+      const v = data.matrix[symbols[i]]?.[symbols[j]]
+      if (v !== null && v !== undefined) {
+        sum += v
+        count++
+      }
+    }
+  }
+  return count > 0 ? sum / count : null
+}
 
 export function Statistics() {
   const [activeTab, setActiveTab] = useState<StatsTab>('total_variation')
@@ -40,6 +75,8 @@ export function Statistics() {
   const [correlationSelected, setCorrelationSelected] = useState<string[]>([])
   const [riskAdjustedSelected, setRiskAdjustedSelected] = useState<number[]>([])
   const [riskMetricsSelected, setRiskMetricsSelected] = useState<number[]>([])
+  const [riskAdjustedSort, setRiskAdjustedSort] = useState<{ key: RiskAdjustedSortKey; dir: SortDir } | null>(null)
+  const [riskMetricsSort, setRiskMetricsSort] = useState<{ key: RiskMetricsSortKey; dir: SortDir } | null>(null)
 
   const companiesQuery = useQuery({
     queryKey: ['companies-list'],
@@ -120,6 +157,84 @@ export function Statistics() {
   }
   function toggleRiskMetricsRow(id: number) {
     setRiskMetricsSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  function toggleRiskAdjustedSort(key: RiskAdjustedSortKey) {
+    setRiskAdjustedSort((prev) => (prev?.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
+  }
+  function toggleRiskMetricsSort(key: RiskMetricsSortKey) {
+    setRiskMetricsSort((prev) => (prev?.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
+  }
+
+  const sortedRiskAdjusted = useMemo(() => {
+    const data = riskAdjustedQuery.data ?? []
+    if (!riskAdjustedSort) return data
+    const { key, dir } = riskAdjustedSort
+    const valueOf = (r: RiskAdjustedResult): number | string | null =>
+      key === 'symbol' ? r.symbol : r[key]
+    return [...data].sort((a, b) => compareNullable(valueOf(a), valueOf(b), dir))
+  }, [riskAdjustedQuery.data, riskAdjustedSort])
+
+  const sortedRiskMetrics = useMemo(() => {
+    const data = riskMetricsQuery.data ?? []
+    if (!riskMetricsSort) return data
+    const { key, dir } = riskMetricsSort
+    const valueOf = (r: RiskMetricsRow): number | string | null =>
+      key === 'symbol' ? r.symbol : r[key]
+    return [...data].sort((a, b) => compareNullable(valueOf(a), valueOf(b), dir))
+  }, [riskMetricsQuery.data, riskMetricsSort])
+
+  const bestRiskAdjusted = useMemo(() => {
+    const data = riskAdjustedQuery.data ?? []
+    return data.reduce<RiskAdjustedResult | null>(
+      (best, r) => (r.risk_adjusted_ratio !== null && (best === null || r.risk_adjusted_ratio > best.risk_adjusted_ratio!) ? r : best),
+      null,
+    )
+  }, [riskAdjustedQuery.data])
+
+  const avgCorrelation = useMemo(() => {
+    if (!correlationQuery.data) return null
+    return averageCorrelation(correlationQuery.data, correlationSelected.length > 0 ? correlationSelected : undefined)
+  }, [correlationQuery.data, correlationSelected])
+
+  const bestSharpe = useMemo(() => {
+    const data = riskMetricsQuery.data ?? []
+    return data.reduce<RiskMetricsRow | null>(
+      (best, r) => (r.sharpe_ratio !== null && (best === null || r.sharpe_ratio > best.sharpe_ratio!) ? r : best),
+      null,
+    )
+  }, [riskMetricsQuery.data])
+
+  function exportRiskAdjustedCsv() {
+    downloadCsv(
+      `brvm_performance_ajustee_risque_${startDate}_${endDate}.csv`,
+      ['Symbole', 'Entreprise', 'Rendement net (%)', 'Volatilité totale (%)', 'Ratio rendement/risque'],
+      sortedRiskAdjusted.map((r) => [r.symbol, r.name, r.net_return_percent, r.total_volatility_percent, r.risk_adjusted_ratio]),
+    )
+  }
+
+  function exportRiskMetricsCsv() {
+    downloadCsv(
+      `brvm_metriques_risque_avancees_${startDate}_${endDate}.csv`,
+      [
+        'Symbole', 'Entreprise', 'Rdt net (%)', 'CAGR (%)', 'Vol. annualisée (%)', 'Sharpe', 'Sortino',
+        'Max Drawdown (%)', 'Calmar', 'VaR 95% (%)', 'CVaR 95% (%)', 'Skewness', 'Excess kurtosis', 'Bêta',
+      ],
+      sortedRiskMetrics.map((r) => [
+        r.symbol, r.name, r.net_return_percent,
+        r.insufficient_history ? null : r.cagr_percent,
+        r.insufficient_history ? null : r.annualized_volatility_percent,
+        r.insufficient_history ? null : r.sharpe_ratio,
+        r.insufficient_history ? null : r.sortino_ratio,
+        r.insufficient_history ? null : r.max_drawdown_percent,
+        r.insufficient_history ? null : r.calmar_ratio,
+        r.insufficient_history ? null : r.var_percent,
+        r.insufficient_history ? null : r.cvar_percent,
+        r.insufficient_history ? null : r.skewness,
+        r.insufficient_history ? null : r.excess_kurtosis,
+        r.insufficient_history ? null : r.beta,
+      ]),
+    )
   }
 
   // Un point par jour (agrégat quotidien par construction, pas de vue
@@ -448,6 +563,11 @@ export function Statistics() {
               pris isolément n'est particulièrement stable.
             </p>
             <p>
+              <strong>Corrélation moyenne.</strong> La tuile au-dessus du tableau résume toute la matrice en un seul
+              chiffre (moyenne des cases hors diagonale) — coche des entreprises dans le tableau pour la recalculer
+              sur un sous-ensemble précis plutôt que sur toute la sélection.
+            </p>
+            <p>
               <strong>Limite.</strong> Une corrélation passée (90 derniers jours) n'est pas garantie de se maintenir
               — deux titres d'un même secteur peuvent se découpler après une nouvelle spécifique à l'un d'eux.
             </p>
@@ -463,7 +583,24 @@ export function Statistics() {
         <Card>
           <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {correlationQuery.data.common_days} jour(s) commun(s) utilisé(s) pour le calcul.
+            {correlationSelected.length > 0 && ' Moyenne calculée sur les entreprises cochées ci-dessous.'}
           </p>
+          {avgCorrelation !== null && (
+            <div className="mb-4 max-w-xs">
+              <StatTile
+                label="Corrélation moyenne de la sélection"
+                value={`${avgCorrelation > 0 ? '+' : ''}${avgCorrelation.toFixed(2)}`}
+                tone={avgCorrelation >= 0.6 ? 'negative' : avgCorrelation <= 0.2 ? 'positive' : 'default'}
+                tooltip={
+                  avgCorrelation >= 0.6
+                    ? "Moyenne des corrélations deux à deux (hors diagonale). Élevée : ces titres bougent largement ensemble — les détenir tous revient à porter un seul pari plus gros plutôt qu'à diversifier."
+                    : avgCorrelation <= 0.2
+                      ? "Moyenne des corrélations deux à deux (hors diagonale). Faible ou négative : ces titres bougent assez indépendamment les uns des autres — combinés, ils réduisent l'agitation d'ensemble même si aucun n'est stable isolément."
+                      : "Moyenne des corrélations deux à deux (hors diagonale) — diversification partielle : ces titres bougent ni vraiment ensemble, ni vraiment indépendamment."
+                }
+              />
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="text-sm">
               <thead>
@@ -569,6 +706,11 @@ export function Statistics() {
           perte nette sur la période, quelle que soit l'agitation. Ce ratio ne dit rien sur le futur — il décrit
           seulement comment la période passée s'est déroulée.
         </p>
+        <p>
+          Clique un en-tête de colonne pour trier le tableau ; la ligne du meilleur ratio est surlignée
+          automatiquement. Bouton « Exporter en CSV » au-dessus du tableau pour retravailler ces chiffres dans
+          Excel.
+        </p>
       </InfoPanel>
 
       {selected.length > 0 && riskAdjustedQuery.isLoading && <LoadingState label="Calcul en cours…" />}
@@ -576,6 +718,16 @@ export function Statistics() {
 
       {riskAdjustedQuery.data && riskAdjustedQuery.data.length > 0 && (
         <Card>
+          <div className="mb-3 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+            <span>
+              {bestRiskAdjusted
+                ? `Meilleur ratio rendement/risque de la sélection : ${bestRiskAdjusted.symbol} (${bestRiskAdjusted.risk_adjusted_ratio!.toFixed(3)}) — ligne surlignée ci-dessous.`
+                : 'Aucun ratio calculable sur cette sélection/période.'}
+            </span>
+            <button type="button" onClick={exportRiskAdjustedCsv} className="ml-auto underline hover:text-gray-700 dark:hover:text-gray-200">
+              Exporter en CSV
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
@@ -591,25 +743,39 @@ export function Statistics() {
                       }
                     />
                   </th>
-                  <th className="pb-2 pr-3">Symbole</th>
+                  <SortableTh label="Symbole" align="left" active={riskAdjustedSort?.key === 'symbol'} dir={riskAdjustedSort?.dir ?? 'desc'} onClick={() => toggleRiskAdjustedSort('symbol')} />
                   <th className="pb-2 pr-3">Entreprise</th>
-                  <th className="pb-2 pr-3 text-right" title="(dernier cours - premier cours) / premier cours sur la période">
-                    Rendement net
-                  </th>
-                  <th
-                    className="pb-2 pr-3 text-right"
-                    title="Somme de la variation totale quotidienne (hausses + baisses cumulées) sur la période — voir graphe ci-dessus"
-                  >
-                    Volatilité totale
-                  </th>
-                  <th className="pb-2 text-right" title="Rendement net / volatilité totale — plus haut est meilleur">
-                    Ratio rendement/risque
-                  </th>
+                  <SortableTh
+                    label="Rendement net"
+                    help="(dernier cours de clôture − premier cours de clôture) ÷ premier cours, sur la période choisie — performance brute, identique à l'onglet « Par performance » de l'écran Classements."
+                    active={riskAdjustedSort?.key === 'net_return_percent'}
+                    dir={riskAdjustedSort?.dir ?? 'desc'}
+                    onClick={() => toggleRiskAdjustedSort('net_return_percent')}
+                  />
+                  <SortableTh
+                    label="Volatilité totale"
+                    help="Somme de la variation totale quotidienne (hausses + baisses cumulées) sur la période — voir le graphe de l'onglet « Variation totale »."
+                    active={riskAdjustedSort?.key === 'total_volatility_percent'}
+                    dir={riskAdjustedSort?.dir ?? 'desc'}
+                    onClick={() => toggleRiskAdjustedSort('total_volatility_percent')}
+                  />
+                  <SortableTh
+                    label="Ratio rendement/risque"
+                    help="Rendement net ÷ volatilité totale — plus il est élevé, meilleur est le rendement obtenu pour un niveau d'agitation donné. Un ratio négatif signifie une perte nette sur la période. Ne dit rien sur le futur, décrit seulement comment la période passée s'est déroulée."
+                    active={riskAdjustedSort?.key === 'risk_adjusted_ratio'}
+                    dir={riskAdjustedSort?.dir ?? 'desc'}
+                    onClick={() => toggleRiskAdjustedSort('risk_adjusted_ratio')}
+                  />
                 </tr>
               </thead>
               <tbody>
-                {riskAdjustedQuery.data.map((r) => (
-                  <tr key={r.company_id} className="border-t border-gray-100 dark:border-gray-800">
+                {sortedRiskAdjusted.map((r) => (
+                  <tr
+                    key={r.company_id}
+                    className={`border-t border-gray-100 dark:border-gray-800 ${
+                      bestRiskAdjusted && r.company_id === bestRiskAdjusted.company_id ? 'bg-emerald-50/60 dark:bg-emerald-950/20' : ''
+                    }`}
+                  >
                     <td className="py-2 pr-3">
                       <input
                         type="checkbox"
@@ -825,6 +991,11 @@ export function Statistics() {
               l'onglet « Force relative vs indice » (un écart de rendement jour par jour, pas un coefficient de
               régression). Bêta &gt; 1 : le titre amplifie les mouvements du marché ; &lt; 1 : il les amortit.
             </p>
+            <p>
+              Chaque en-tête a sa propre bulle d'aide (icône <span aria-hidden="true">?</span>) et trie le tableau
+              au clic ; la ligne du meilleur Sharpe de la sélection est surlignée automatiquement. « Exporter en
+              CSV » au-dessus du tableau pour retravailler ces métriques dans Excel.
+            </p>
           </InfoPanel>
 
           {selected.length > 0 && riskMetricsQuery.isLoading && <LoadingState label="Calcul en cours…" />}
@@ -850,6 +1021,16 @@ export function Statistics() {
                   </p>
                 )
               })()}
+              <div className="mb-3 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                <span>
+                  {bestSharpe
+                    ? `Meilleur Sharpe de la sélection : ${bestSharpe.symbol} (${bestSharpe.sharpe_ratio!.toFixed(3)}) — ligne surlignée ci-dessous.`
+                    : 'Aucun Sharpe calculable (historique insuffisant sur toute la sélection).'}
+                </span>
+                <button type="button" onClick={exportRiskMetricsCsv} className="ml-auto underline hover:text-gray-700 dark:hover:text-gray-200">
+                  Exporter en CSV
+                </button>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
@@ -867,49 +1048,102 @@ export function Statistics() {
                           }
                         />
                       </th>
-                      <th className="pb-2 pr-3">Symbole</th>
+                      <SortableTh label="Symbole" align="left" active={riskMetricsSort?.key === 'symbol'} dir={riskMetricsSort?.dir ?? 'desc'} onClick={() => toggleRiskMetricsSort('symbol')} />
                       <th className="pb-2 pr-3">Entreprise</th>
-                      <th className="pb-2 pr-3 text-right" title="(dernier cours - premier cours) / premier cours, sur la période">
-                        Rdt net
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Rendement annualisé composé">
-                        CAGR
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Écart-type des rendements journaliers × √252">
-                        Vol. ann.
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="(rendement annualisé - taux sans risque) / volatilité annualisée — taux sans risque = 0% par défaut">
-                        Sharpe
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Comme Sharpe, mais dénominateur = écart-type des seuls rendements négatifs">
-                        Sortino
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Perte la plus forte depuis un sommet précédent sur la période">
-                        Max DD
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="CAGR ÷ |Max Drawdown|">
-                        Calmar
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Percentile empirique des pires rendements journaliers (seuil 95%)">
-                        VaR 95%
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Moyenne des rendements au-delà du seuil VaR">
-                        CVaR 95%
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Asymétrie de la distribution des rendements">
-                        Skew.
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Excès de kurtosis (0 = loi normale) — queues de distribution">
-                        Kurt.
-                      </th>
-                      <th className="pb-2 text-right" title="Sensibilité aux mouvements de BRVM-COMPOSITE (régression)">
-                        Bêta
-                      </th>
+                      <SortableTh
+                        label="Rdt net"
+                        help="(dernier cours de clôture − premier cours) ÷ premier cours, sur la période choisie."
+                        active={riskMetricsSort?.key === 'net_return_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('net_return_percent')}
+                      />
+                      <SortableTh
+                        label="CAGR"
+                        help="Rendement composé ramené à un rythme annuel (performance de la période extrapolée sur 1 an, à méthode constante)."
+                        active={riskMetricsSort?.key === 'cagr_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('cagr_percent')}
+                      />
+                      <SortableTh
+                        label="Vol. ann."
+                        help="Écart-type des rendements journaliers multiplié par √252 (jours de bourse par an) — mesure statistique de l'agitation, à distinguer de la « Volatilité totale » de l'onglet Performance ajustée au risque (somme d'agitation intrajournalière, pas un écart-type)."
+                        active={riskMetricsSort?.key === 'annualized_volatility_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('annualized_volatility_percent')}
+                      />
+                      <SortableTh
+                        label="Sharpe"
+                        help="(rendement annualisé − taux sans risque) ÷ volatilité annualisée — taux sans risque fixé à 0% par défaut (pas de proxy simple pour les bons du Trésor UEMOA/BCEAO ici), donc à lire comme un ratio rendement/risque plutôt qu'un Sharpe au sens strict. Plus il est élevé, meilleur est le rendement obtenu par unité de risque pris."
+                        active={riskMetricsSort?.key === 'sharpe_ratio'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('sharpe_ratio')}
+                      />
+                      <SortableTh
+                        label="Sortino"
+                        help="Comme le Sharpe, mais ne pénalise que l'agitation à la baisse (écart-type des seuls rendements négatifs) — un titre qui monte en dents de scie a un meilleur Sortino qu'un Sharpe, à rendement égal."
+                        active={riskMetricsSort?.key === 'sortino_ratio'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('sortino_ratio')}
+                      />
+                      <SortableTh
+                        label="Max DD"
+                        help="Perte la plus forte qu'aurait subie un investisseur entré au pire moment (au sommet précédent) sur la période — une mesure de risque concrète, indépendante de la volatilité. Survole la valeur pour voir les dates du pic et du creux."
+                        active={riskMetricsSort?.key === 'max_drawdown_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('max_drawdown_percent')}
+                      />
+                      <SortableTh
+                        label="Calmar"
+                        help="CAGR ÷ |Max Drawdown| — plus il est élevé, meilleur est le rendement obtenu pour un même niveau de perte maximale subie."
+                        active={riskMetricsSort?.key === 'calmar_ratio'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('calmar_ratio')}
+                      />
+                      <SortableTh
+                        label="VaR 95%"
+                        help="Pire rendement journalier observé parmi les 5% de pires jours de la période (percentile empirique, pas une hypothèse de distribution normale) — le seuil de perte qu'une mauvaise journée atteint ou dépasse 5% du temps."
+                        active={riskMetricsSort?.key === 'var_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('var_percent')}
+                      />
+                      <SortableTh
+                        label="CVaR 95%"
+                        help="Moyenne des rendements au-delà du seuil VaR — toujours pire (ou égale) que la VaR, donne l'ampleur moyenne d'une mauvaise journée plutôt que juste son seuil."
+                        active={riskMetricsSort?.key === 'cvar_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('cvar_percent')}
+                      />
+                      <SortableTh
+                        label="Skew."
+                        help="Asymétrie de la distribution des rendements : positive = les mouvements extrêmes penchent plutôt vers les gains ; négative = plutôt vers les pertes."
+                        active={riskMetricsSort?.key === 'skewness'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('skewness')}
+                      />
+                      <SortableTh
+                        label="Kurt."
+                        help="Excès de kurtosis (0 = loi normale) : une valeur élevée signale des événements extrêmes plus fréquents que ne le suggérerait un simple écart-type — un risque de mouvement brutal sous-estimé par le Sharpe seul."
+                        active={riskMetricsSort?.key === 'excess_kurtosis'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('excess_kurtosis')}
+                      />
+                      <SortableTh
+                        label="Bêta"
+                        help="Sensibilité du titre aux mouvements de l'indice BRVM-COMPOSITE (régression sur les rendements quotidiens communs). Au-dessus de 1 : le titre amplifie les mouvements du marché. En-dessous de 1 : il les amortit."
+                        active={riskMetricsSort?.key === 'beta'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('beta')}
+                      />
                     </tr>
                   </thead>
                   <tbody>
-                    {riskMetricsQuery.data.map((r) => (
-                      <tr key={r.company_id} className="border-t border-gray-100 dark:border-gray-800">
+                    {sortedRiskMetrics.map((r) => (
+                      <tr
+                        key={r.company_id}
+                        className={`border-t border-gray-100 dark:border-gray-800 ${
+                          bestSharpe && r.company_id === bestSharpe.company_id ? 'bg-emerald-50/60 dark:bg-emerald-950/20' : ''
+                        }`}
+                      >
                         <td className="py-2 pr-3">
                           <input
                             type="checkbox"
