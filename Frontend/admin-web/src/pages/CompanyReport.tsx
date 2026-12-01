@@ -12,6 +12,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import jsPDF from 'jspdf'
+import autoTable from 'jspdf-autotable'
 import { callApi } from '../lib/apiClient'
 import { fmt, daysAgoIso, todayIso } from '../lib/format'
 import { triggerDownload } from '../lib/download'
@@ -35,6 +37,23 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   admission: 'Admission',
   assemblee_generale: 'Assemblée générale',
   autre: 'Autre',
+}
+
+/** Place un titre de section dans le PDF, en sautant de page avant s'il ne reste plus assez de place. */
+function pdfSectionTitle(doc: jsPDF, y: number, marginX: number, text: string): number {
+  if (y > 270) {
+    doc.addPage()
+    y = 16
+  }
+  doc.setFontSize(12)
+  doc.setTextColor(0)
+  doc.text(text, marginX, y)
+  return y + 4
+}
+
+/** Position Y juste sous le dernier tableau dessiné par jspdf-autotable (non typée par le plugin, d'où le cast). */
+function pdfFinalY(doc: jsPDF): number {
+  return (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 20
 }
 
 /** Variation en % entre le premier et le dernier point d'une série de clôtures — même méthode que performance_ranking (api_quotes.php), pour que secteur/indice/entreprise soient comparables sur une base identique. */
@@ -247,12 +266,13 @@ export function CompanyReport() {
       }
       lines.push('')
     }
-    lines.push('## Historique quotidien (cours, volume, valeur transigée)')
+    lines.push('## Historique des cotations de la période')
     lines.push('')
-    lines.push('| Date | Clôture | Volume | Valeur transigée |')
-    lines.push('|---|---|---|---|')
+    lines.push('| Date | Clôture | Variation | Volume | Valeur transigée |')
+    lines.push('|---|---|---|---|---|')
     for (const p of ohlcRows) {
-      lines.push(`| ${p.date} | ${fmt(p.close, 2)} | ${fmt(p.volume)} | ${p.turnover !== null && p.turnover !== undefined ? fmt(p.turnover) : '—'} |`)
+      const v = p.variation_percent !== null && p.variation_percent !== undefined ? Number(p.variation_percent) : null
+      lines.push(`| ${p.date} | ${fmt(p.close, 2)} | ${v !== null ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—'} | ${fmt(p.volume)} | ${p.turnover !== null && p.turnover !== undefined ? fmt(p.turnover) : '—'} |`)
     }
     lines.push('')
     lines.push('---')
@@ -261,38 +281,164 @@ export function CompanyReport() {
     triggerDownload(`bulletin_${selectedCompany.symbol}_${startDate}_${endDate}.md`, lines.join('\n'), 'text/markdown;charset=utf-8;')
   }
 
+  function exportPdf() {
+    if (!selectedCompany) return
+    const doc = new jsPDF()
+    const marginX = 14
+    let y = 18
+
+    doc.setFontSize(16)
+    doc.text(`Bulletin & analyse — ${selectedCompany.symbol}`, marginX, y)
+    y += 7
+    doc.setFontSize(10)
+    doc.setTextColor(110)
+    doc.text(selectedCompany.name, marginX, y)
+    y += 5
+    doc.text(`Période : ${startDate} au ${endDate} — généré le ${todayIso()}`, marginX, y)
+    y += 5
+    if (selectedCompany.sector_name) {
+      doc.text(`Secteur : ${selectedCompany.sector_name}`, marginX, y)
+      y += 5
+    }
+    doc.setTextColor(0)
+    y += 4
+
+    autoTable(doc, {
+      startY: y,
+      head: [['Indicateur', 'Valeur']],
+      body: [
+        ['Dernière clôture de la période', `${fmt(ohlcRows[ohlcRows.length - 1]?.close ?? null, 2)} FCFA`],
+        [
+          'Variation sur la période',
+          perfRow?.variation_percent !== null && perfRow?.variation_percent !== undefined
+            ? `${perfRow.variation_percent > 0 ? '+' : ''}${perfRow.variation_percent.toFixed(2)}%`
+            : '—',
+        ],
+        ['Signal technique actuel', `${signalQuery.data?.label ?? '—'} (score ${signalQuery.data?.score ?? '—'})`],
+        ...(sectorRank ? ([['Rang secteur sur la période', `${sectorRank.rank}/${sectorRank.total}`]] as string[][]) : []),
+        ...(marketCap !== null ? ([['Capitalisation boursière estimée', `${fmt(marketCap, 0)} FCFA`]] as string[][]) : []),
+        ['Volume total échangé', fmt(volumeRow?.total_volume ?? null)],
+        ['Valeur transigée totale', `${fmt(volumeRow?.total_turnover ?? null)} FCFA`],
+        ['Jours cotés', String(volumeRow?.trading_days ?? '—')],
+      ],
+      theme: 'striped',
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [31, 41, 55] },
+      margin: { left: marginX, right: marginX },
+    })
+    y = pdfFinalY(doc) + 10
+
+    y = pdfSectionTitle(doc, y, marginX, 'Comparaison sur la période')
+    autoTable(doc, {
+      startY: y,
+      head: [['', 'Variation']],
+      body: [
+        [selectedCompany.symbol, perfRow?.variation_percent !== null && perfRow?.variation_percent !== undefined ? `${perfRow.variation_percent.toFixed(2)}%` : '—'],
+        [`Secteur (${selectedCompany.sector_name ?? '—'})`, sectorVariation !== null ? `${sectorVariation.toFixed(2)}%` : '—'],
+        [benchmarkCode, benchmarkVariation !== null ? `${benchmarkVariation.toFixed(2)}%` : '—'],
+      ],
+      theme: 'striped',
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: [31, 41, 55] },
+      margin: { left: marginX, right: marginX },
+    })
+    y = pdfFinalY(doc) + 10
+
+    if (fundamentals) {
+      y = pdfSectionTitle(doc, y, marginX, 'Indicateurs fondamentaux')
+      autoTable(doc, {
+        startY: y,
+        head: [['Indicateur', 'Valeur']],
+        body: [
+          ['PER', fmt(fundamentals.pe_ratio, 2)],
+          ['Price-to-book', fmt(fundamentals.price_to_book, 2)],
+          ['Dividende par action', `${fmt(fundamentals.dividend_per_share, 2)} FCFA`],
+          ['Rendement du dividende', fundamentals.dividend_yield_percent !== null ? `${fmt(fundamentals.dividend_yield_percent, 2)}%` : '—'],
+          ['ROE', fundamentals.roe_percent !== null ? `${fmt(fundamentals.roe_percent, 2)}%` : '—'],
+          ['Marge nette', fundamentals.net_margin_percent !== null ? `${fmt(fundamentals.net_margin_percent, 2)}%` : '—'],
+        ],
+        theme: 'striped',
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [31, 41, 55] },
+        margin: { left: marginX, right: marginX },
+      })
+      y = pdfFinalY(doc) + 10
+    }
+
+    if (recentActions.length > 0) {
+      y = pdfSectionTitle(doc, y, marginX, 'Opérations sur titres (période)')
+      autoTable(doc, {
+        startY: y,
+        head: [['Date', 'Type', 'Montant', 'Description']],
+        body: recentActions.map((a) => [
+          a.event_date ?? '—',
+          ACTION_TYPE_LABELS[a.action_type] ?? a.action_type,
+          a.amount !== null ? `${fmt(a.amount)} ${a.currency}` : '—',
+          a.description ?? '—',
+        ]),
+        theme: 'striped',
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [31, 41, 55] },
+        margin: { left: marginX, right: marginX },
+      })
+      y = pdfFinalY(doc) + 10
+    }
+
+    // Tableau complet des cotations de la période — peut s'étaler sur
+    // plusieurs pages, autoTable gère la pagination automatiquement.
+    y = pdfSectionTitle(doc, y, marginX, 'Historique des cotations de la période')
+    autoTable(doc, {
+      startY: y,
+      head: [['Date', 'Clôture', 'Variation', 'Volume', 'Valeur transigée']],
+      body: ohlcRows.map((p) => {
+        const v = p.variation_percent !== null && p.variation_percent !== undefined ? Number(p.variation_percent) : null
+        return [
+          p.date,
+          fmt(p.close, 2),
+          v !== null ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—',
+          fmt(p.volume),
+          p.turnover !== null && p.turnover !== undefined ? fmt(p.turnover) : '—',
+        ]
+      }),
+      theme: 'striped',
+      styles: { fontSize: 8 },
+      headStyles: { fillColor: [31, 41, 55] },
+      margin: { left: marginX, right: marginX },
+    })
+
+    doc.save(`bulletin_${selectedCompany.symbol}_${startDate}_${endDate}.pdf`)
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="print:hidden">
+      <div>
         <h2 className="text-xl font-semibold">Bulletin &amp; analyse entreprise</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Choisis une entreprise et une période pour générer un rapport complet (cours, volumes, comparaison
-          sectorielle, fondamentaux, opérations sur titres), exportable en Markdown ou à l'impression.
+          sectorielle, fondamentaux, opérations sur titres), exportable en Markdown ou en PDF.
         </p>
       </div>
 
-      <div className="print:hidden">
-        <InfoPanel>
-          <p>
-            <strong>À quoi sert cet écran.</strong> Un bulletin condensé pour UNE entreprise, dans le même esprit
-            que le Bulletin Officiel de la Cote de la BRVM (indices, volumes, plus fortes hausses/baisses) mais
-            centré sur un seul titre et sur la période de ton choix, pas uniquement la dernière séance. Utile pour
-            partager une synthèse ou documenter une décision d'investissement.
-          </p>
-          <p>
-            <strong>Indice de référence.</strong> Sert à juger si le titre a fait mieux ou moins bien que le marché
-            sur la période — par défaut BRVM-COMPOSITE (l'ensemble du marché), change-le pour comparer à BRVM-30 ou
-            BRVM-PRESTIGE selon ce qui te semble le plus pertinent pour ce titre.
-          </p>
-          <p>
-            <strong>Limites.</strong> Les variations ne tiennent pas compte des dividendes versés pendant la
-            période. Le signal technique est une lecture du jour même (indépendante des dates choisies), pas une
-            prédiction ni un conseil d'achat/vente.
-          </p>
-        </InfoPanel>
-      </div>
+      <InfoPanel>
+        <p>
+          <strong>À quoi sert cet écran.</strong> Un bulletin condensé pour UNE entreprise, dans le même esprit
+          que le Bulletin Officiel de la Cote de la BRVM (indices, volumes, plus fortes hausses/baisses) mais
+          centré sur un seul titre et sur la période de ton choix, pas uniquement la dernière séance. Utile pour
+          partager une synthèse ou documenter une décision d'investissement.
+        </p>
+        <p>
+          <strong>Indice de référence.</strong> Sert à juger si le titre a fait mieux ou moins bien que le marché
+          sur la période — par défaut BRVM-COMPOSITE (l'ensemble du marché), change-le pour comparer à BRVM-30 ou
+          BRVM-PRESTIGE selon ce qui te semble le plus pertinent pour ce titre.
+        </p>
+        <p>
+          <strong>Limites.</strong> Les variations ne tiennent pas compte des dividendes versés pendant la
+          période. Le signal technique est une lecture du jour même (indépendante des dates choisies), pas une
+          prédiction ni un conseil d'achat/vente.
+        </p>
+      </InfoPanel>
 
-      <Card className="print:hidden">
+      <Card>
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex-1 min-w-[240px]">
             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Entreprise</span>
@@ -326,12 +472,12 @@ export function CompanyReport() {
       </Card>
 
       {!companyId && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 print:hidden">Choisis une entreprise pour générer son bulletin.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Choisis une entreprise pour générer son bulletin.</p>
       )}
 
       {companyId && selectedCompany && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-lg font-semibold">
                 {selectedCompany.symbol} <span className="font-normal text-gray-500 dark:text-gray-400">— {selectedCompany.name}</span>
@@ -339,8 +485,8 @@ export function CompanyReport() {
               {selectedCompany.sector_name && <div className="text-xs text-gray-500 dark:text-gray-400">{selectedCompany.sector_name}</div>}
             </div>
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => window.print()}>Imprimer / PDF</Button>
-              <Button onClick={exportMarkdown}>Exporter en Markdown</Button>
+              <Button variant="secondary" onClick={exportMarkdown}>Exporter en Markdown</Button>
+              <Button onClick={exportPdf}>Exporter en PDF</Button>
             </div>
           </div>
 
@@ -522,6 +668,39 @@ export function CompanyReport() {
                   </tbody>
                 </table>
               </div>
+            </Card>
+          )}
+
+          {ohlcRows.length > 0 && (
+            <Card title="Historique des cotations de la période">
+              <div className="max-h-96 overflow-y-auto overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-white dark:bg-gray-950">
+                    <tr className="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                      <th className="pb-2 pr-3">Date</th>
+                      <th className="pb-2 pr-3 text-right">Clôture</th>
+                      <th className="pb-2 pr-3 text-right">Variation</th>
+                      <th className="pb-2 pr-3 text-right">Volume</th>
+                      <th className="pb-2 text-right">Valeur transigée</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...ohlcRows].reverse().map((p) => {
+                      const v = p.variation_percent !== null && p.variation_percent !== undefined ? Number(p.variation_percent) : null
+                      return (
+                        <tr key={p.date} className="border-t border-gray-100 dark:border-gray-800">
+                          <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums">{p.date}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums">{fmt(p.close, 2)}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums"><VariationText value={v} /></td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums">{fmt(p.volume)}</td>
+                          <td className="py-1.5 text-right tabular-nums">{p.turnover !== null && p.turnover !== undefined ? fmt(p.turnover) : '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{ohlcRows.length} séance(s) — ordre du plus récent au plus ancien.</p>
             </Card>
           )}
         </>
