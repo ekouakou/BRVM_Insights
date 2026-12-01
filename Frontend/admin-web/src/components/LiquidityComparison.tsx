@@ -16,6 +16,7 @@ import {
 import type { TooltipContentProps } from 'recharts'
 import type { ValueType, NameType } from 'recharts/types/component/DefaultTooltipContent'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type { Company, LiquidityCompareResult } from '../lib/types'
 import { Card, ErrorState, LoadingState } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
@@ -28,7 +29,6 @@ import { ChartAiAnalysis } from './ChartAiAnalysis'
  * (useCompanyColors, personnalisable via les pipettes en haut de page).
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 
 const SUB_LABELS: Record<string, string> = {
   volume: 'Volume échangé',

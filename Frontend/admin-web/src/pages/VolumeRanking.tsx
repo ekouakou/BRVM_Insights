@@ -6,22 +6,12 @@ import type { PerformanceRankingRow, RecentTradingDates, VolumeRankingRow } from
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { LiquidityRankingPanel } from '../components/LiquidityRanking'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
+import { fmt as fmtDecimal, todayIso, daysAgoIso } from '../lib/format'
 
+// Cet écran affiche des volumes de titres : 0 décimale par défaut, à la
+// différence du défaut (2) de fmt() — voir lib/format.ts.
 function fmt(n: string | number | null | undefined, digits = 0): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: digits })
-}
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(days: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  return d.toISOString().slice(0, 10)
+  return fmtDecimal(n, digits)
 }
 
 /** Médaille pour le podium (top 3), sinon le rang brut. */

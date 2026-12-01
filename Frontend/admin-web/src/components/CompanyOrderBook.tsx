@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type {
   AbsorptionResult,
   ExecutionFlowResult,
@@ -165,7 +166,6 @@ function OrderBookLegend({ variant }: { variant: 'flux' | 'carnet' }) {
   )
 }
 
-const nf = new Intl.NumberFormat('fr-FR')
 
 function fmtInt(v: number | string | null | undefined): string {
   if (v === null || v === undefined) return '—'

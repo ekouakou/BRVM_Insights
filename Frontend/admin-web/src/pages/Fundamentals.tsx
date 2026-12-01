@@ -5,13 +5,7 @@ import { callApi } from '../lib/apiClient'
 import type { Company, FundamentalsRow } from '../lib/types'
 import { Card, ErrorState, InfoPanel, LoadingState, SearchableSelect } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-
-function fmt(n: number | string | null | undefined, digits = 2): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: digits })
-}
+import { fmt } from '../lib/format'
 
 function pct(n: number | null, digits = 2): string {
   if (n === null) return '—'

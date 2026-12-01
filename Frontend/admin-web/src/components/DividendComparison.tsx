@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, Cell, LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type { Company, DividendCompareResult } from '../lib/types'
 import { Card, ErrorState, LoadingState } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
@@ -14,7 +15,6 @@ import { ChartAiAnalysis } from './ChartAiAnalysis'
  * annoncées comme telles — leur absence est une information.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 const fmtF = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${nf.format(Math.round(v))} F`)
 
 export function DividendComparisonPanel({

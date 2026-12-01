@@ -8,6 +8,7 @@ import { Button, Card, ErrorState, Input, Select, StarRating } from '../componen
 import { AnalysisHistoryList } from '../components/AnalysisHistoryList'
 import { IconButton, TrashIcon } from '../components/icons'
 import { AI_MODELS, type AiProvider } from '../lib/aiModels'
+import { fmt } from '../lib/format'
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -16,13 +17,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <div className="text-sm leading-relaxed text-gray-800 dark:text-gray-200">{children}</div>
     </div>
   )
-}
-
-function fmt(n: number | string | null | undefined): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
 }
 
 /**

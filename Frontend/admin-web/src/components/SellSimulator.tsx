@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type { SellSimulationResult } from '../lib/types'
 import { Card, ErrorState, Input, LoadingState } from './ui'
 
@@ -16,7 +17,6 @@ import { Card, ErrorState, Input, LoadingState } from './ui'
  * limites de la simulation sont affichées à l'écran, jamais masquées.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 const fmtF = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${nf.format(Math.round(v))} F`)
 const fmtQty = (v: number | null | undefined) => (v === null || v === undefined ? '—' : nf.format(v))
 

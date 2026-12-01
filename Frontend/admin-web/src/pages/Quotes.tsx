@@ -15,6 +15,7 @@ import {
   ReferenceDot,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type {
   Company,
   CompanyLiquidity,
@@ -51,16 +52,6 @@ function liquidityBadgeClass(liquidity: string) {
     default:
       return 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
   }
-}
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
 }
 
 export function Quotes() {

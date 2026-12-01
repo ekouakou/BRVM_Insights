@@ -21,6 +21,7 @@ import {
   ReferenceDot,
 } from 'recharts'
 import { callApi, companyDocumentDownloadUrl, uploadFile } from '../lib/apiClient'
+import { daysAgoIso, fmt, todayIso } from '../lib/format'
 import type {
   BacktestResult,
   ChartAnalysisResult,
@@ -345,13 +346,6 @@ function actionTypeBadgeClass(type: string): string {
   }
 }
 
-function fmt(n: number | string | null | undefined, digits = 2): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: digits })
-}
-
 function pct(n: number | null | undefined, digits = 2): string {
   if (n === null || n === undefined) return '—'
   return `${n > 0 ? '+' : ''}${n.toFixed(digits)}%`
@@ -360,16 +354,6 @@ function pct(n: number | null | undefined, digits = 2): string {
 function toneFor(n: number | null | undefined): 'default' | 'positive' | 'negative' {
   if (n === null || n === undefined || n === 0) return 'default'
   return n > 0 ? 'positive' : 'negative'
-}
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
 }
 
 const TABS = [

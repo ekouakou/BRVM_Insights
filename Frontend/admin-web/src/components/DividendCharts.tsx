@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type { DividendCalendarResult, DividendRankingResult } from '../lib/types'
 import { Card, ErrorState, LoadingState, Select, StatTile } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
@@ -14,7 +15,6 @@ import { ChartAiAnalysis } from './ChartAiAnalysis'
  * déjà traités — elle est affichée en toutes lettres plutôt que masquée.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 const fmtF = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${nf.format(Math.round(v))} F`)
 
 /** Libellé de mois lisible (2026-08 → août 2026). */

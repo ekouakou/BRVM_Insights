@@ -2,19 +2,10 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid, ReferenceLine } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type { BacktestResult, Company } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, StatTile } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
-}
 
 const SMA_PERIODS = ['10', '20', '50']
 

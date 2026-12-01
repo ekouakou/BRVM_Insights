@@ -12,22 +12,13 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type { Company, CorrelationResult, RelativeStrengthSeries, RiskAdjustedResult, RiskMetricsRow, TotalVariationSeries } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { groupCompaniesBySector, useCompanyColors, usePersistedSelection } from '../lib/companyGroups'
 import { SelectedCompanyColors } from '../components/CompanyColorPicker'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { VolatilityCharts } from '../components/VolatilityCharts'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
-}
 
 type DisplayMode = 'total' | 'split' | 'both'
 

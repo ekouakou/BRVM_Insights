@@ -13,13 +13,7 @@ import type {
 import { ErrorState, LoadingState, Modal, SearchableSelect, StatTile, Tabs } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
 import { FinancialsEditForm } from './FinancialsEditForm'
-
-function fmt(n: number | string | null | undefined, digits = 2): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: digits })
-}
+import { fmt } from '../lib/format'
 
 function pct(n: number | null, digits = 2): string {
   if (n === null) return '—'

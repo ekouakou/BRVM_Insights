@@ -14,19 +14,10 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type { MarketBreadthPoint, MissingDaysIssue, PriceJumpIssue, ReconciliationIssue, SectorPerformanceSeries } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
-}
 
 /** Palette fixe par secteur (ordre stable, indépendant de la sélection). */
 const SECTOR_PALETTE = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948', '#7a5c3e', '#5c6b7a']

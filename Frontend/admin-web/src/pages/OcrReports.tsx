@@ -19,6 +19,7 @@ import {
   type OcrResult,
 } from '../lib/ocrClient'
 import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, Select, StatTile, Tabs } from '../components/ui'
+import { nf } from '../lib/format'
 
 /**
  * Écran de test du service OCR (second backend, Python — voir
@@ -26,7 +27,6 @@ import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, Select, StatT
  * l'extraire, ou re-traiter un rapport déjà en base dont le PDF est un scan.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 
 /** Barre de confiance OCR : en dessous de 70 %, le texte mérite une relecture. */
 function ConfidenceBadge({ value }: { value: number | null | undefined }) {

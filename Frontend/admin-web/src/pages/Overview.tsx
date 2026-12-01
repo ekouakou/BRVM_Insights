@@ -4,13 +4,7 @@ import { callApi } from '../lib/apiClient'
 import type { CompanyQuoteRow, MarketOverview } from '../lib/types'
 import { Card, ErrorState, LoadingState, StatTile, Table } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-
-function fmt(n: string | number | null | undefined, digits = 2): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: digits })
-}
+import { fmt } from '../lib/format'
 
 function VariationBadge({ value }: { value: string | number }) {
   const num = typeof value === 'string' ? parseFloat(value) : value

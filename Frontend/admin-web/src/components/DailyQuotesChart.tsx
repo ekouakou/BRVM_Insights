@@ -16,6 +16,7 @@ import {
 } from 'recharts'
 import type { OhlcPoint } from '../lib/types'
 import { Card, Select } from './ui'
+import { nf } from '../lib/format'
 
 /**
  * Graphe des cotations quotidiennes (table stock_quotes). Affiche les quatre
@@ -29,7 +30,6 @@ import { Card, Select } from './ui'
  * quel que soit le nombre de points.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 const fmtF = (v: number | null | undefined) =>
   v === null || v === undefined ? '—' : `${nf.format(Math.round(v))} F`
 

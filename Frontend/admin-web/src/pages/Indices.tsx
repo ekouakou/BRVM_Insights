@@ -2,20 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Legend, ReferenceLine } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type { IndexHistoryPoint, MarketIndex } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { colorForCompany } from '../lib/companyGroups'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(days: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  return d.toISOString().slice(0, 10)
-}
 
 type DisplayMode = 'close' | 'percent'
 

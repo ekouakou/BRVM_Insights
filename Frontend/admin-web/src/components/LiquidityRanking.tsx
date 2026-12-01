@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type { LiquidityRankingResult, LiquidityRankingRow } from '../lib/types'
 import { Card, ErrorState, LoadingState, Select } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
@@ -14,7 +15,6 @@ import { ChartAiAnalysis } from './ChartAiAnalysis'
  * critère de tri ne change que l'affichage.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 
 type CriterionId =
   | 'facilite'

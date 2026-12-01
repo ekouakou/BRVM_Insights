@@ -3,6 +3,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useSearchParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type {
   Company,
   CorporateActionsListResult,
@@ -25,16 +26,6 @@ import { DividendComparisonPanel } from '../components/DividendComparison'
 import { LiquidityComparisonPanel } from '../components/LiquidityComparison'
 import { MarketStatsCharts } from '../components/MarketStatsCharts'
 import { colorForCompany, groupCompaniesBySector, useCompanyColors, usePersistedSelection } from '../lib/companyGroups'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(days: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - days)
-  return d.toISOString().slice(0, 10)
-}
 
 function fmtNum(value: number | string | null, digits = 2): string {
   if (value === null) return '—'

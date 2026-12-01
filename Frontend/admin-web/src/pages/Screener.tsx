@@ -4,16 +4,7 @@ import { callApi } from '../lib/apiClient'
 import type { Company, CompositeScoreRow, ScreenerRow } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
-}
+import { fmt as fmtDecimal, todayIso, daysAgoIso } from '../lib/format'
 
 const LIQUIDITY_LEVELS = ['Élevée', 'Moyenne', 'Faible', 'Illiquide'] as const
 
@@ -48,11 +39,10 @@ function compositeScoreClass(score: number | null) {
   return 'text-red-600 dark:text-red-400'
 }
 
+// Cet écran affiche surtout des volumes : 0 décimale par défaut, à la
+// différence du défaut (2) de fmt() — voir lib/format.ts.
 function fmt(n: string | number | null | undefined, digits = 0): string {
-  if (n === null || n === undefined) return '—'
-  const num = typeof n === 'string' ? parseFloat(n) : n
-  if (Number.isNaN(num)) return '—'
-  return num.toLocaleString('fr-FR', { maximumFractionDigits: digits })
+  return fmtDecimal(n, digits)
 }
 
 function fmtSub(n: number | null): string {

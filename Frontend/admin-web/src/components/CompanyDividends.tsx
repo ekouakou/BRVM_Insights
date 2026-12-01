@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { nf } from '../lib/format'
 import type { DividendCoverage, DividendRankingResult } from '../lib/types'
 import { Card, ErrorState, LoadingState, StatTile } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
@@ -22,7 +23,6 @@ interface CompanyHistoryResult {
   note: string
 }
 
-const nf = new Intl.NumberFormat('fr-FR')
 const fmtF = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${nf.format(Math.round(v))} F`)
 
 export function CompanyDividends({ companyId, symbol }: { companyId: number; symbol: string }) {

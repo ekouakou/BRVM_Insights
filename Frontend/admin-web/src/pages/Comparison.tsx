@@ -14,6 +14,7 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { todayIso, daysAgoIso } from '../lib/format'
 import type { Company, CompanyPriceSeries, CompanyWithReports, ComparisonResult, ShareTurnover } from '../lib/types'
 import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, Select, StarRating, Tabs } from '../components/ui'
 import { IconButton, TrashIcon } from '../components/icons'
@@ -24,16 +25,6 @@ import { DividendComparisonPanel } from '../components/DividendComparison'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { AnalysisHistoryList } from '../components/AnalysisHistoryList'
 import { AI_MODELS, type AiProvider } from '../lib/aiModels'
-
-function todayIso() {
-  return new Date().toISOString().slice(0, 10)
-}
-
-function daysAgoIso(n: number) {
-  const d = new Date()
-  d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
-}
 
 /**
  * Rendu du résultat d'une comparaison — extrait en composant pour
