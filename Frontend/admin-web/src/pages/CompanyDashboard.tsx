@@ -43,7 +43,6 @@ import type {
   PriceJumpIssue,
   ReconciliationIssue,
   RelativeStrengthSeries,
-  ReportAnalysis,
   ReportAnalysisStats,
   ReportSummary,
   RecentTradingDates,
@@ -54,18 +53,27 @@ import type {
   SectorPerformanceSeries,
   TechnicalIndicatorPoint,
   TotalVariationSeries,
-  ValuationModel,
 } from '../lib/types'
 import { AnalysisBadge, Button, Card, ErrorState, InfoPanel, Input, LoadingState, MarkdownBadge, Modal, SearchableSelect, Select, StatTile, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { CompanyChatBot } from '../components/CompanyChatBot'
 import { CompanyMarketEvents } from '../components/CompanyMarketEvents'
+import { CompanyProfile } from '../components/CompanyProfile'
+import { CompanySeasonalityCalendar } from '../components/CompanySeasonalityCalendar'
+import { CompanyCyclicality } from '../components/CompanyCyclicality'
+import { CompanyInternationalPricingHistory } from '../components/CompanyInternationalPricingHistory'
+import { CompanyAnalysisNotes } from '../components/CompanyAnalysisNotes'
+import { CompanyDividendYieldHistory } from '../components/CompanyDividendYieldHistory'
+import { CompanyShareholders } from '../components/CompanyShareholders'
+import { CompanyBusinessRelationships } from '../components/CompanyBusinessRelationships'
+import { CompanySubsidiaries } from '../components/CompanySubsidiaries'
+import { CompanyMarketPosition } from '../components/CompanyMarketPosition'
+import { CompanyFundamentals } from '../components/CompanyFundamentals'
+import { CompanyFinancialStatements } from '../components/CompanyFinancialStatements'
 import { CompanyAnnouncements } from '../components/CompanyAnnouncements'
 import { ExecutionFlowPanel, OrderBookLiquidityPanel } from '../components/CompanyOrderBook'
-import { FundamentalsDetailPanel, REPORT_TYPE_LABELS } from '../components/FundamentalsDetailPanel'
-import { FinancialsEditForm } from '../components/FinancialsEditForm'
 import { DailyQuotesChart } from '../components/DailyQuotesChart'
-import { EditIcon, EyeIcon, IconButton, RetryIcon, TrashIcon } from '../components/icons'
+import { EyeIcon, IconButton, RetryIcon, TrashIcon } from '../components/icons'
 
 /** Mêmes seuils/couleurs que Quotes.tsx et Backtest.tsx (pas de composant Badge partagé dans ce projet, voir les autres pages). */
 function signalBadgeClass(score: number | null) {
@@ -368,9 +376,11 @@ const TABS = [
   { id: 'globale', label: 'Analyse IA globale' },
   { id: 'chat', label: 'Assistant IA' },
   { id: 'cours', label: 'Cours' },
+  { id: 'etude', label: 'Étude' },
+  { id: 'fondamentaux', label: 'Fondamentaux', highlight: true },
+  { id: 'etats-financiers', label: 'États financiers' },
   { id: 'flux', label: 'Flux & pression' },
   { id: 'carnet', label: 'Carnet & liquidité' },
-  { id: 'fondamentaux', label: 'Fondamentaux' },
   { id: 'evenements', label: 'Événements' },
   { id: 'annonces', label: 'Annonces BRVM' },
   { id: 'operations', label: 'Opérations sur titres' },
@@ -387,7 +397,7 @@ export function CompanyDashboard() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialSymbol = searchParams.get('symbol')
-  // Permet un lien direct vers un onglet précis (ex. depuis la page Fondamentaux : /company?symbol=ABJC&tab=fondamentaux)
+  // Permet un lien direct vers un onglet précis (ex. /company?symbol=ABJC&tab=rapports)
   // — appliqué une seule fois au montage, comme initialSymbol ci-dessus.
   const initialTab = searchParams.get('tab')
   const [activeTab, setActiveTab] = useState<TabId>(
@@ -419,12 +429,6 @@ export function CompanyDashboard() {
   const [globalAnalysisDocumentIds, setGlobalAnalysisDocumentIds] = useState<number[]>([])
   const [compareAnalysisIds, setCompareAnalysisIds] = useState<number[]>([])
   const [includeDocumentsInStats, setIncludeDocumentsInStats] = useState(false)
-  // '' = pas de filtre (comportement par défaut : dernier rapport connu) —
-  // voir fundamentalsHistoryQuery/displayedFundamentals plus bas.
-  const [fundamentalsHistoryYear, setFundamentalsHistoryYear] = useState('')
-  const [fundamentalsHistoryReportType, setFundamentalsHistoryReportType] = useState('')
-  const [fundamentalsHistoryProvider, setFundamentalsHistoryProvider] = useState('')
-  const [editingFinancials, setEditingFinancials] = useState(false)
 
   const companiesQuery = useQuery({
     queryKey: ['companies-list'],
@@ -479,10 +483,6 @@ export function CompanyDashboard() {
     setGlobalAnalysisReportIds([])
     setGlobalAnalysisDocumentIds([])
     setCompareAnalysisIds([])
-    setFundamentalsHistoryYear('')
-    setFundamentalsHistoryReportType('')
-    setFundamentalsHistoryProvider('')
-    setEditingFinancials(false)
   }
 
   const signalQuery = useQuery({
@@ -562,11 +562,17 @@ export function CompanyDashboard() {
     [marketPerfQuery.data, companyId],
   )
 
+  // Onglet « Cours » — ohlc/indicateurs/crossovers alimentent aussi
+  // globalAnalysisData (recent_price_history, ma_crossovers), donc restent
+  // également actifs sur l'onglet « Analyse IA globale ». divergenceQuery
+  // n'est utilisé que par l'onglet Cours lui-même.
+  const showsCours = activeTab === 'cours' || activeTab === 'globale'
+
   const ohlcQuery = useQuery({
     queryKey: ['dashboard-ohlc', companyId, startDate, endDate],
     queryFn: () =>
       callApi<OhlcPoint[]>('api_quotes.php', 'ohlc', { company_id: companyId, start_date: startDate, end_date: endDate }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsCours,
   })
 
   const indicatorsQuery = useQuery({
@@ -577,7 +583,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsCours,
   })
 
   const crossoversQuery = useQuery({
@@ -588,7 +594,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsCours,
   })
 
   const divergenceQuery = useQuery({
@@ -599,7 +605,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && activeTab === 'cours',
   })
 
   // Relevés intrajournaliers — voir Quotes.tsx pour le détail du principe
@@ -618,7 +624,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && activeTab === 'cours',
     refetchInterval: intradayIsLive ? 60_000 : false,
   })
 
@@ -626,97 +632,33 @@ export function CompanyDashboard() {
   // Fundamentals.tsx) — on récupère la liste complète une seule fois
   // (partagée entre toutes les entreprises visitées grâce au cache
   // react-query) et on cherche la ligne de l'entreprise sélectionnée.
+  // Fondamentaux : seul l'onglet « Analyse IA globale » les lit directement
+  // ici (globalAnalysisData.fundamentals) — l'onglet « Fondamentaux » affiche
+  // CompanyFundamentals, qui a son propre chargement indépendant.
   const fundamentalsQuery = useQuery({
     queryKey: ['fundamentals-list'],
     queryFn: () => callApi<FundamentalsRow[]>('api_fundamentals.php', 'list', {}),
+    enabled: activeTab === 'globale',
   })
   const fundamentals = fundamentalsQuery.data?.find((r) => r.company_id === companyId) ?? null
-
-  // Tout l'historique d'analyses réussies de cette entreprise (pas
-  // seulement son dernier rapport) — alimente les filtres "Année"/"Type de
-  // rapport" ci-dessous pour consulter un exercice/rapport spécifique.
-  // Chargé seulement quand l'onglet Fondamentaux est ouvert.
-  const fundamentalsHistoryQuery = useQuery({
-    queryKey: ['fundamentals-history', companyId],
-    queryFn: () => callApi<FundamentalsRow[]>('api_fundamentals.php', 'history', { company_id: companyId }),
-    enabled: !!companyId && activeTab === 'fondamentaux',
-  })
-  const fundamentalsHistory = fundamentalsHistoryQuery.data ?? []
-  const fundamentalsHistoryYears = useMemo(
-    () =>
-      Array.from(new Set(fundamentalsHistory.map((r) => (r.source_publish_date ? Number(r.source_publish_date.slice(0, 4)) : null))))
-        .filter((y): y is number => y !== null)
-        .sort((a, b) => b - a),
-    [fundamentalsHistory],
-  )
-  const fundamentalsHistoryReportTypes = useMemo(
-    () => Array.from(new Set(fundamentalsHistory.map((r) => r.source_report_type))).sort(),
-    [fundamentalsHistory],
-  )
-  // Un même rapport peut être analysé par plusieurs IA (fournisseur+modèle) — ce
-  // filtre permet de choisir laquelle afficher, notamment pour comparer leurs
-  // extractions sur un même rapport. Clé composite "provider::model" car les deux
-  // vont toujours ensemble (un provider seul ne désigne pas une analyse précise).
-  const fundamentalsHistoryProviders = useMemo(
-    () =>
-      Array.from(new Set(fundamentalsHistory.filter((r) => r.source_provider && r.source_model).map((r) => `${r.source_provider}::${r.source_model}`))).sort(),
-    [fundamentalsHistory],
-  )
-  // Le plus récent rapport correspondant aux filtres (fundamentalsHistory
-  // est déjà trié publish_date DESC par le backend) ; sans filtre actif, on
-  // reste sur le dernier rapport connu (fundamentals) — comportement par défaut inchangé.
-  const filteredFundamentalsHistory = fundamentalsHistory.filter(
-    (r) =>
-      (fundamentalsHistoryYear === '' || r.source_publish_date?.slice(0, 4) === fundamentalsHistoryYear) &&
-      (fundamentalsHistoryReportType === '' || r.source_report_type === fundamentalsHistoryReportType) &&
-      (fundamentalsHistoryProvider === '' || `${r.source_provider}::${r.source_model}` === fundamentalsHistoryProvider),
-  )
-  const historyFilterActive = fundamentalsHistoryYear !== '' || fundamentalsHistoryReportType !== '' || fundamentalsHistoryProvider !== ''
-  const displayedFundamentals = historyFilterActive ? (filteredFundamentalsHistory[0] ?? null) : fundamentals
-
-  // Chargé seulement quand l'onglet Fondamentaux est ouvert (pas à chaque
-  // visite du tableau de bord) — implique un calcul de bêta sur l'historique
-  // de cours, plus coûteux que le reste des données déjà chargées. Recalculé
-  // quand les filtres Année/Type changent : le DCF/DDM doit refléter les
-  // chiffres du rapport consulté, pas toujours le dernier. Voir
-  // FundamentalsDetailPanel (composant partagé avec la page Fondamentaux).
-  const valuationQuery = useQuery({
-    queryKey: ['company-valuation', companyId, displayedFundamentals?.source_report_id],
-    queryFn: () => callApi<ValuationModel>('api_valuation.php', 'compute', { company_id: companyId, fundamentals: displayedFundamentals }),
-    enabled: !!companyId && displayedFundamentals !== null && activeTab === 'fondamentaux',
-  })
-
-  // Pré-remplit le formulaire "Modifier" avec les chiffres BRUTS (key_financials/valuation_assessment tels
-  // qu'extraits par l'IA) de l'analyse EXACTEMENT affichée — pas juste "la dernière" comme sur la page Rapports :
-  // ici l'utilisateur peut avoir choisi un rapport/IA précis via les filtres Année/Type/IA ci-dessus, la
-  // correction doit porter sur CETTE analyse-là, sinon elle porterait sur une autre sans que ce soit visible.
-  const editFinancialsQuery = useQuery({
-    queryKey: ['report-analysis-exact', displayedFundamentals?.source_report_id, displayedFundamentals?.source_provider, displayedFundamentals?.source_model],
-    queryFn: () =>
-      callApi<ReportAnalysis | null>('api_report_analysis.php', 'get', {
-        report_id: displayedFundamentals?.source_report_id,
-        provider: displayedFundamentals?.source_provider,
-        model: displayedFundamentals?.source_model,
-      }),
-    enabled: editingFinancials && displayedFundamentals !== null,
-  })
 
   const corporateActionsQuery = useQuery({
     queryKey: ['dashboard-corporate-actions', companyId],
     queryFn: () => callApi<CorporateActionsListResult>('api_bulletin_corporate_actions.php', 'list', { company_id: companyId }),
-    enabled: !!companyId,
+    enabled: !!companyId && (activeTab === 'operations' || activeTab === 'globale'),
   })
 
   const reportsQuery = useQuery({
     queryKey: ['dashboard-reports', selectedCompany?.symbol],
     queryFn: () => callApi<ReportSummary[]>('api_reports.php', 'list', { symbol: selectedCompany?.symbol }),
-    enabled: !!selectedCompany,
+    enabled: !!selectedCompany && (activeTab === 'rapports' || activeTab === 'globale'),
   })
 
   // Recalculé côté backend à chaque appel à partir des analyses déjà en
   // base (pas de cache dédié) — reflète automatiquement tout nouveau
   // rapport analysé entre deux visites de cet onglet, sans changement de
-  // code (voir ReportAnalysisService::getCompanyAnalysisStats()).
+  // code (voir ReportAnalysisService::getCompanyAnalysisStats()). Utilisé
+  // uniquement par l'onglet « Rapports » lui-même, pas par l'analyse globale.
   const reportAnalysisStatsQuery = useQuery({
     queryKey: ['dashboard-report-analysis-stats', companyId, includeDocumentsInStats],
     queryFn: () =>
@@ -724,7 +666,7 @@ export function CompanyDashboard() {
         company_id: companyId,
         include_documents: includeDocumentsInStats,
       }),
-    enabled: !!companyId,
+    enabled: !!companyId && activeTab === 'rapports',
   })
 
   // Documents ajoutés manuellement (voir api_company_documents.php) — pas
@@ -732,7 +674,7 @@ export function CompanyDashboard() {
   const companyDocumentsQuery = useQuery({
     queryKey: ['dashboard-company-documents', companyId],
     queryFn: () => callApi<CompanyDocumentSummary[]>('api_company_documents.php', 'list', { company_id: companyId }),
-    enabled: !!companyId,
+    enabled: !!companyId && (activeTab === 'rapports' || activeTab === 'globale'),
   })
 
   // Historique complet des analyses IA globales de cette entreprise, TOUTES
@@ -822,8 +764,13 @@ export function CompanyDashboard() {
         end_date: endDate,
         ...backtestParams,
       }),
-    enabled: !!companyId && startDate <= endDate && (backtestRule !== 'golden_cross' || backtestFastSma !== backtestSlowSma),
+    enabled: !!companyId && startDate <= endDate && (backtestRule !== 'golden_cross' || backtestFastSma !== backtestSlowSma) && (activeTab === 'backtest' || activeTab === 'globale'),
   })
+
+  // Onglet « Performance & risque » — les 4 requêtes suivantes alimentent
+  // aussi globalAnalysisData, donc restent actives sur l'onglet « Analyse IA
+  // globale » en plus de leur propre onglet.
+  const showsRisque = activeTab === 'risque' || activeTab === 'globale'
 
   const riskAdjustedQuery = useQuery({
     queryKey: ['dashboard-risk-adjusted', companyId, startDate, endDate],
@@ -833,7 +780,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsRisque,
   })
 
   const relativeStrengthQuery = useQuery({
@@ -844,7 +791,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsRisque,
   })
 
   const totalVariationQuery = useQuery({
@@ -855,7 +802,7 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsRisque,
   })
 
   const riskMetricsQuery = useQuery({
@@ -866,16 +813,19 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsRisque,
   })
 
-  // Pas de filtre company_id côté backend (voir Screener.tsx) — on récupère
-  // le classement complet du marché et on retrouve la ligne de l'entreprise
+  // Onglet « Classement » — screener et historique de liquidité, pas de
+  // filtre company_id côté backend (voir Screener.tsx) : on récupère le
+  // classement complet du marché et on retrouve la ligne de l'entreprise
   // sélectionnée, plutôt que de dupliquer la logique de scoring côté front.
+  const showsClassement = activeTab === 'classement' || activeTab === 'globale'
+
   const screenerQuery = useQuery({
     queryKey: ['dashboard-screener', startDate, endDate],
     queryFn: () => callApi<ScreenerRow[]>('api_screener.php', 'screen', { start_date: startDate, end_date: endDate }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsClassement,
   })
 
   const liquidityHistoryQuery = useQuery({
@@ -886,40 +836,44 @@ export function CompanyDashboard() {
         start_date: startDate,
         end_date: endDate,
       }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsClassement,
   })
+
+  // Onglet « Marché & secteur » — performance sectorielle, largeur de
+  // marché et contrôles qualité (marché entier, pas de filtre company_id
+  // côté backend, voir MarketHealth.tsx ; on filtre côté front sur cette
+  // seule entreprise).
+  const showsSecteur = activeTab === 'secteur' || activeTab === 'globale'
 
   const sectorPerformanceQuery = useQuery({
     queryKey: ['dashboard-sector-performance', startDate, endDate],
     queryFn: () =>
       callApi<SectorPerformanceSeries[]>('api_quotes.php', 'sector_performance', { start_date: startDate, end_date: endDate }),
-    enabled: !!companyId && startDate <= endDate,
+    enabled: !!companyId && startDate <= endDate && showsSecteur,
   })
 
   const marketBreadthQuery = useQuery({
     queryKey: ['dashboard-market-breadth', endDate],
     queryFn: () => callApi<MarketBreadthPoint[]>('api_quotes.php', 'market_breadth', { end_date: endDate, days: 30 }),
-    enabled: !!companyId,
+    enabled: !!companyId && showsSecteur,
   })
 
-  // Contrôles qualité marché entier (pas de filtre company_id côté backend,
-  // voir MarketHealth.tsx) — on filtre côté front sur cette seule entreprise.
   const reconciliationQuery = useQuery({
     queryKey: ['dashboard-data-quality-reconciliation'],
     queryFn: () => callApi<ReconciliationIssue[]>('api_data_quality.php', 'reconciliation', { days: 30 }),
-    enabled: !!companyId,
+    enabled: !!companyId && showsSecteur,
   })
 
   const priceJumpsQuery = useQuery({
     queryKey: ['dashboard-data-quality-price-jumps'],
     queryFn: () => callApi<PriceJumpIssue[]>('api_data_quality.php', 'price_jumps', { days: 7 }),
-    enabled: !!companyId,
+    enabled: !!companyId && showsSecteur,
   })
 
   const missingDaysQuery = useQuery({
     queryKey: ['dashboard-data-quality-missing-days'],
     queryFn: () => callApi<MissingDaysIssue[]>('api_data_quality.php', 'missing_days', { days: 30 }),
-    enabled: !!companyId,
+    enabled: !!companyId && showsSecteur,
   })
 
   const priceWithSma = useMemo(() => {
@@ -1251,6 +1205,43 @@ export function CompanyDashboard() {
           )}
 
           <Tabs tabs={[...TABS]} active={activeTab} onChange={(id) => setActiveTab(id as TabId)} />
+
+          {activeTab === 'etude' && companyId !== null && (
+            <div className="flex flex-col gap-4">
+              <CompanyProfile
+                companyId={companyId}
+                description={selectedCompany?.description}
+                productsServices={selectedCompany?.products_services}
+                isSeasonal={selectedCompany?.is_seasonal}
+                seasonalDetail={selectedCompany?.seasonal_detail}
+                isTradingCompany={selectedCompany?.is_trading_company}
+                tradingClassificationNote={selectedCompany?.trading_classification_note}
+              />
+
+              {selectedCompany?.is_seasonal && selectedCompany.is_seasonal !== 'non' && (
+                <CompanySeasonalityCalendar companyId={companyId} />
+              )}
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <CompanyCyclicality companyId={companyId} />
+                <CompanyInternationalPricingHistory companyId={companyId} />
+              </div>
+
+              <CompanyAnalysisNotes companyId={companyId} />
+
+              <CompanyDividendYieldHistory companyId={companyId} />
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <CompanyShareholders companyId={companyId} />
+                <CompanyBusinessRelationships companyId={companyId} />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <CompanySubsidiaries companyId={companyId} />
+                <CompanyMarketPosition companyId={companyId} />
+              </div>
+            </div>
+          )}
 
           {activeTab === 'globale' && (
             <div className="flex flex-col gap-4">
@@ -1749,135 +1740,12 @@ export function CompanyDashboard() {
             </div>
           )}
 
-          {activeTab === 'fondamentaux' && (
-            <div className="flex flex-col gap-4">
-              <InfoPanel>
-                <p>
-                  Ratios financiers <strong>extraits par IA</strong> du dernier rapport financier traité de cette
-                  entreprise (états financiers, rapport annuel/semestriel/trimestriel...) — la fiabilité dépend de ce
-                  que ce rapport a effectivement divulgué, pas d'un calcul déterministe sur des données de marché.
-                  Beaucoup de cases vides est normal : un rapport ne divulgue pas systématiquement tous les éléments
-                  nécessaires à chaque ratio.
-                </p>
-              </InfoPanel>
+          {activeTab === 'fondamentaux' && companyId !== null && (
+            <CompanyFundamentals companyId={companyId} />
+          )}
 
-              {fundamentalsQuery.isLoading && <LoadingState />}
-              {fundamentalsQuery.error && <ErrorState message={(fundamentalsQuery.error as Error).message} />}
-
-              {fundamentalsQuery.data && !fundamentals && (
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Aucun rapport financier encore analysé par IA pour cette entreprise — voir l'onglet Rapports ci-dessous.
-                </p>
-              )}
-
-              {fundamentals && (
-                <>
-                  {/* Filtres Année/Type de rapport — permettent de consulter l'historique complet des analyses de
-                      CETTE entreprise (fundamentalsHistoryQuery), pas seulement son dernier rapport connu. */}
-                  {(fundamentalsHistoryYears.length > 1 || fundamentalsHistoryReportTypes.length > 1 || fundamentalsHistoryProviders.length > 1) && (
-                    <div className="flex flex-wrap items-center gap-3 text-sm">
-                      <label className="flex items-center gap-2">
-                        <span className="text-gray-500 dark:text-gray-400">Année :</span>
-                        <div className="w-48">
-                          <SearchableSelect
-                            options={fundamentalsHistoryYears.map((y) => ({ value: String(y), label: String(y) }))}
-                            value={fundamentalsHistoryYear}
-                            onChange={setFundamentalsHistoryYear}
-                            placeholder="Toutes"
-                          />
-                        </div>
-                      </label>
-                      <label className="flex items-center gap-2">
-                        <span className="text-gray-500 dark:text-gray-400">Type de rapport :</span>
-                        <div className="w-56">
-                          <SearchableSelect
-                            options={fundamentalsHistoryReportTypes.map((t) => ({ value: t, label: REPORT_TYPE_LABELS[t] ?? t }))}
-                            value={fundamentalsHistoryReportType}
-                            onChange={setFundamentalsHistoryReportType}
-                            placeholder="Tous"
-                          />
-                        </div>
-                      </label>
-                      {/* Un même rapport peut être analysé par plusieurs IA — ce filtre permet de choisir
-                          laquelle afficher, pour comparer leurs extractions sur un même rapport. */}
-                      {fundamentalsHistoryProviders.length > 1 && (
-                        <label className="flex items-center gap-2">
-                          <span className="text-gray-500 dark:text-gray-400">IA :</span>
-                          <div className="w-56">
-                            <SearchableSelect
-                              options={fundamentalsHistoryProviders.map((pm) => {
-                                const [provider, model] = pm.split('::')
-                                return { value: pm, label: `${provider} (${model})` }
-                              })}
-                              value={fundamentalsHistoryProvider}
-                              onChange={setFundamentalsHistoryProvider}
-                              placeholder="Toutes"
-                            />
-                          </div>
-                        </label>
-                      )}
-                      {historyFilterActive && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFundamentalsHistoryYear('')
-                            setFundamentalsHistoryReportType('')
-                            setFundamentalsHistoryProvider('')
-                          }}
-                          className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
-                        >
-                          Revenir au dernier rapport connu
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {historyFilterActive && displayedFundamentals === null && (
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Aucun rapport analysé ne correspond à ces filtres pour cette entreprise.
-                    </p>
-                  )}
-
-                  {displayedFundamentals && (
-                    <>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          Chiffres extraits par IA du rapport « {displayedFundamentals.source_report_title} »
-                          {' '}({displayedFundamentals.source_publish_date ?? '?'}, {displayedFundamentals.source_report_type})
-                          {displayedFundamentals.source_provider && (
-                            <> · analysé par <strong>{displayedFundamentals.source_provider}</strong> ({displayedFundamentals.source_model})</>
-                          )}
-                          {historyFilterActive && (
-                            <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                              Vue historique
-                            </span>
-                          )}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setEditingFinancials(true)}
-                          className="flex shrink-0 items-center gap-1 text-xs text-indigo-600 hover:underline dark:text-indigo-400"
-                        >
-                          <EditIcon /> Modifier
-                        </button>
-                      </div>
-
-                      <FundamentalsDetailPanel row={displayedFundamentals} valuationQuery={valuationQuery} />
-
-                      <ChartAiAnalysis
-                        chartType="fundamentals"
-                        parameters={{ selected_company_ids: [companyId] }}
-                        data={[displayedFundamentals]}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-
-              <Link to="/fundamentals" className="text-sm text-gray-700 underline-offset-2 hover:underline dark:text-gray-200">
-                Comparer avec les fondamentaux de toutes les entreprises →
-              </Link>
-            </div>
+          {activeTab === 'etats-financiers' && companyId !== null && (
+            <CompanyFinancialStatements companyId={companyId} />
           )}
 
           {activeTab === 'flux' && companyId !== null && (
@@ -2985,25 +2853,6 @@ export function CompanyDashboard() {
         </Modal>
       )}
 
-      {editingFinancials && displayedFundamentals && (
-        editFinancialsQuery.isLoading ? (
-          <Modal title="Données financières" onClose={() => setEditingFinancials(false)}>
-            <LoadingState label="Chargement de l'analyse à corriger…" />
-          </Modal>
-        ) : (
-          <FinancialsEditForm
-            reportId={displayedFundamentals.source_report_id}
-            reportTitle={displayedFundamentals.source_report_title}
-            initialKeyFinancials={editFinancialsQuery.data?.analysis?.key_financials ?? null}
-            initialValuationAssessment={editFinancialsQuery.data?.analysis?.valuation_assessment ?? null}
-            onClose={() => setEditingFinancials(false)}
-            onSaved={() => {
-              queryClient.invalidateQueries({ queryKey: ['fundamentals-list'] })
-              queryClient.invalidateQueries({ queryKey: ['fundamentals-history', companyId] })
-            }}
-          />
-        )
-      )}
     </div>
   )
 }
