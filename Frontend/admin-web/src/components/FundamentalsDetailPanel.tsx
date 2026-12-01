@@ -13,7 +13,7 @@ import type {
 import { ErrorState, LoadingState, Modal, SearchableSelect, StatTile, Tabs } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
 import { FinancialsEditForm } from './FinancialsEditForm'
-import { fmt } from '../lib/format'
+import { fmt, fmtCompact } from '../lib/format'
 
 function pct(n: number | null, digits = 2): string {
   if (n === null) return '—'
@@ -33,15 +33,6 @@ function fmtCagr(cagr: FundamentalsCagr): string {
     return `— (période trop courte ou valeur négative : ${cagr.start_date} → ${cagr.end_date})`
   }
   return '— (historique insuffisant)'
-}
-
-/** Formatte un montant en unité compacte (Md/M/K) — les 3 séries historiques n'ont pas la même échelle (CA/résultat net en milliards, dividende/action en dizaines-centaines de FCFA). */
-function fmtCompact(n: number): string {
-  const abs = Math.abs(n)
-  if (abs >= 1_000_000_000) return `${(n / 1_000_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Md`
-  if (abs >= 1_000_000) return `${(n / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`
-  if (abs >= 1_000) return `${(n / 1_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} K`
-  return n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 }
 
 const FUNDAMENTALS_CHART_COLORS_KEY = 'brvm_fundamentals_chart_colors'

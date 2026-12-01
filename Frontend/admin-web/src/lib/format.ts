@@ -26,3 +26,12 @@ export function daysAgoIso(days: number): string {
   d.setDate(d.getDate() - days)
   return d.toISOString().slice(0, 10)
 }
+
+/** Formate un montant en unité compacte (Md/M/K) — utile pour des séries qui vont du million au milliard (CA, résultat net...) sur un même axe. */
+export function fmtCompact(n: number): string {
+  const abs = Math.abs(n)
+  if (abs >= 1_000_000_000) return `${(n / 1_000_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Md`
+  if (abs >= 1_000_000) return `${(n / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M`
+  if (abs >= 1_000) return `${(n / 1_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} K`
+  return n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+}

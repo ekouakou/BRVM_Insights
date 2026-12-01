@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Bar,
   CartesianGrid,
+  Cell,
   ComposedChart,
   Line,
   LineChart,
   Legend,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,7 +21,7 @@ import {
 import type jsPDF from 'jspdf'
 import type { CellHookData } from 'jspdf-autotable'
 import { callApi } from '../lib/apiClient'
-import { fmt, daysAgoIso, todayIso } from '../lib/format'
+import { fmt, fmtCompact, daysAgoIso, todayIso } from '../lib/format'
 import { triggerDownload } from '../lib/download'
 import type {
   Company,
@@ -159,6 +161,7 @@ function RatioStat({ label, ratio, digits = 2, suffix = '', definition }: { labe
 export function CompanyReport() {
   const priceChartRef = useRef<HTMLDivElement>(null)
   const volumeChartRef = useRef<HTMLDivElement>(null)
+  const netIncomeChartRef = useRef<HTMLDivElement>(null)
   const [companyId, setCompanyId] = useState<number | null>(null)
   const [startDate, setStartDate] = useState(daysAgoIso(30))
   const [endDate, setEndDate] = useState(todayIso())
@@ -335,6 +338,25 @@ export function CompanyReport() {
     return null
   }, [fundamentals])
 
+  // Bénéfice net par année (un point = un rapport analysé, pas forcément
+  // annuel) : regroupé par année civile de clôture, le rapport le plus
+  // RÉCENT de chaque année l'emporte (évite de sommer un rapport annuel
+  // avec une donnée intermédiaire qui couvrirait une partie du même
+  // exercice). Croissance = variation par rapport à l'année précédente.
+  const netIncomeByYear = useMemo(() => {
+    if (!fundamentals || fundamentals.net_income_history.length === 0) return []
+    const byYear = new Map<string, { value: number; date: string; report_title: string }>()
+    for (const p of [...fundamentals.net_income_history].sort((a, b) => a.date.localeCompare(b.date))) {
+      byYear.set(p.date.slice(0, 4), { value: p.value, date: p.date, report_title: p.report_title })
+    }
+    const years = [...byYear.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+    return years.map(([year, point], i) => {
+      const prevValue = i > 0 ? years[i - 1][1].value : null
+      const growthPercent = prevValue !== null && prevValue !== 0 ? ((point.value - prevValue) / Math.abs(prevValue)) * 100 : null
+      return { year, net_income: point.value, growthPercent, date: point.date, report_title: point.report_title }
+    })
+  }, [fundamentals])
+
   const recentActions = (corporateActionsQuery.data?.actions ?? [])
     .filter((a) => !a.event_date || (a.event_date >= startDate && a.event_date <= endDate))
     .sort((a, b) => (b.event_date ?? '').localeCompare(a.event_date ?? ''))
@@ -389,6 +411,16 @@ export function CompanyReport() {
       lines.push(`| Marge nette | ${fundamentals.net_margin_percent !== null ? `${fmt(fundamentals.net_margin_percent, 2)}%` : '—'} |`)
       lines.push('')
       lines.push('_(estimé) = calculé par BRVM Insights à partir du cours actuel de la période, le rapport financier ne fournissait pas directement cette donnée._')
+      lines.push('')
+    }
+    if (netIncomeByYear.length > 0) {
+      lines.push('## Bénéfices et croissance par année')
+      lines.push('')
+      lines.push('| Année | Bénéfice net (FCFA) | Croissance |')
+      lines.push('|---|---|---|')
+      for (const p of netIncomeByYear) {
+        lines.push(`| ${p.year} | ${fmt(p.net_income, 0)} | ${p.growthPercent !== null ? `${p.growthPercent > 0 ? '+' : ''}${p.growthPercent.toFixed(1)}%` : '—'} |`)
+      }
       lines.push('')
     }
     if (recentActions.length > 0) {
@@ -532,6 +564,19 @@ export function CompanyReport() {
       )
       doc.setTextColor(0, 0, 0)
       y += 10
+
+      if (netIncomeByYear.length >= 2 && netIncomeChartRef.current) {
+        y = pdfSectionTitle(doc, y, marginX, 'Bénéfices et croissance par année')
+        const canvas = await html2canvas(netIncomeChartRef.current, { backgroundColor: '#ffffff', scale: 2, logging: false })
+        const imgData = canvas.toDataURL('image/png')
+        const imgHeight = (canvas.height / canvas.width) * contentWidth
+        if (y + imgHeight > 282) {
+          doc.addPage()
+          y = 20
+        }
+        doc.addImage(imgData, 'PNG', marginX, y, contentWidth, imgHeight)
+        y += imgHeight + 10
+      }
     }
 
     if (recentActions.length > 0) {
@@ -851,6 +896,53 @@ export function CompanyReport() {
           )}
           {!fundamentals && companyId && !fundamentalsQuery.isLoading && (
             <p className="text-sm text-gray-500 dark:text-gray-400">Aucun rapport financier analysé pour cette entreprise — pas d'indicateurs fondamentaux disponibles.</p>
+          )}
+
+          {netIncomeByYear.length > 0 && (
+            <Card title="Bénéfices et croissance par année">
+              {netIncomeByYear.length < 2 ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  Un seul exercice disponible dans les rapports analysés — pas assez d'historique pour calculer une croissance d'une année sur l'autre.
+                </p>
+              ) : (
+                <>
+                  <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+                    Barres : bénéfice net (résultat net) de l'exercice, en vert s'il est positif, en rouge en cas de
+                    perte. Courbe : croissance par rapport à l'exercice précédent, en % — (bénéfice de l'année −
+                    bénéfice de l'année précédente) ÷ |bénéfice de l'année précédente|. Un seul point par année
+                    civile : si plusieurs rapports couvrent la même année, le plus récent est retenu.
+                  </p>
+                  <div ref={netIncomeChartRef} className="bg-white dark:bg-gray-950">
+                    <ResponsiveContainer width="100%" height={280}>
+                      <ComposedChart data={netIncomeByYear} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-800" />
+                        <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                        <YAxis yAxisId="amount" tick={{ fontSize: 11 }} width={60} tickFormatter={(v: number) => fmtCompact(v)} />
+                        <YAxis yAxisId="growth" orientation="right" tick={{ fontSize: 11 }} width={55} tickFormatter={(v: number) => `${v}%`} />
+                        <ReferenceLine yAxisId="amount" y={0} stroke="var(--chart-muted)" />
+                        <Tooltip
+                          formatter={(value, name) => {
+                            if (name === 'net_income') return [`${fmtCompact(value as number)} FCFA`, 'Bénéfice net']
+                            return [value === null ? '—' : `${(value as number) > 0 ? '+' : ''}${(value as number).toFixed(1)}%`, 'Croissance']
+                          }}
+                          labelFormatter={(year) => {
+                            const point = netIncomeByYear.find((p) => p.year === year)
+                            return point ? `${year} (${point.report_title}, ${point.date})` : String(year)
+                          }}
+                        />
+                        <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'net_income' ? 'Bénéfice net' : 'Croissance annuelle')} />
+                        <Bar yAxisId="amount" dataKey="net_income" name="net_income" radius={[3, 3, 0, 0]}>
+                          {netIncomeByYear.map((p) => (
+                            <Cell key={p.year} fill={p.net_income >= 0 ? 'var(--chart-positive)' : 'var(--chart-negative)'} />
+                          ))}
+                        </Bar>
+                        <Line yAxisId="growth" type="monotone" dataKey="growthPercent" name="growthPercent" stroke="var(--chart-2)" strokeWidth={2} dot connectNulls />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
+            </Card>
           )}
 
           {recentActions.length > 0 && (
