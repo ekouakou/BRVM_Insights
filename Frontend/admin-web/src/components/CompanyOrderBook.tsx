@@ -16,7 +16,6 @@ import { callApi } from '../lib/apiClient'
 import type {
   AbsorptionResult,
   ExecutionFlowResult,
-  ExecutionIntervalRow,
   FixingPreviewResult,
   HeatmapResult,
   LiquidityScoreResult,

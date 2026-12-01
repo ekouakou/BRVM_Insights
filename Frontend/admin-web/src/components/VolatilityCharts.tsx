@@ -41,7 +41,6 @@ import { ChartAiAnalysis } from './ChartAiAnalysis'
  * chiffre fragile comme une vérité.
  */
 
-const nf = new Intl.NumberFormat('fr-FR')
 const pct = (v: number | null | undefined, digits = 1) =>
   v === null || v === undefined ? '—' : `${v > 0 ? '' : ''}${v.toFixed(digits)}%`
 

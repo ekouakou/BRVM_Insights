@@ -268,7 +268,12 @@ export function SellSimulator({ companyId }: { companyId: number }) {
                       {costChart.map((c) => (
                         <Cell key={c.key} fill={c.color} />
                       ))}
-                      <LabelList dataKey="cost" position="right" formatter={(v: number) => fmtF(v)} style={{ fontSize: 10, fill: 'currentColor' }} />
+                      <LabelList
+                        dataKey="cost"
+                        position="right"
+                        formatter={(v: string | number | boolean | null | undefined) => fmtF(typeof v === 'number' ? v : undefined)}
+                        style={{ fontSize: 10, fill: 'currentColor' }}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>

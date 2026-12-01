@@ -13,6 +13,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import type { TooltipContentProps } from 'recharts'
+import type { ValueType, NameType } from 'recharts/types/component/DefaultTooltipContent'
 import { callApi } from '../lib/apiClient'
 import type { Company, LiquidityCompareResult } from '../lib/types'
 import { Card, ErrorState, LoadingState } from './ui'
@@ -122,7 +124,7 @@ export function LiquidityComparisonPanel({
   }))
 
   const multiLineTooltip = (unit: string, digits = 0) =>
-    function MultiTooltip({ active, payload, label }: { active?: boolean; payload?: { dataKey?: string | number; value?: number | string | null; color?: string }[]; label?: string }) {
+    function MultiTooltip({ active, payload, label }: TooltipContentProps<ValueType, NameType>) {
       if (!active || !payload?.length) return null
       return (
         <div className="rounded-md border border-gray-200 bg-white p-2 text-xs shadow dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">

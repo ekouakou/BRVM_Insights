@@ -110,12 +110,14 @@ export function Button({
   disabled,
   variant = 'primary',
   type = 'button',
+  title,
 }: {
   children: ReactNode
   onClick?: () => void
   disabled?: boolean
   variant?: 'primary' | 'secondary'
   type?: 'button' | 'submit'
+  title?: string
 }) {
   const base = 'rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50'
   const styles =
@@ -124,7 +126,7 @@ export function Button({
       : 'border border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800'
 
   return (
-    <button type={type} onClick={onClick} disabled={disabled} className={`${base} ${styles}`}>
+    <button type={type} onClick={onClick} disabled={disabled} title={title} className={`${base} ${styles}`}>
       {children}
     </button>
   )
@@ -213,7 +215,7 @@ export function Tabs({
   active,
   onChange,
 }: {
-  tabs: { id: string; label: string }[]
+  tabs: { id: string; label: string; highlight?: boolean }[]
   active: string
   onChange: (id: string) => void
 }) {
@@ -226,12 +228,15 @@ export function Tabs({
           role="tab"
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          className={`-mb-px flex items-center gap-1 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
             active === tab.id
               ? 'border-gray-900 text-gray-700 underline-offset-2 dark:border-white dark:text-gray-200'
-              : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+              : tab.highlight
+                ? 'border-transparent text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300'
+                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
           }`}
         >
+          {tab.highlight && <span aria-hidden="true">★</span>}
           {tab.label}
         </button>
       ))}

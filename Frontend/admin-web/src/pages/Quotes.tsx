@@ -26,7 +26,7 @@ import type {
   RsiDivergenceEvent,
   TechnicalIndicatorPoint,
 } from '../lib/types'
-import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, Tabs } from '../components/ui'
+import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 
 /** Couleur badge par score de signal composite (-2 à +2, voir api_signals.php). */
