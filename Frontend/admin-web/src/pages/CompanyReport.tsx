@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bar,
@@ -12,8 +12,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
+// jsPDF/jspdf-autotable/html2canvas ne sont utilisés que par exportPdf() —
+// importés dynamiquement à l'intérieur de cette fonction (voir plus bas)
+// pour rester dans un chunk séparé, chargé seulement au clic sur le
+// bouton d'export plutôt qu'alourdissant le chargement initial de l'écran.
+import type jsPDF from 'jspdf'
+import type { CellHookData } from 'jspdf-autotable'
 import { callApi } from '../lib/apiClient'
 import { fmt, daysAgoIso, todayIso } from '../lib/format'
 import { triggerDownload } from '../lib/download'
@@ -39,21 +43,63 @@ const ACTION_TYPE_LABELS: Record<string, string> = {
   autre: 'Autre',
 }
 
+// Palette du rapport PDF — navy proche du bandeau du Bulletin Officiel de
+// la Cote (cohérence visuelle avec le document que ce rapport imite),
+// vert/rouge pour les variations, ambre pour signaler une valeur estimée.
+const PDF_NAVY: [number, number, number] = [15, 35, 75]
+const PDF_NAVY_LIGHT: [number, number, number] = [235, 240, 249]
+const PDF_GREEN: [number, number, number] = [5, 122, 85]
+const PDF_RED: [number, number, number] = [185, 28, 28]
+const PDF_GRAY: [number, number, number] = [107, 114, 128]
+
+/**
+ * `toLocaleString('fr-FR')` sépare les milliers par une espace fine
+ * insécable (U+202F) — absente de l'encodage WinAnsi des polices standard
+ * de jsPDF, ce qui faisait apparaître un « / » à la place (glyphe de
+ * repli erroné). On la remplace par une espace classique, toujours lisible.
+ */
+function pdfSafe(s: string): string {
+  return s.replace(/[    ]/g, ' ')
+}
+
+function pdfRow(cells: (string | number)[]): string[] {
+  return cells.map((c) => pdfSafe(String(c)))
+}
+
 /** Place un titre de section dans le PDF, en sautant de page avant s'il ne reste plus assez de place. */
 function pdfSectionTitle(doc: jsPDF, y: number, marginX: number, text: string): number {
-  if (y > 270) {
+  if (y > 268) {
     doc.addPage()
-    y = 16
+    y = 20
   }
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
-  doc.setTextColor(0)
-  doc.text(text, marginX, y)
-  return y + 4
+  doc.setTextColor(...PDF_NAVY)
+  doc.text(pdfSafe(text), marginX, y)
+  doc.setDrawColor(...PDF_NAVY)
+  doc.setLineWidth(0.4)
+  doc.line(marginX, y + 1.5, marginX + 182, y + 1.5)
+  doc.setFont('helvetica', 'normal')
+  return y + 8
 }
 
 /** Position Y juste sous le dernier tableau dessiné par jspdf-autotable (non typée par le plugin, d'où le cast). */
 function pdfFinalY(doc: jsPDF): number {
   return (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 20
+}
+
+/** Styles communs des tableaux du rapport — bandeau navy, lignes alternées, cellule colorée si la valeur commence par +/-. */
+const pdfTableTheme = {
+  theme: 'striped' as const,
+  styles: { fontSize: 9, cellPadding: 2.5, textColor: [31, 41, 55] as [number, number, number] },
+  headStyles: { fillColor: PDF_NAVY, textColor: 255, fontStyle: 'bold' as const },
+  alternateRowStyles: { fillColor: PDF_NAVY_LIGHT },
+  didParseCell: (data: CellHookData) => {
+    if (data.section !== 'body') return
+    const text = data.cell.text.join(' ').trim()
+    if (/^\+/.test(text)) data.cell.styles.textColor = PDF_GREEN
+    else if (/^-\d/.test(text)) data.cell.styles.textColor = PDF_RED
+  },
 }
 
 /** Variation en % entre le premier et le dernier point d'une série de clôtures — même méthode que performance_ranking (api_quotes.php), pour que secteur/indice/entreprise soient comparables sur une base identique. */
@@ -75,7 +121,44 @@ function VariationText({ value, digits = 2 }: { value: number | null; digits?: n
   )
 }
 
+type Ratio = { value: number; estimated: boolean } | null
+
+/** Rend un Ratio en texte brut (export Markdown/PDF) — « (estimé) » quand il ne vient pas directement du rapport financier. */
+function ratioText(ratio: Ratio, digits = 2, suffix = ''): string {
+  if (!ratio) return '—'
+  return `${ratio.value.toFixed(digits)}${suffix}${ratio.estimated ? ' (estimé)' : ''}`
+}
+
+/** Tuile d'un ratio fondamental — badge 🟧 quand la valeur est estimée par BRVM Insights plutôt qu'extraite telle quelle du rapport financier (voir `definition` pour le calcul exact). */
+function RatioStat({ label, ratio, digits = 2, suffix = '', definition }: { label: string; ratio: Ratio; digits?: number; suffix?: string; definition: string }) {
+  return (
+    <StatTile
+      label={label}
+      tooltip={definition}
+      value={
+        ratio ? (
+          <span className="inline-flex items-center gap-1">
+            {ratio.value.toFixed(digits)}{suffix}
+            {ratio.estimated && (
+              <span
+                className="cursor-help text-sm"
+                title="Estimé par BRVM Insights à partir du cours actuel de la période (le rapport financier analysé ne fournissait pas directement cette donnée)."
+              >
+                🟧
+              </span>
+            )}
+          </span>
+        ) : (
+          '—'
+        )
+      }
+    />
+  )
+}
+
 export function CompanyReport() {
+  const priceChartRef = useRef<HTMLDivElement>(null)
+  const volumeChartRef = useRef<HTMLDivElement>(null)
   const [companyId, setCompanyId] = useState<number | null>(null)
   const [startDate, setStartDate] = useState(daysAgoIso(30))
   const [endDate, setEndDate] = useState(todayIso())
@@ -201,6 +284,56 @@ export function CompanyReport() {
   }, [ohlcQuery.data])
 
   const marketCap = volumeRow?.shares_outstanding && ohlcRows.length > 0 ? volumeRow.shares_outstanding * Number(ohlcRows[ohlcRows.length - 1].close) : null
+  const currentPrice = ohlcRows.length > 0 ? Number(ohlcRows[ohlcRows.length - 1].close) : null
+
+  // Ratios fondamentaux : priorité à la valeur déjà calculée par le rapport
+  // financier analysé (cohérente avec market_price à sa propre date, voir
+  // FundamentalsRow côté types) ; à défaut, estimation ici à partir du cours
+  // ACTUEL de la période choisie (badge 🟧) plutôt que d'afficher un simple
+  // « — » quand le rapport ne fournissait pas la donnée. `estimated` indique
+  // laquelle des deux sources est utilisée.
+  const perRatio = useMemo(() => {
+    if (!fundamentals) return null
+    if (fundamentals.pe_ratio !== null) return { value: fundamentals.pe_ratio, estimated: false }
+    if (currentPrice !== null && fundamentals.net_income !== null && volumeRow?.shares_outstanding) {
+      const eps = fundamentals.net_income / volumeRow.shares_outstanding
+      if (eps > 0) return { value: currentPrice / eps, estimated: true }
+    }
+    return null
+  }, [fundamentals, currentPrice, volumeRow])
+
+  const pbRatio = useMemo(() => {
+    if (!fundamentals) return null
+    if (fundamentals.price_to_book !== null) return { value: fundamentals.price_to_book, estimated: false }
+    const bvps = fundamentals.book_value_per_share ?? (fundamentals.total_equity && volumeRow?.shares_outstanding ? fundamentals.total_equity / volumeRow.shares_outstanding : null)
+    if (currentPrice !== null && bvps !== null && bvps > 0) return { value: currentPrice / bvps, estimated: true }
+    return null
+  }, [fundamentals, currentPrice, volumeRow])
+
+  const dividendPerShare = useMemo(() => {
+    if (!fundamentals) return null
+    if (fundamentals.dividend_per_share !== null) return { value: fundamentals.dividend_per_share, estimated: false }
+    const history = [...(fundamentals.combined_dividend_history ?? [])].sort((a, b) => b.date.localeCompare(a.date))
+    return history.length > 0 ? { value: history[0].value, estimated: true } : null
+  }, [fundamentals])
+
+  const dividendYield = useMemo(() => {
+    if (!fundamentals) return null
+    if (fundamentals.dividend_yield_percent !== null) return { value: fundamentals.dividend_yield_percent, estimated: false }
+    if (currentPrice !== null && currentPrice > 0 && dividendPerShare) {
+      return { value: (dividendPerShare.value / currentPrice) * 100, estimated: true }
+    }
+    return null
+  }, [fundamentals, currentPrice, dividendPerShare])
+
+  const roe = useMemo(() => {
+    if (!fundamentals) return null
+    if (fundamentals.roe_percent !== null) return { value: fundamentals.roe_percent, estimated: false }
+    if (fundamentals.net_income !== null && fundamentals.total_equity) {
+      return { value: (fundamentals.net_income / fundamentals.total_equity) * 100, estimated: true }
+    }
+    return null
+  }, [fundamentals])
 
   const recentActions = (corporateActionsQuery.data?.actions ?? [])
     .filter((a) => !a.event_date || (a.event_date >= startDate && a.event_date <= endDate))
@@ -248,12 +381,14 @@ export function CompanyReport() {
       lines.push('')
       lines.push('| Indicateur | Valeur |')
       lines.push('|---|---|')
-      lines.push(`| PER | ${fmt(fundamentals.pe_ratio, 2)} |`)
-      lines.push(`| Price-to-book | ${fmt(fundamentals.price_to_book, 2)} |`)
-      lines.push(`| Dividende par action (FCFA) | ${fmt(fundamentals.dividend_per_share, 2)} |`)
-      lines.push(`| Rendement du dividende | ${fundamentals.dividend_yield_percent !== null ? `${fmt(fundamentals.dividend_yield_percent, 2)}%` : '—'} |`)
-      lines.push(`| ROE | ${fundamentals.roe_percent !== null ? `${fmt(fundamentals.roe_percent, 2)}%` : '—'} |`)
+      lines.push(`| PER | ${ratioText(perRatio)} |`)
+      lines.push(`| Price-to-book | ${ratioText(pbRatio)} |`)
+      lines.push(`| Dividende par action | ${ratioText(dividendPerShare, 2, ' FCFA')} |`)
+      lines.push(`| Rendement du dividende | ${ratioText(dividendYield, 2, '%')} |`)
+      lines.push(`| ROE | ${ratioText(roe, 2, '%')} |`)
       lines.push(`| Marge nette | ${fundamentals.net_margin_percent !== null ? `${fmt(fundamentals.net_margin_percent, 2)}%` : '—'} |`)
+      lines.push('')
+      lines.push('_(estimé) = calculé par BRVM Insights à partir du cours actuel de la période, le rapport financier ne fournissait pas directement cette donnée._')
       lines.push('')
     }
     if (recentActions.length > 0) {
@@ -281,65 +416,91 @@ export function CompanyReport() {
     triggerDownload(`bulletin_${selectedCompany.symbol}_${startDate}_${endDate}.md`, lines.join('\n'), 'text/markdown;charset=utf-8;')
   }
 
-  function exportPdf() {
+  async function exportPdf() {
     if (!selectedCompany) return
-    const doc = new jsPDF()
+    const [{ default: jsPDFCtor }, { default: autoTable }, { default: html2canvas }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+      import('html2canvas'),
+    ])
+    const doc = new jsPDFCtor()
+    doc.setProperties({ title: `Bulletin ${selectedCompany.symbol} ${startDate} au ${endDate}`, author: 'BRVM Insights' })
     const marginX = 14
+    const contentWidth = 182
     let y = 18
 
-    doc.setFontSize(16)
-    doc.text(`Bulletin & analyse — ${selectedCompany.symbol}`, marginX, y)
-    y += 7
+    // Bandeau d'en-tête coloré — même esprit que les encarts du Bulletin
+    // Officiel de la Cote, avec symbole/nom/période en évidence.
+    doc.setFillColor(...PDF_NAVY)
+    doc.rect(0, 0, 210, 32, 'F')
+    doc.setTextColor(255, 255, 255)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(18)
+    doc.text(pdfSafe(`${selectedCompany.symbol}`), marginX, 14)
     doc.setFontSize(10)
-    doc.setTextColor(110)
-    doc.text(selectedCompany.name, marginX, y)
-    y += 5
-    doc.text(`Période : ${startDate} au ${endDate} — généré le ${todayIso()}`, marginX, y)
-    y += 5
-    if (selectedCompany.sector_name) {
-      doc.text(`Secteur : ${selectedCompany.sector_name}`, marginX, y)
-      y += 5
-    }
-    doc.setTextColor(0)
-    y += 4
+    doc.setFont('helvetica', 'normal')
+    doc.text(pdfSafe(selectedCompany.name), marginX, 20)
+    doc.text(pdfSafe(`Période : ${startDate} au ${endDate}${selectedCompany.sector_name ? `  •  Secteur : ${selectedCompany.sector_name}` : ''}`), marginX, 26)
+    doc.setFontSize(8)
+    doc.setTextColor(210, 218, 235)
+    doc.text(pdfSafe(`Bulletin & analyse entreprise — généré le ${todayIso()}`), 210 - marginX, 26, { align: 'right' })
+    doc.setTextColor(0, 0, 0)
+    doc.setFont('helvetica', 'normal')
+    y = 40
 
+    y = pdfSectionTitle(doc, y, marginX, 'Résumé de la période')
     autoTable(doc, {
       startY: y,
       head: [['Indicateur', 'Valeur']],
       body: [
-        ['Dernière clôture de la période', `${fmt(ohlcRows[ohlcRows.length - 1]?.close ?? null, 2)} FCFA`],
-        [
+        pdfRow(['Dernière clôture de la période', `${fmt(ohlcRows[ohlcRows.length - 1]?.close ?? null, 2)} FCFA`]),
+        pdfRow([
           'Variation sur la période',
           perfRow?.variation_percent !== null && perfRow?.variation_percent !== undefined
             ? `${perfRow.variation_percent > 0 ? '+' : ''}${perfRow.variation_percent.toFixed(2)}%`
             : '—',
-        ],
-        ['Signal technique actuel', `${signalQuery.data?.label ?? '—'} (score ${signalQuery.data?.score ?? '—'})`],
-        ...(sectorRank ? ([['Rang secteur sur la période', `${sectorRank.rank}/${sectorRank.total}`]] as string[][]) : []),
-        ...(marketCap !== null ? ([['Capitalisation boursière estimée', `${fmt(marketCap, 0)} FCFA`]] as string[][]) : []),
-        ['Volume total échangé', fmt(volumeRow?.total_volume ?? null)],
-        ['Valeur transigée totale', `${fmt(volumeRow?.total_turnover ?? null)} FCFA`],
-        ['Jours cotés', String(volumeRow?.trading_days ?? '—')],
+        ]),
+        pdfRow(['Signal technique actuel', `${signalQuery.data?.label ?? '—'} (score ${signalQuery.data?.score ?? '—'})`]),
+        ...(sectorRank ? [pdfRow(['Rang secteur sur la période', `${sectorRank.rank}/${sectorRank.total}`])] : []),
+        ...(marketCap !== null ? [pdfRow(['Capitalisation boursière estimée', `${fmt(marketCap, 0)} FCFA`])] : []),
+        pdfRow(['Volume total échangé', fmt(volumeRow?.total_volume ?? null)]),
+        pdfRow(['Valeur transigée totale', `${fmt(volumeRow?.total_turnover ?? null)} FCFA`]),
+        pdfRow(['Jours cotés', String(volumeRow?.trading_days ?? '—')]),
       ],
-      theme: 'striped',
-      styles: { fontSize: 9 },
-      headStyles: { fillColor: [31, 41, 55] },
+      ...pdfTableTheme,
       margin: { left: marginX, right: marginX },
     })
     y = pdfFinalY(doc) + 10
+
+    // Graphiques — capturés depuis l'écran (html2canvas) puis insérés comme
+    // image : jsPDF ne sait pas dessiner un SVG recharts directement.
+    for (const [ref, title] of [
+      [priceChartRef, 'Évolution du cours'],
+      [volumeChartRef, 'Volumes et valeurs transigées'],
+    ] as const) {
+      if (!ref.current) continue
+      y = pdfSectionTitle(doc, y, marginX, title)
+      const canvas = await html2canvas(ref.current, { backgroundColor: '#ffffff', scale: 2, logging: false })
+      const imgData = canvas.toDataURL('image/png')
+      const imgHeight = (canvas.height / canvas.width) * contentWidth
+      if (y + imgHeight > 282) {
+        doc.addPage()
+        y = 20
+      }
+      doc.addImage(imgData, 'PNG', marginX, y, contentWidth, imgHeight)
+      y += imgHeight + 10
+    }
 
     y = pdfSectionTitle(doc, y, marginX, 'Comparaison sur la période')
     autoTable(doc, {
       startY: y,
       head: [['', 'Variation']],
       body: [
-        [selectedCompany.symbol, perfRow?.variation_percent !== null && perfRow?.variation_percent !== undefined ? `${perfRow.variation_percent.toFixed(2)}%` : '—'],
-        [`Secteur (${selectedCompany.sector_name ?? '—'})`, sectorVariation !== null ? `${sectorVariation.toFixed(2)}%` : '—'],
-        [benchmarkCode, benchmarkVariation !== null ? `${benchmarkVariation.toFixed(2)}%` : '—'],
+        pdfRow([selectedCompany.symbol, perfRow?.variation_percent !== null && perfRow?.variation_percent !== undefined ? `${perfRow.variation_percent.toFixed(2)}%` : '—']),
+        pdfRow([`Secteur (${selectedCompany.sector_name ?? '—'})`, sectorVariation !== null ? `${sectorVariation.toFixed(2)}%` : '—']),
+        pdfRow([benchmarkCode, benchmarkVariation !== null ? `${benchmarkVariation.toFixed(2)}%` : '—']),
       ],
-      theme: 'striped',
-      styles: { fontSize: 9 },
-      headStyles: { fillColor: [31, 41, 55] },
+      ...pdfTableTheme,
       margin: { left: marginX, right: marginX },
     })
     y = pdfFinalY(doc) + 10
@@ -350,19 +511,27 @@ export function CompanyReport() {
         startY: y,
         head: [['Indicateur', 'Valeur']],
         body: [
-          ['PER', fmt(fundamentals.pe_ratio, 2)],
-          ['Price-to-book', fmt(fundamentals.price_to_book, 2)],
-          ['Dividende par action', `${fmt(fundamentals.dividend_per_share, 2)} FCFA`],
-          ['Rendement du dividende', fundamentals.dividend_yield_percent !== null ? `${fmt(fundamentals.dividend_yield_percent, 2)}%` : '—'],
-          ['ROE', fundamentals.roe_percent !== null ? `${fmt(fundamentals.roe_percent, 2)}%` : '—'],
-          ['Marge nette', fundamentals.net_margin_percent !== null ? `${fmt(fundamentals.net_margin_percent, 2)}%` : '—'],
+          pdfRow(['PER (Price Earnings Ratio)', ratioText(perRatio)]),
+          pdfRow(['Price-to-book', ratioText(pbRatio)]),
+          pdfRow(['Dividende par action', ratioText(dividendPerShare, 2, ' FCFA')]),
+          pdfRow(['Rendement du dividende', ratioText(dividendYield, 2, '%')]),
+          pdfRow(['ROE (Return on Equity)', ratioText(roe, 2, '%')]),
+          pdfRow(['Marge nette', fundamentals.net_margin_percent !== null ? `${fmt(fundamentals.net_margin_percent, 2)}%` : '—']),
         ],
-        theme: 'striped',
-        styles: { fontSize: 9 },
-        headStyles: { fillColor: [31, 41, 55] },
+        ...pdfTableTheme,
         margin: { left: marginX, right: marginX },
       })
-      y = pdfFinalY(doc) + 10
+      y = pdfFinalY(doc) + 6
+      doc.setFontSize(7.5)
+      doc.setTextColor(...PDF_GRAY)
+      doc.text(
+        pdfSafe('PER = cours ÷ bénéfice par action. Price-to-book = cours ÷ valeur comptable par action. « (estimé) » = calculé par BRVM Insights à partir du cours actuel, le rapport financier ne le fournissait pas directement.'),
+        marginX,
+        y,
+        { maxWidth: contentWidth },
+      )
+      doc.setTextColor(0, 0, 0)
+      y += 10
     }
 
     if (recentActions.length > 0) {
@@ -370,15 +539,16 @@ export function CompanyReport() {
       autoTable(doc, {
         startY: y,
         head: [['Date', 'Type', 'Montant', 'Description']],
-        body: recentActions.map((a) => [
-          a.event_date ?? '—',
-          ACTION_TYPE_LABELS[a.action_type] ?? a.action_type,
-          a.amount !== null ? `${fmt(a.amount)} ${a.currency}` : '—',
-          a.description ?? '—',
-        ]),
-        theme: 'striped',
-        styles: { fontSize: 8 },
-        headStyles: { fillColor: [31, 41, 55] },
+        body: recentActions.map((a) =>
+          pdfRow([
+            a.event_date ?? '—',
+            ACTION_TYPE_LABELS[a.action_type] ?? a.action_type,
+            a.amount !== null ? `${fmt(a.amount)} ${a.currency}` : '—',
+            a.description ?? '—',
+          ]),
+        ),
+        ...pdfTableTheme,
+        styles: { ...pdfTableTheme.styles, fontSize: 8 },
         margin: { left: marginX, right: marginX },
       })
       y = pdfFinalY(doc) + 10
@@ -392,19 +562,28 @@ export function CompanyReport() {
       head: [['Date', 'Clôture', 'Variation', 'Volume', 'Valeur transigée']],
       body: ohlcRows.map((p) => {
         const v = p.variation_percent !== null && p.variation_percent !== undefined ? Number(p.variation_percent) : null
-        return [
+        return pdfRow([
           p.date,
           fmt(p.close, 2),
           v !== null ? `${v > 0 ? '+' : ''}${v.toFixed(2)}%` : '—',
           fmt(p.volume),
           p.turnover !== null && p.turnover !== undefined ? fmt(p.turnover) : '—',
-        ]
+        ])
       }),
-      theme: 'striped',
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [31, 41, 55] },
+      ...pdfTableTheme,
+      styles: { ...pdfTableTheme.styles, fontSize: 8 },
       margin: { left: marginX, right: marginX },
     })
+
+    // Pied de page sur chaque page : pagination + rappel que ce n'est pas un conseil d'investissement.
+    const pageCount = doc.getNumberOfPages()
+    for (let page = 1; page <= pageCount; page++) {
+      doc.setPage(page)
+      doc.setFontSize(7.5)
+      doc.setTextColor(...PDF_GRAY)
+      doc.text('BRVM Insights — ne constitue pas un conseil d\'investissement', marginX, 291)
+      doc.text(`Page ${page} / ${pageCount}`, 210 - marginX, 291, { align: 'right' })
+    }
 
     doc.save(`bulletin_${selectedCompany.symbol}_${startDate}_${endDate}.pdf`)
   }
@@ -521,32 +700,36 @@ export function CompanyReport() {
 
           {priceChartData.length > 1 && (
             <Card title="Évolution du cours">
-              <ResponsiveContainer width="100%" height={280}>
-                <LineChart data={priceChartData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-800" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={30} />
-                  <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11 }} width={60} tickFormatter={(v: number) => fmt(v, 0)} />
-                  <Tooltip formatter={(value) => [`${fmt(value as number, 2)} FCFA`, 'Clôture']} />
-                  <Line type="monotone" dataKey="close" stroke="var(--chart-1)" dot={false} strokeWidth={2} connectNulls />
-                </LineChart>
-              </ResponsiveContainer>
+              <div ref={priceChartRef} className="bg-white dark:bg-gray-950">
+                <ResponsiveContainer width="100%" height={280}>
+                  <LineChart data={priceChartData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-800" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={30} />
+                    <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11 }} width={60} tickFormatter={(v: number) => fmt(v, 0)} />
+                    <Tooltip formatter={(value) => [`${fmt(value as number, 2)} FCFA`, 'Clôture']} />
+                    <Line type="monotone" dataKey="close" stroke="var(--chart-1)" dot={false} strokeWidth={2} connectNulls />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
             </Card>
           )}
 
           {volumeChartData.length > 1 && (
             <Card title="Volumes et valeurs transigées">
-              <ResponsiveContainer width="100%" height={260}>
-                <ComposedChart data={volumeChartData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-800" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={30} />
-                  <YAxis yAxisId="volume" tick={{ fontSize: 11 }} width={60} tickFormatter={(v: number) => fmt(v, 0)} />
-                  <YAxis yAxisId="turnover" orientation="right" tick={{ fontSize: 11 }} width={70} tickFormatter={(v: number) => fmt(v, 0)} />
-                  <Tooltip formatter={(value, name) => [fmt(value as number, 0), name === 'volume' ? 'Volume' : 'Valeur transigée (FCFA)']} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'volume' ? 'Volume' : 'Valeur transigée')} />
-                  <Bar yAxisId="volume" dataKey="volume" fill="var(--chart-1)" radius={[3, 3, 0, 0]} />
-                  <Line yAxisId="turnover" type="monotone" dataKey="turnover" stroke="var(--chart-2)" dot={false} strokeWidth={2} connectNulls />
-                </ComposedChart>
-              </ResponsiveContainer>
+              <div ref={volumeChartRef} className="bg-white dark:bg-gray-950">
+                <ResponsiveContainer width="100%" height={260}>
+                  <ComposedChart data={volumeChartData}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-800" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11 }} minTickGap={30} />
+                    <YAxis yAxisId="volume" tick={{ fontSize: 11 }} width={60} tickFormatter={(v: number) => fmt(v, 0)} />
+                    <YAxis yAxisId="turnover" orientation="right" tick={{ fontSize: 11 }} width={70} tickFormatter={(v: number) => fmt(v, 0)} />
+                    <Tooltip formatter={(value, name) => [fmt(value as number, 0), name === 'volume' ? 'Volume' : 'Valeur transigée (FCFA)']} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === 'volume' ? 'Volume' : 'Valeur transigée')} />
+                    <Bar yAxisId="volume" dataKey="volume" fill="var(--chart-1)" radius={[3, 3, 0, 0]} />
+                    <Line yAxisId="turnover" type="monotone" dataKey="turnover" stroke="var(--chart-2)" dot={false} strokeWidth={2} connectNulls />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
             </Card>
           )}
 
@@ -624,19 +807,45 @@ export function CompanyReport() {
           {fundamentals && (
             <Card title="Indicateurs fondamentaux">
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                <StatTile label="PER" value={fmt(fundamentals.pe_ratio, 2)} tooltip="Cours / bénéfice par action." />
-                <StatTile label="Price-to-book" value={fmt(fundamentals.price_to_book, 2)} tooltip="Cours / valeur comptable par action." />
-                <StatTile label="Dividende / action" value={`${fmt(fundamentals.dividend_per_share, 2)} FCFA`} />
-                <StatTile
-                  label="Rendement dividende"
-                  value={fundamentals.dividend_yield_percent !== null ? `${fmt(fundamentals.dividend_yield_percent, 2)}%` : '—'}
+                <RatioStat
+                  label="PER"
+                  ratio={perRatio}
+                  definition="Price Earnings Ratio : cours de l'action ÷ bénéfice net par action. Indique combien d'années de bénéfice actuel représentent le prix payé pour l'action. Un PER élevé peut signifier soit une survalorisation, soit de fortes attentes de croissance future ; un PER bas peut signifier une sous-valorisation ou des doutes sur la pérennité des bénéfices — se compare surtout entre entreprises d'un même secteur. Valeur du rapport financier si fournie ; sinon estimée ici (cours actuel ÷ [bénéfice net ÷ actions en circulation])."
                 />
-                <StatTile label="ROE" value={fundamentals.roe_percent !== null ? `${fmt(fundamentals.roe_percent, 2)}%` : '—'} />
-                <StatTile label="Marge nette" value={fundamentals.net_margin_percent !== null ? `${fmt(fundamentals.net_margin_percent, 2)}%` : '—'} />
+                <RatioStat
+                  label="Price-to-book"
+                  ratio={pbRatio}
+                  definition="Cours de l'action ÷ valeur comptable par action (capitaux propres ÷ actions en circulation). Proche de 1 : le marché valorise l'entreprise à peu près à sa valeur comptable. Au-dessus de 1 : il anticipe une création de valeur future. En dessous : il doute de la valeur réelle des actifs ou anticipe des difficultés."
+                />
+                <RatioStat
+                  label="Dividende / action"
+                  ratio={dividendPerShare}
+                  suffix=" FCFA"
+                  definition="Montant versé par action lors du dernier dividende connu — rapport financier ou Bulletin Officiel de la Cote, la source la plus récente des deux."
+                />
+                <RatioStat
+                  label="Rendement dividende"
+                  ratio={dividendYield}
+                  suffix="%"
+                  definition="Dividende par action ÷ cours de l'action × 100 — le rendement « cash » immédiat d'une action à son cours actuel, indépendamment de l'évolution future de ce cours."
+                />
+                <RatioStat
+                  label="ROE"
+                  ratio={roe}
+                  suffix="%"
+                  definition="Return on Equity : bénéfice net ÷ capitaux propres × 100 — la rentabilité dégagée sur l'argent des actionnaires. Un ROE élevé est généralement positif, mais peut aussi signaler un fort endettement (capitaux propres réduits) plutôt qu'une vraie efficacité opérationnelle — à croiser avec le ratio dette/capitaux propres."
+                />
+                <RatioStat
+                  label="Marge nette"
+                  ratio={fundamentals.net_margin_percent !== null ? { value: fundamentals.net_margin_percent, estimated: false } : null}
+                  suffix="%"
+                  definition="Bénéfice net ÷ chiffre d'affaires × 100 — part du chiffre d'affaires qui reste en bénéfice après toutes les charges."
+                />
               </div>
               <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
                 Extraits par IA du rapport financier « {fundamentals.source_report_title} »
                 {fundamentals.source_publish_date ? ` (${fundamentals.source_publish_date})` : ''} — voir la page Fondamentaux pour le détail complet.
+                {' '}L'icône 🟧 signale une valeur estimée par BRVM Insights (cours actuel de la période) plutôt qu'extraite telle quelle du rapport.
               </p>
             </Card>
           )}
