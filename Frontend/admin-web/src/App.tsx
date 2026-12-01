@@ -1,33 +1,37 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { Layout } from './components/Layout'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { LoadingState } from './components/ui'
 import { Login } from './pages/Login'
-import { Overview } from './pages/Overview'
-import { CompanyDashboard } from './pages/CompanyDashboard'
-import { Quotes } from './pages/Quotes'
-import { Sync } from './pages/Sync'
-import { Reports } from './pages/Reports'
-import { Bulletins } from './pages/Bulletins'
-import { Analysis } from './pages/Analysis'
-import { Comparison } from './pages/Comparison'
-import { Combined } from './pages/Combined'
-import { MarketHealth } from './pages/MarketHealth'
-import { Statistics } from './pages/Statistics'
-import { PriceAlerts } from './pages/PriceAlerts'
-import { VolumeRanking } from './pages/VolumeRanking'
-import { Screener } from './pages/Screener'
-import { Fundamentals } from './pages/Fundamentals'
-import { ManualFinancials } from './pages/ManualFinancials'
-import { Backtest } from './pages/Backtest'
-import { CorporateActions } from './pages/CorporateActions'
-import { BondMarket } from './pages/BondMarket'
-import { Indices } from './pages/Indices'
-import { PortfolioTeam } from './pages/PortfolioTeam'
-import { OcrReports } from './pages/OcrReports'
-import { FinancialStatements } from './pages/FinancialStatements'
+
+// Chargées à la demande (une par route) plutôt que toutes dans le bundle
+// initial : CompanyDashboard et CorporateActions dépassent seules 2000
+// lignes chacune, et embarquent recharts/react-markdown — inutile tant que
+// l'utilisateur n'a pas cliqué sur l'écran correspondant.
+const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })))
+const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard').then((m) => ({ default: m.CompanyDashboard })))
+const Quotes = lazy(() => import('./pages/Quotes').then((m) => ({ default: m.Quotes })))
+const Sync = lazy(() => import('./pages/Sync').then((m) => ({ default: m.Sync })))
+const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
+const Bulletins = lazy(() => import('./pages/Bulletins').then((m) => ({ default: m.Bulletins })))
+const Analysis = lazy(() => import('./pages/Analysis').then((m) => ({ default: m.Analysis })))
+const Comparison = lazy(() => import('./pages/Comparison').then((m) => ({ default: m.Comparison })))
+const Combined = lazy(() => import('./pages/Combined').then((m) => ({ default: m.Combined })))
+const MarketHealth = lazy(() => import('./pages/MarketHealth').then((m) => ({ default: m.MarketHealth })))
+const Statistics = lazy(() => import('./pages/Statistics').then((m) => ({ default: m.Statistics })))
+const PriceAlerts = lazy(() => import('./pages/PriceAlerts').then((m) => ({ default: m.PriceAlerts })))
+const VolumeRanking = lazy(() => import('./pages/VolumeRanking').then((m) => ({ default: m.VolumeRanking })))
+const Screener = lazy(() => import('./pages/Screener').then((m) => ({ default: m.Screener })))
+const Fundamentals = lazy(() => import('./pages/Fundamentals').then((m) => ({ default: m.Fundamentals })))
+const Backtest = lazy(() => import('./pages/Backtest').then((m) => ({ default: m.Backtest })))
+const CorporateActions = lazy(() => import('./pages/CorporateActions').then((m) => ({ default: m.CorporateActions })))
+const BondMarket = lazy(() => import('./pages/BondMarket').then((m) => ({ default: m.BondMarket })))
+const Indices = lazy(() => import('./pages/Indices').then((m) => ({ default: m.Indices })))
+const PortfolioTeam = lazy(() => import('./pages/PortfolioTeam').then((m) => ({ default: m.PortfolioTeam })))
+const OcrReports = lazy(() => import('./pages/OcrReports').then((m) => ({ default: m.OcrReports })))
 
 function Protected({ children }: { children: ReactNode }) {
   const location = useLocation()
@@ -38,7 +42,7 @@ function Protected({ children }: { children: ReactNode }) {
             état sain, sinon une erreur figerait toute la navigation. Elle est
             placée SOUS le Layout pour que le menu reste utilisable. */}
         <ErrorBoundary key={location.pathname} label={location.pathname}>
-          {children}
+          <Suspense fallback={<LoadingState label="Chargement de l'écran…" />}>{children}</Suspense>
         </ErrorBoundary>
       </Layout>
     </ProtectedRoute>
@@ -65,14 +69,12 @@ export default function App() {
         <Route path="/price-alerts" element={<Protected><PriceAlerts /></Protected>} />
         <Route path="/screener" element={<Protected><Screener /></Protected>} />
         <Route path="/fundamentals" element={<Protected><Fundamentals /></Protected>} />
-        <Route path="/manual-financials" element={<Protected><ManualFinancials /></Protected>} />
         <Route path="/backtest" element={<Protected><Backtest /></Protected>} />
         <Route path="/corporate-actions" element={<Protected><CorporateActions /></Protected>} />
         <Route path="/bond-market" element={<Protected><BondMarket /></Protected>} />
         <Route path="/indices" element={<Protected><Indices /></Protected>} />
         <Route path="/my-team" element={<Protected><PortfolioTeam /></Protected>} />
         <Route path="/ocr" element={<Protected><OcrReports /></Protected>} />
-        <Route path="/financial-statements" element={<Protected><FinancialStatements /></Protected>} />
       </Routes>
     </AuthProvider>
   )
