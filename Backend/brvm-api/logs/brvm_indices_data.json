@@ -1,88 +1,88 @@
 {
-    "timestamp": "2026-08-20 16:35:14",
+    "timestamp": "2026-11-12 16:35:11",
     "data": [
         {
             "Nom": "BRVM-30",
-            "Fermeture précédente": 247.63,
-            "Fermeture": 249.97,
-            "Variation (%)": 0.94,
+            "Fermeture précédente": 250.13,
+            "Fermeture": 251.33,
+            "Variation (%)": 0.48,
             "Variation 31 décembre (%)": 1.97
         },
         {
             "Nom": "BRVM - COMPOSITE",
-            "Fermeture précédente": 515.72,
-            "Fermeture": 519.59,
-            "Variation (%)": 0.75,
+            "Fermeture précédente": 517.17,
+            "Fermeture": 518.96,
+            "Variation (%)": 0.35,
             "Variation 31 décembre (%)": 1.7
         },
         {
             "Nom": "BRVM - PRESTIGE",
-            "Fermeture précédente": 190.74,
-            "Fermeture": 192.83,
-            "Variation (%)": 1.1,
+            "Fermeture précédente": 192.47,
+            "Fermeture": 193.5,
+            "Variation (%)": 0.54,
             "Variation 31 décembre (%)": 1.47
         },
         {
             "Nom": "BRVM - PRINCIPAL",
-            "Fermeture précédente": 381.53,
-            "Fermeture": 382.28,
-            "Variation (%)": 0.2,
+            "Fermeture précédente": 361.64,
+            "Fermeture": 362.74,
+            "Variation (%)": 0.3,
             "Variation 31 décembre (%)": 0.78
         },
         {
             "Nom": "BRVM - CONSOMMATION DE BASE",
-            "Fermeture précédente": 291.01,
-            "Fermeture": 285.57,
-            "Variation (%)": -1.87,
+            "Fermeture précédente": 259.72,
+            "Fermeture": 265.96,
+            "Variation (%)": 2.4,
             "Variation 31 décembre (%)": 1.51
         },
         {
             "Nom": "BRVM - CONSOMMATION DISCRETIONNAIRE",
-            "Fermeture précédente": 203.37,
-            "Fermeture": 207.51,
-            "Variation (%)": 2.04,
+            "Fermeture précédente": 167.59,
+            "Fermeture": 168.12,
+            "Variation (%)": 0.32,
             "Variation 31 décembre (%)": -0.87
         },
         {
             "Nom": "BRVM - ENERGIE",
-            "Fermeture précédente": 170.13,
-            "Fermeture": 174.87,
-            "Variation (%)": 2.79,
+            "Fermeture précédente": 164.11,
+            "Fermeture": 164.47,
+            "Variation (%)": 0.22,
             "Variation 31 décembre (%)": -0.11
         },
         {
             "Nom": "BRVM - INDUSTRIELS",
-            "Fermeture précédente": 219.6,
-            "Fermeture": 221.82,
-            "Variation (%)": 1.01,
+            "Fermeture précédente": 205.97,
+            "Fermeture": 204.9,
+            "Variation (%)": -0.52,
             "Variation 31 décembre (%)": 0.12
         },
         {
             "Nom": "BRVM - SERVICES FINANCIERS",
-            "Fermeture précédente": 243.36,
-            "Fermeture": 244.52,
-            "Variation (%)": 0.48,
+            "Fermeture précédente": 236.37,
+            "Fermeture": 236.47,
+            "Variation (%)": 0.04,
             "Variation 31 décembre (%)": 0.56
         },
         {
             "Nom": "BRVM - SERVICES PUBLICS",
-            "Fermeture précédente": 282.66,
-            "Fermeture": 293.79,
-            "Variation (%)": 3.94,
+            "Fermeture précédente": 222.25,
+            "Fermeture": 225.46,
+            "Variation (%)": 1.44,
             "Variation 31 décembre (%)": 3.3
         },
         {
             "Nom": "BRVM - TELECOMMUNICATIONS",
-            "Fermeture précédente": 126.71,
-            "Fermeture": 128.72,
-            "Variation (%)": 1.59,
+            "Fermeture précédente": 142.52,
+            "Fermeture": 142.61,
+            "Variation (%)": 0.06,
             "Variation 31 décembre (%)": 3.44
         },
         {
             "Nom": "BRVM – COMPOSITE TOTAL RETURN",
-            "Fermeture précédente": 206.56,
-            "Fermeture": 208.11,
-            "Variation (%)": 0.75,
+            "Fermeture précédente": 208.41,
+            "Fermeture": 209.14,
+            "Variation (%)": 0.35,
             "Variation 31 décembre (%)": 1.7
         }
     ],

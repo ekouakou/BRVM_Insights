@@ -1069,3 +1069,2212 @@ Stack trace:
 [2026-08-20 16:35:14][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
 [2026-08-20 16:35:14][INFO] Lock supprimé
 [2026-08-20 16:35:14] === Fin run_daily_sync.sh (code 0) ===
+[2026-08-21 08:18:16] === Démarrage run_daily_sync.sh ===
+[2026-08-21 08:18:32][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-21 08:18:32][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-08-21 08:18:32][INFO] Lock supprimé
+[2026-08-21 08:18:34] === Fin run_daily_sync.sh (code 1) ===
+[2026-08-21 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-08-21 16:35:08][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-21 16:35:08][INFO] Lock créé
+[2026-08-21 16:35:08][INFO] Synchronisation des cotations...
+[2026-08-21 16:35:08] Début de la récupération des données BRVM...
+[2026-08-21 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-21 16:35:10] Succès avec curl !
+[2026-08-21 16:35:10] HTML récupéré, taille: 57658 caractères
+[2026-08-21 16:35:10] Élément #block-system-main trouvé : section
+[2026-08-21 16:35:10] Tableau trouvé dans #block-system-main
+[2026-08-21 16:35:10] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-21 16:35:10] Nombre d'en-têtes: 7
+[2026-08-21 16:35:10] Lignes de données extraites: 47
+[2026-08-21 16:35:10] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4381,"Cours veille (FCFA)":3400,"Cours Ouverture (FCFA)":3390,"Cours Clôture (FCFA)":3350,"Variation (%)":-1.47}
+[2026-08-21 16:35:10] Données sauvegardées: 47 enregistrements à 2026-08-21 16:35:10
+[2026-08-21 16:35:10] Récupération terminée avec succès !
+[2026-08-21 16:35:10][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-08-21 16:35:10][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-21 16:35:10][INFO] Synchronisation des indices...
+[2026-08-21 16:35:10] Début de la récupération des indices BRVM...
+[2026-08-21 16:35:10] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-21 16:35:12] Succès avec curl !
+[2026-08-21 16:35:12] HTML des indices récupéré, taille: 47806 caractères
+[2026-08-21 16:35:12] Nombre d'en-têtes: 5
+[2026-08-21 16:35:12] Lignes de données extraites: 4
+[2026-08-21 16:35:12] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":249.97,"Fermeture":255.75,"Variation (%)":2.31,"Variation 31 décembre (%)":1.97}
+[2026-08-21 16:35:12] Nombre d'en-têtes: 5
+[2026-08-21 16:35:12] Lignes de données extraites: 7
+[2026-08-21 16:35:12] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.57,"Fermeture":285.68,"Variation (%)":0.04,"Variation 31 décembre (%)":1.51}
+[2026-08-21 16:35:12] Nombre d'en-têtes: 5
+[2026-08-21 16:35:12] Lignes de données extraites: 1
+[2026-08-21 16:35:12] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":208.11,"Fermeture":212.69,"Variation (%)":2.2,"Variation 31 décembre (%)":1.7}
+[2026-08-21 16:35:12] Indices sauvegardés: 12 enregistrements à 2026-08-21 16:35:12
+[2026-08-21 16:35:12] Récupération des indices terminée avec succès !
+[2026-08-21 16:35:12][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-21 16:35:12][INFO] Temps d'exécution total: 4.01s
+[2026-08-21 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-21 16:35:12][INFO] Nettoyage des données antérieures à 2024-08-21
+[2026-08-21 16:35:12][INFO] Anciennes cotations supprimées
+[2026-08-21 16:35:12][INFO] Anciens logs supprimés
+[2026-08-21 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-21 16:35:12][INFO] Lock supprimé
+[2026-08-21 16:35:12] === Fin run_daily_sync.sh (code 0) ===
+[2026-08-24 08:46:41] === Démarrage run_daily_sync.sh ===
+[2026-08-24 08:47:48][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-24 08:47:49][INFO] Lock créé
+[2026-08-24 08:47:49][INFO] Synchronisation des cotations...
+[2026-08-24 08:47:49] Début de la récupération des données BRVM...
+[2026-08-24 08:47:49] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-24 08:47:56] Succès avec curl !
+[2026-08-24 08:47:58] HTML récupéré, taille: 57655 caractères
+[2026-08-24 08:47:59] Élément #block-system-main trouvé : section
+[2026-08-24 08:47:59] Tableau trouvé dans #block-system-main
+[2026-08-24 08:47:59] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-24 08:48:00] Nombre d'en-têtes: 7
+[2026-08-24 08:48:01] Lignes de données extraites: 47
+[2026-08-24 08:48:01] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4381,"Cours veille (FCFA)":3400,"Cours Ouverture (FCFA)":3390,"Cours Clôture (FCFA)":3350,"Variation (%)":-1.47}
+[2026-08-24 08:48:02] Données sauvegardées: 47 enregistrements à 2026-08-24 08:48:01
+[2026-08-24 08:48:02] Récupération terminée avec succès !
+[2026-08-24 08:48:05][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-08-24 08:48:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-24 08:48:08][INFO] Synchronisation des indices...
+[2026-08-24 08:48:08] Début de la récupération des indices BRVM...
+[2026-08-24 08:48:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-24 08:48:13] Succès avec curl !
+[2026-08-24 08:48:13] HTML des indices récupéré, taille: 47803 caractères
+[2026-08-24 08:48:14] Nombre d'en-têtes: 5
+[2026-08-24 08:48:14] Lignes de données extraites: 4
+[2026-08-24 08:48:14] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":249.97,"Fermeture":255.75,"Variation (%)":2.31,"Variation 31 décembre (%)":1.97}
+[2026-08-24 08:48:14] Nombre d'en-têtes: 5
+[2026-08-24 08:48:14] Lignes de données extraites: 7
+[2026-08-24 08:48:14] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.57,"Fermeture":285.68,"Variation (%)":0.04,"Variation 31 décembre (%)":1.51}
+[2026-08-24 08:48:14] Nombre d'en-têtes: 5
+[2026-08-24 08:48:14] Lignes de données extraites: 1
+[2026-08-24 08:48:14] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":208.11,"Fermeture":212.69,"Variation (%)":2.2,"Variation 31 décembre (%)":1.7}
+[2026-08-24 08:48:14] Indices sauvegardés: 12 enregistrements à 2026-08-24 08:48:14
+[2026-08-24 08:48:14] Récupération des indices terminée avec succès !
+[2026-08-24 08:48:14][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-24 08:48:14][INFO] Temps d'exécution total: 29.81s
+[2026-08-24 08:48:15][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-24 08:48:15][INFO] Nettoyage des données antérieures à 2024-08-24
+[2026-08-24 08:48:15][INFO] Anciennes cotations supprimées
+[2026-08-24 08:48:15][INFO] Anciens logs supprimés
+[2026-08-24 08:48:15][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-24 08:48:15][INFO] Lock supprimé
+[2026-08-24 08:48:24] === Fin run_daily_sync.sh (code 0) ===
+[2026-08-24 16:35:06] === Démarrage run_daily_sync.sh ===
+[2026-08-24 16:35:07][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-24 16:35:07][INFO] Lock créé
+[2026-08-24 16:35:07][INFO] Synchronisation des cotations...
+[2026-08-24 16:35:07] Début de la récupération des données BRVM...
+[2026-08-24 16:35:07] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-24 16:35:09] Succès avec curl !
+[2026-08-24 16:35:09] HTML récupéré, taille: 57649 caractères
+[2026-08-24 16:35:09] Élément #block-system-main trouvé : section
+[2026-08-24 16:35:09] Tableau trouvé dans #block-system-main
+[2026-08-24 16:35:09] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-24 16:35:09] Nombre d'en-têtes: 7
+[2026-08-24 16:35:09] Lignes de données extraites: 47
+[2026-08-24 16:35:09] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":5768,"Cours veille (FCFA)":3600,"Cours Ouverture (FCFA)":3400,"Cours Clôture (FCFA)":3600,"Variation (%)":7.46}
+[2026-08-24 16:35:09] Données sauvegardées: 47 enregistrements à 2026-08-24 16:35:09
+[2026-08-24 16:35:09] Récupération terminée avec succès !
+[2026-08-24 16:35:09][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+[2026-08-24 16:35:09][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-24 16:35:09][INFO] Synchronisation des indices...
+[2026-08-24 16:35:09] Début de la récupération des indices BRVM...
+[2026-08-24 16:35:09] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-24 16:35:11] Succès avec curl !
+[2026-08-24 16:35:11] HTML des indices récupéré, taille: 47797 caractères
+[2026-08-24 16:35:11] Nombre d'en-têtes: 5
+[2026-08-24 16:35:11] Lignes de données extraites: 4
+[2026-08-24 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":255.75,"Fermeture":256.23,"Variation (%)":0.19,"Variation 31 décembre (%)":1.97}
+[2026-08-24 16:35:11] Nombre d'en-têtes: 5
+[2026-08-24 16:35:11] Lignes de données extraites: 7
+[2026-08-24 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.68,"Fermeture":285.77,"Variation (%)":0.03,"Variation 31 décembre (%)":1.51}
+[2026-08-24 16:35:11] Nombre d'en-têtes: 5
+[2026-08-24 16:35:11] Lignes de données extraites: 1
+[2026-08-24 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":212.69,"Fermeture":213.06,"Variation (%)":0.17,"Variation 31 décembre (%)":1.7}
+[2026-08-24 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-08-24 16:35:11
+[2026-08-24 16:35:11] Récupération des indices terminée avec succès !
+[2026-08-24 16:35:11][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-08-24 16:35:11][INFO] Temps d'exécution total: 4.25s
+[2026-08-24 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-24 16:35:12][INFO] Nettoyage des données antérieures à 2024-08-24
+[2026-08-24 16:35:12][INFO] Anciennes cotations supprimées
+[2026-08-24 16:35:12][INFO] Anciens logs supprimés
+[2026-08-24 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-24 16:35:12][INFO] Lock supprimé
+[2026-08-24 16:35:12] === Fin run_daily_sync.sh (code 0) ===
+[2026-08-26 08:25:29] === Démarrage run_daily_sync.sh ===
+[2026-08-26 08:26:13][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-26 08:26:14][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-08-26 08:26:14][INFO] Lock supprimé
+[2026-08-26 08:26:28] === Fin run_daily_sync.sh (code 1) ===
+[2026-08-26 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-08-26 16:35:10][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-26 16:35:10][INFO] Lock créé
+[2026-08-26 16:35:10][INFO] Synchronisation des cotations...
+[2026-08-26 16:35:10] Début de la récupération des données BRVM...
+[2026-08-26 16:35:10] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-26 16:35:13] Succès avec curl !
+[2026-08-26 16:35:13] HTML récupéré, taille: 57675 caractères
+[2026-08-26 16:35:13] Élément #block-system-main trouvé : section
+[2026-08-26 16:35:13] Tableau trouvé dans #block-system-main
+[2026-08-26 16:35:13] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-26 16:35:13] Nombre d'en-têtes: 7
+[2026-08-26 16:35:13] Lignes de données extraites: 47
+[2026-08-26 16:35:13] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":2529,"Cours veille (FCFA)":3700,"Cours Ouverture (FCFA)":3800,"Cours Clôture (FCFA)":3650,"Variation (%)":1.39}
+[2026-08-26 16:35:13] Données sauvegardées: 47 enregistrements à 2026-08-26 16:35:13
+[2026-08-26 16:35:13] Récupération terminée avec succès !
+[2026-08-26 16:35:13][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-08-26 16:35:13][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-26 16:35:13][INFO] Synchronisation des indices...
+[2026-08-26 16:35:13] Début de la récupération des indices BRVM...
+[2026-08-26 16:35:13] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-26 16:35:16] Succès avec curl !
+[2026-08-26 16:35:16] HTML des indices récupéré, taille: 47797 caractères
+[2026-08-26 16:35:16] Nombre d'en-têtes: 5
+[2026-08-26 16:35:16] Lignes de données extraites: 4
+[2026-08-26 16:35:16] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":256.23,"Fermeture":251.98,"Variation (%)":-1.66,"Variation 31 décembre (%)":1.97}
+[2026-08-26 16:35:16] Nombre d'en-têtes: 5
+[2026-08-26 16:35:16] Lignes de données extraites: 7
+[2026-08-26 16:35:16] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.77,"Fermeture":287.38,"Variation (%)":0.56,"Variation 31 décembre (%)":1.51}
+[2026-08-26 16:35:16] Nombre d'en-têtes: 5
+[2026-08-26 16:35:16] Lignes de données extraites: 1
+[2026-08-26 16:35:16] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.06,"Fermeture":210.59,"Variation (%)":-1.16,"Variation 31 décembre (%)":1.7}
+[2026-08-26 16:35:16] Indices sauvegardés: 12 enregistrements à 2026-08-26 16:35:16
+[2026-08-26 16:35:16] Récupération des indices terminée avec succès !
+[2026-08-26 16:35:16][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-26 16:35:16][INFO] Temps d'exécution total: 5.5s
+[2026-08-26 16:35:16][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-26 16:35:16][INFO] Nettoyage des données antérieures à 2024-08-26
+[2026-08-26 16:35:16][INFO] Anciennes cotations supprimées
+[2026-08-26 16:35:16][INFO] Anciens logs supprimés
+[2026-08-26 16:35:16][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-26 16:35:16][INFO] Lock supprimé
+[2026-08-26 16:35:16] === Fin run_daily_sync.sh (code 0) ===
+[2026-08-31 08:06:56] === Démarrage run_daily_sync.sh ===
+[2026-08-31 08:06:56] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-08-31 08:07:04] MySQL prêt après 6s
+[2026-08-31 08:07:14][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-31 08:07:14][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-08-31 08:07:14][INFO] Lock supprimé
+[2026-08-31 08:07:14] === Fin run_daily_sync.sh (code 1) ===
+[2026-08-31 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-08-31 16:35:05][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-31 16:35:05][INFO] Lock créé
+[2026-08-31 16:35:05][INFO] Synchronisation des cotations...
+[2026-08-31 16:35:05] Début de la récupération des données BRVM...
+[2026-08-31 16:35:05] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-31 16:35:08] Succès avec curl !
+[2026-08-31 16:35:08] HTML récupéré, taille: 57665 caractères
+[2026-08-31 16:35:08] Élément #block-system-main trouvé : section
+[2026-08-31 16:35:08] Tableau trouvé dans #block-system-main
+[2026-08-31 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-31 16:35:08] Nombre d'en-têtes: 7
+[2026-08-31 16:35:08] Lignes de données extraites: 47
+[2026-08-31 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":3312,"Cours veille (FCFA)":3795,"Cours Ouverture (FCFA)":3690,"Cours Clôture (FCFA)":3800,"Variation (%)":2.98}
+[2026-08-31 16:35:08] Données sauvegardées: 47 enregistrements à 2026-08-31 16:35:08
+[2026-08-31 16:35:08] Récupération terminée avec succès !
+[2026-08-31 16:35:08][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-08-31 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-31 16:35:08][INFO] Synchronisation des indices...
+[2026-08-31 16:35:08] Début de la récupération des indices BRVM...
+[2026-08-31 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-31 16:35:10] Succès avec curl !
+[2026-08-31 16:35:10] HTML des indices récupéré, taille: 47796 caractères
+[2026-08-31 16:35:10] Nombre d'en-têtes: 5
+[2026-08-31 16:35:10] Lignes de données extraites: 4
+[2026-08-31 16:35:10] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":256.35,"Fermeture":255.88,"Variation (%)":-0.18,"Variation 31 décembre (%)":1.97}
+[2026-08-31 16:35:10] Nombre d'en-têtes: 5
+[2026-08-31 16:35:10] Lignes de données extraites: 7
+[2026-08-31 16:35:10] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":281.57,"Fermeture":289.28,"Variation (%)":2.74,"Variation 31 décembre (%)":1.51}
+[2026-08-31 16:35:10] Nombre d'en-têtes: 5
+[2026-08-31 16:35:10] Lignes de données extraites: 1
+[2026-08-31 16:35:10] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.26,"Fermeture":213.61,"Variation (%)":0.16,"Variation 31 décembre (%)":1.7}
+[2026-08-31 16:35:10] Indices sauvegardés: 12 enregistrements à 2026-08-31 16:35:10
+[2026-08-31 16:35:10] Récupération des indices terminée avec succès !
+[2026-08-31 16:35:10][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-31 16:35:10][INFO] Temps d'exécution total: 5.43s
+[2026-08-31 16:35:11][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-31 16:35:11][INFO] Nettoyage des données antérieures à 2024-08-31
+[2026-08-31 16:35:11][INFO] Anciennes cotations supprimées
+[2026-08-31 16:35:11][INFO] Anciens logs supprimés
+[2026-08-31 16:35:11][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-31 16:35:11][INFO] Lock supprimé
+[2026-08-31 16:35:11] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-01 08:20:28] === Démarrage run_daily_sync.sh ===
+[2026-09-01 08:20:28] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-01 08:20:34] MySQL prêt après 4s
+[2026-09-01 08:20:48][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-01 08:20:48][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-09-01 08:20:48][INFO] Lock supprimé
+[2026-09-01 08:20:48] === Fin run_daily_sync.sh (code 1) ===
+[2026-09-01 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-01 16:35:05][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-01 16:35:05][INFO] Lock créé
+[2026-09-01 16:35:05][INFO] Synchronisation des cotations...
+[2026-09-01 16:35:05] Début de la récupération des données BRVM...
+[2026-09-01 16:35:05] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-01 16:35:07] Succès avec curl !
+[2026-09-01 16:35:07] HTML récupéré, taille: 57678 caractères
+[2026-09-01 16:35:07] Élément #block-system-main trouvé : section
+[2026-09-01 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-01 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-01 16:35:08] Nombre d'en-têtes: 7
+[2026-09-01 16:35:08] Lignes de données extraites: 47
+[2026-09-01 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":2235,"Cours veille (FCFA)":3775,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3845,"Variation (%)":1.18}
+[2026-09-01 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-01 16:35:08
+[2026-09-01 16:35:08] Récupération terminée avec succès !
+[2026-09-01 16:35:08][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-01 16:35:09][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-01 16:35:09][INFO] Synchronisation des indices...
+[2026-09-01 16:35:09] Début de la récupération des indices BRVM...
+[2026-09-01 16:35:09] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-01 16:35:11] Succès avec curl !
+[2026-09-01 16:35:11] HTML des indices récupéré, taille: 47808 caractères
+[2026-09-01 16:35:11] Nombre d'en-têtes: 5
+[2026-09-01 16:35:11] Lignes de données extraites: 4
+[2026-09-01 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":255.88,"Fermeture":259.68,"Variation (%)":1.49,"Variation 31 décembre (%)":1.97}
+[2026-09-01 16:35:11] Nombre d'en-têtes: 5
+[2026-09-01 16:35:11] Lignes de données extraites: 7
+[2026-09-01 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.28,"Fermeture":288.02,"Variation (%)":-0.44,"Variation 31 décembre (%)":1.51}
+[2026-09-01 16:35:11] Nombre d'en-têtes: 5
+[2026-09-01 16:35:11] Lignes de données extraites: 1
+[2026-09-01 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.61,"Fermeture":216.16,"Variation (%)":1.19,"Variation 31 décembre (%)":1.7}
+[2026-09-01 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-09-01 16:35:11
+[2026-09-01 16:35:11] Récupération des indices terminée avec succès !
+[2026-09-01 16:35:11][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-01 16:35:11][INFO] Temps d'exécution total: 6.23s
+[2026-09-01 16:35:11][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-01 16:35:11][INFO] Nettoyage des données antérieures à 2024-09-01
+[2026-09-01 16:35:11][INFO] Anciennes cotations supprimées
+[2026-09-01 16:35:11][INFO] Anciens logs supprimés
+[2026-09-01 16:35:11][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-01 16:35:11][INFO] Lock supprimé
+[2026-09-01 16:35:12] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-02 08:47:11] === Démarrage run_daily_sync.sh ===
+[2026-09-02 08:48:14][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-02 08:48:14][INFO] Lock créé
+[2026-09-02 08:48:15][INFO] Synchronisation des cotations...
+[2026-09-02 08:48:15] Début de la récupération des données BRVM...
+[2026-09-02 08:48:15] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-02 08:48:22] Succès avec curl !
+[2026-09-02 08:48:23] HTML récupéré, taille: 57681 caractères
+[2026-09-02 08:48:25] Élément #block-system-main trouvé : section
+[2026-09-02 08:48:25] Tableau trouvé dans #block-system-main
+[2026-09-02 08:48:25] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-02 08:48:26] Nombre d'en-têtes: 7
+[2026-09-02 08:48:27] Lignes de données extraites: 47
+[2026-09-02 08:48:27] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":2235,"Cours veille (FCFA)":3775,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3845,"Variation (%)":1.18}
+[2026-09-02 08:48:27] Données sauvegardées: 47 enregistrements à 2026-09-02 08:48:27
+[2026-09-02 08:48:28] Récupération terminée avec succès !
+[2026-09-02 08:48:30][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-02 08:48:32][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-02 08:48:32][INFO] Synchronisation des indices...
+[2026-09-02 08:48:32] Début de la récupération des indices BRVM...
+[2026-09-02 08:48:32] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-02 08:48:38] Succès avec curl !
+[2026-09-02 08:48:39] HTML des indices récupéré, taille: 47811 caractères
+[2026-09-02 08:48:40] Nombre d'en-têtes: 5
+[2026-09-02 08:48:40] Lignes de données extraites: 4
+[2026-09-02 08:48:40] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":255.88,"Fermeture":259.68,"Variation (%)":1.49,"Variation 31 décembre (%)":1.97}
+[2026-09-02 08:48:41] Nombre d'en-têtes: 5
+[2026-09-02 08:48:41] Lignes de données extraites: 7
+[2026-09-02 08:48:41] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.28,"Fermeture":288.02,"Variation (%)":-0.44,"Variation 31 décembre (%)":1.51}
+[2026-09-02 08:48:41] Nombre d'en-têtes: 5
+[2026-09-02 08:48:41] Lignes de données extraites: 1
+[2026-09-02 08:48:41] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.61,"Fermeture":216.16,"Variation (%)":1.19,"Variation 31 décembre (%)":1.7}
+[2026-09-02 08:48:41] Indices sauvegardés: 12 enregistrements à 2026-09-02 08:48:41
+[2026-09-02 08:48:41] Récupération des indices terminée avec succès !
+[2026-09-02 08:48:43][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-02 08:48:43][INFO] Temps d'exécution total: 32.68s
+[2026-09-02 08:48:46][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-02 08:48:47][INFO] Nettoyage des données antérieures à 2024-09-02
+[2026-09-02 08:48:47][INFO] Anciennes cotations supprimées
+[2026-09-02 08:48:47][INFO] Anciens logs supprimés
+[2026-09-02 08:48:48][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-02 08:48:48][INFO] Lock supprimé
+[2026-09-02 08:48:51] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-02 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-02 16:35:12][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-02 16:35:13][INFO] Lock créé
+[2026-09-02 16:35:13][INFO] Synchronisation des cotations...
+[2026-09-02 16:35:13] Début de la récupération des données BRVM...
+[2026-09-02 16:35:13] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-02 16:35:17] Succès avec curl !
+[2026-09-02 16:35:17] HTML récupéré, taille: 57674 caractères
+[2026-09-02 16:35:19] Élément #block-system-main trouvé : section
+[2026-09-02 16:35:19] Tableau trouvé dans #block-system-main
+[2026-09-02 16:35:19] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-02 16:35:19] Nombre d'en-têtes: 7
+[2026-09-02 16:35:20] Lignes de données extraites: 47
+[2026-09-02 16:35:20] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":7958,"Cours veille (FCFA)":3750,"Cours Ouverture (FCFA)":3845,"Cours Clôture (FCFA)":3790,"Variation (%)":-1.43}
+[2026-09-02 16:35:20] Données sauvegardées: 47 enregistrements à 2026-09-02 16:35:20
+[2026-09-02 16:35:20] Récupération terminée avec succès !
+[2026-09-02 16:35:20][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-02 16:35:21][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-02 16:35:21][INFO] Synchronisation des indices...
+[2026-09-02 16:35:21] Début de la récupération des indices BRVM...
+[2026-09-02 16:35:21] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-02 16:35:23] Succès avec curl !
+[2026-09-02 16:35:23] HTML des indices récupéré, taille: 47814 caractères
+[2026-09-02 16:35:23] Nombre d'en-têtes: 5
+[2026-09-02 16:35:23] Lignes de données extraites: 4
+[2026-09-02 16:35:23] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.68,"Fermeture":259.91,"Variation (%)":0.09,"Variation 31 décembre (%)":1.97}
+[2026-09-02 16:35:23] Nombre d'en-têtes: 5
+[2026-09-02 16:35:23] Lignes de données extraites: 7
+[2026-09-02 16:35:23] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":288.02,"Fermeture":289.46,"Variation (%)":0.5,"Variation 31 décembre (%)":1.51}
+[2026-09-02 16:35:23] Nombre d'en-têtes: 5
+[2026-09-02 16:35:23] Lignes de données extraites: 1
+[2026-09-02 16:35:23] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.16,"Fermeture":216.32,"Variation (%)":0.07,"Variation 31 décembre (%)":1.7}
+[2026-09-02 16:35:23] Indices sauvegardés: 12 enregistrements à 2026-09-02 16:35:23
+[2026-09-02 16:35:23] Récupération des indices terminée avec succès !
+[2026-09-02 16:35:24][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-02 16:35:24][INFO] Temps d'exécution total: 11.82s
+[2026-09-02 16:35:24][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-02 16:35:24][INFO] Nettoyage des données antérieures à 2024-09-02
+[2026-09-02 16:35:24][INFO] Anciennes cotations supprimées
+[2026-09-02 16:35:24][INFO] Anciens logs supprimés
+[2026-09-02 16:35:24][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-02 16:35:24][INFO] Lock supprimé
+[2026-09-02 16:35:24] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-03 09:20:25] === Démarrage run_daily_sync.sh ===
+[2026-09-03 09:20:26] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-03 09:20:34] MySQL prêt après 6s
+[2026-09-03 09:20:44][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 09:20:44][INFO] Lock créé
+[2026-09-03 09:20:44][INFO] Synchronisation des cotations...
+[2026-09-03 09:20:44] Début de la récupération des données BRVM...
+[2026-09-03 09:20:44] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-03 09:20:47] Succès avec curl !
+[2026-09-03 09:20:47] HTML récupéré, taille: 56083 caractères
+[2026-09-03 09:20:47] Élément #block-system-main trouvé : section
+[2026-09-03 09:20:47] Tableau trouvé dans #block-system-main
+[2026-09-03 09:20:47] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-03 09:20:47] Nombre d'en-têtes: 7
+[2026-09-03 09:20:47] Lignes de données extraites: 47
+[2026-09-03 09:20:47] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":"0","Cours veille (FCFA)":3790,"Cours Ouverture (FCFA)":"0","Cours Clôture (FCFA)":3790,"Variation (%)":0}
+[2026-09-03 09:20:47] Données sauvegardées: 47 enregistrements à 2026-09-03 09:20:47
+[2026-09-03 09:20:47] Récupération terminée avec succès !
+[2026-09-03 09:20:48][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-03 09:20:49][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-03 09:20:49][INFO] Synchronisation des indices...
+[2026-09-03 09:20:49] Début de la récupération des indices BRVM...
+[2026-09-03 09:20:49] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-03 09:20:51] Succès avec curl !
+[2026-09-03 09:20:51] HTML des indices récupéré, taille: 46532 caractères
+[2026-09-03 09:20:51] Nombre d'en-têtes: 5
+[2026-09-03 09:20:51] Lignes de données extraites: 4
+[2026-09-03 09:20:51] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.91,"Fermeture":259.91,"Variation (%)":0,"Variation 31 décembre (%)":1.97}
+[2026-09-03 09:20:51] Nombre d'en-têtes: 5
+[2026-09-03 09:20:51] Lignes de données extraites: 7
+[2026-09-03 09:20:51] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.46,"Fermeture":289.46,"Variation (%)":0,"Variation 31 décembre (%)":1.51}
+[2026-09-03 09:20:51] Nombre d'en-têtes: 5
+[2026-09-03 09:20:51] Lignes de données extraites: 1
+[2026-09-03 09:20:51] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.32,"Fermeture":216.32,"Variation (%)":0,"Variation 31 décembre (%)":1.7}
+[2026-09-03 09:20:51] Indices sauvegardés: 12 enregistrements à 2026-09-03 09:20:51
+[2026-09-03 09:20:51] Récupération des indices terminée avec succès !
+[2026-09-03 09:20:52][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-03 09:20:52][INFO] Temps d'exécution total: 8.34s
+[2026-09-03 09:20:53][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-03 09:20:53][INFO] Nettoyage des données antérieures à 2024-09-03
+[2026-09-03 09:20:53][INFO] Anciennes cotations supprimées
+[2026-09-03 09:20:53][INFO] Anciens logs supprimés
+[2026-09-03 09:20:53][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-03 09:20:53][INFO] Lock supprimé
+[2026-09-03 09:20:53] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-03 09:46:59] === Démarrage run_daily_sync.sh ===
+[2026-09-03 09:46:59] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-03 09:47:10] MySQL prêt après 4s
+[2026-09-03 09:47:19][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 09:47:20][INFO] Lock créé
+[2026-09-03 09:47:20][INFO] Synchronisation des cotations...
+[2026-09-03 09:47:20] Début de la récupération des données BRVM...
+[2026-09-03 09:47:20] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-03 09:47:24] Succès avec curl !
+[2026-09-03 09:47:24] HTML récupéré, taille: 57510 caractères
+[2026-09-03 09:47:24] Élément #block-system-main trouvé : section
+[2026-09-03 09:47:24] Tableau trouvé dans #block-system-main
+[2026-09-03 09:47:24] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-03 09:47:24] Nombre d'en-têtes: 7
+[2026-09-03 09:47:24] Lignes de données extraites: 47
+[2026-09-03 09:47:24] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":101,"Cours veille (FCFA)":3790,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3790,"Variation (%)":0}
+[2026-09-03 09:47:24] Données sauvegardées: 47 enregistrements à 2026-09-03 09:47:24
+[2026-09-03 09:47:24] Récupération terminée avec succès !
+[2026-09-03 09:47:24][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-03 09:47:24][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-03 09:47:24][INFO] Synchronisation des indices...
+[2026-09-03 09:47:24] Début de la récupération des indices BRVM...
+[2026-09-03 09:47:24] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-03 09:47:30] Succès avec curl !
+[2026-09-03 09:47:30] HTML des indices récupéré, taille: 47812 caractères
+[2026-09-03 09:47:30] Nombre d'en-têtes: 5
+[2026-09-03 09:47:30] Lignes de données extraites: 4
+[2026-09-03 09:47:30] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.91,"Fermeture":260.93,"Variation (%)":0.39,"Variation 31 décembre (%)":1.97}
+[2026-09-03 09:47:30] Nombre d'en-têtes: 5
+[2026-09-03 09:47:30] Lignes de données extraites: 7
+[2026-09-03 09:47:30] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.46,"Fermeture":289.59,"Variation (%)":0.04,"Variation 31 décembre (%)":1.51}
+[2026-09-03 09:47:30] Nombre d'en-têtes: 5
+[2026-09-03 09:47:30] Lignes de données extraites: 1
+[2026-09-03 09:47:30] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.32,"Fermeture":217.08,"Variation (%)":0.35,"Variation 31 décembre (%)":1.7}
+[2026-09-03 09:47:30] Indices sauvegardés: 12 enregistrements à 2026-09-03 09:47:30
+[2026-09-03 09:47:30] Récupération des indices terminée avec succès !
+[2026-09-03 09:47:30][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-03 09:47:30][INFO] Temps d'exécution total: 11.89s
+[2026-09-03 09:47:31][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-03 09:47:31][INFO] Nettoyage des données antérieures à 2024-09-03
+[2026-09-03 09:47:31][INFO] Anciennes cotations supprimées
+[2026-09-03 09:47:31][INFO] Anciens logs supprimés
+[2026-09-03 09:47:31][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-03 09:47:31][INFO] Lock supprimé
+[2026-09-03 09:47:31] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-03 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-03 16:35:06][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 16:35:06][INFO] Lock créé
+[2026-09-03 16:35:06][INFO] Synchronisation des cotations...
+[2026-09-03 16:35:06] Début de la récupération des données BRVM...
+[2026-09-03 16:35:06] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-03 16:35:08] Succès avec curl !
+[2026-09-03 16:35:08] HTML récupéré, taille: 57681 caractères
+[2026-09-03 16:35:08] Élément #block-system-main trouvé : section
+[2026-09-03 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-03 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-03 16:35:08] Nombre d'en-têtes: 7
+[2026-09-03 16:35:08] Lignes de données extraites: 47
+[2026-09-03 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":6205,"Cours veille (FCFA)":3915,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3950,"Variation (%)":4.22}
+[2026-09-03 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-03 16:35:08
+[2026-09-03 16:35:08] Récupération terminée avec succès !
+[2026-09-03 16:35:08][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-03 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-03 16:35:08][INFO] Synchronisation des indices...
+[2026-09-03 16:35:08] Début de la récupération des indices BRVM...
+[2026-09-03 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-03 16:35:11] Succès avec curl !
+[2026-09-03 16:35:11] HTML des indices récupéré, taille: 47809 caractères
+[2026-09-03 16:35:11] Nombre d'en-têtes: 5
+[2026-09-03 16:35:11] Lignes de données extraites: 4
+[2026-09-03 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.91,"Fermeture":263.8,"Variation (%)":1.5,"Variation 31 décembre (%)":1.97}
+[2026-09-03 16:35:11] Nombre d'en-têtes: 5
+[2026-09-03 16:35:11] Lignes de données extraites: 7
+[2026-09-03 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.46,"Fermeture":290.86,"Variation (%)":0.48,"Variation 31 décembre (%)":1.51}
+[2026-09-03 16:35:11] Nombre d'en-têtes: 5
+[2026-09-03 16:35:11] Lignes de données extraites: 1
+[2026-09-03 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.32,"Fermeture":219.73,"Variation (%)":1.58,"Variation 31 décembre (%)":1.7}
+[2026-09-03 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-09-03 16:35:11
+[2026-09-03 16:35:11] Récupération des indices terminée avec succès !
+[2026-09-03 16:35:11][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-03 16:35:11][INFO] Temps d'exécution total: 5.03s
+[2026-09-03 16:35:11][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-03 16:35:11][INFO] Nettoyage des données antérieures à 2024-09-03
+[2026-09-03 16:35:11][INFO] Anciennes cotations supprimées
+[2026-09-03 16:35:11][INFO] Anciens logs supprimés
+[2026-09-03 16:35:11][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-03 16:35:11][INFO] Lock supprimé
+[2026-09-03 16:35:11] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-03 17:37:08] === Démarrage run_daily_sync.sh ===
+[2026-09-03 17:38:28][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 17:38:29][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-09-03 17:38:29][INFO] Lock supprimé
+[2026-09-03 17:38:41] === Fin run_daily_sync.sh (code 1) ===
+[2026-09-04 10:14:41] === Démarrage run_daily_sync.sh ===
+[2026-09-04 10:14:41] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-04 10:14:46] MySQL prêt après 4s
+[2026-09-04 10:14:53][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-04 10:14:53][INFO] Lock créé
+[2026-09-04 10:14:53][INFO] Synchronisation des cotations...
+[2026-09-04 10:14:53] Début de la récupération des données BRVM...
+[2026-09-04 10:14:53] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-04 10:14:55] Succès avec curl !
+[2026-09-04 10:14:55] HTML récupéré, taille: 57733 caractères
+[2026-09-04 10:14:55] Élément #block-system-main trouvé : section
+[2026-09-04 10:14:55] Tableau trouvé dans #block-system-main
+[2026-09-04 10:14:55] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-04 10:14:55] Nombre d'en-têtes: 7
+[2026-09-04 10:14:55] Lignes de données extraites: 47
+[2026-09-04 10:14:55] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":1044,"Cours veille (FCFA)":3900,"Cours Ouverture (FCFA)":3990,"Cours Clôture (FCFA)":3900,"Variation (%)":-1.27}
+[2026-09-04 10:14:55] Données sauvegardées: 47 enregistrements à 2026-09-04 10:14:55
+[2026-09-04 10:14:55] Récupération terminée avec succès !
+[2026-09-04 10:14:55][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-04 10:14:55][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-04 10:14:55][INFO] Synchronisation des indices...
+[2026-09-04 10:14:55] Début de la récupération des indices BRVM...
+[2026-09-04 10:14:55] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-04 10:14:58] Succès avec curl !
+[2026-09-04 10:14:58] HTML des indices récupéré, taille: 47955 caractères
+[2026-09-04 10:14:58] Nombre d'en-têtes: 5
+[2026-09-04 10:14:58] Lignes de données extraites: 4
+[2026-09-04 10:14:58] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":263.8,"Fermeture":265.67,"Variation (%)":0.71,"Variation 31 décembre (%)":1.97}
+[2026-09-04 10:14:58] Nombre d'en-têtes: 5
+[2026-09-04 10:14:58] Lignes de données extraites: 7
+[2026-09-04 10:14:58] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":290.86,"Fermeture":290.64,"Variation (%)":-0.08,"Variation 31 décembre (%)":1.51}
+[2026-09-04 10:14:58] Nombre d'en-têtes: 5
+[2026-09-04 10:14:58] Lignes de données extraites: 1
+[2026-09-04 10:14:58] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":219.73,"Fermeture":221.48,"Variation (%)":0.8,"Variation 31 décembre (%)":1.7}
+[2026-09-04 10:14:59] Indices sauvegardés: 12 enregistrements à 2026-09-04 10:14:58
+[2026-09-04 10:14:59] Récupération des indices terminée avec succès !
+[2026-09-04 10:14:59][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-04 10:14:59][INFO] Temps d'exécution total: 5.85s
+[2026-09-04 10:15:00][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-04 10:15:00][INFO] Nettoyage des données antérieures à 2024-09-04
+[2026-09-04 10:15:00][INFO] Anciennes cotations supprimées
+[2026-09-04 10:15:00][INFO] Anciens logs supprimés
+[2026-09-04 10:15:00][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-04 10:15:00][INFO] Lock supprimé
+[2026-09-04 10:15:00] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-04 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-04 16:35:06][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-04 16:35:06][INFO] Lock créé
+[2026-09-04 16:35:06][INFO] Synchronisation des cotations...
+[2026-09-04 16:35:06] Début de la récupération des données BRVM...
+[2026-09-04 16:35:06] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-04 16:35:08] Succès avec curl !
+[2026-09-04 16:35:08] HTML récupéré, taille: 57676 caractères
+[2026-09-04 16:35:08] Élément #block-system-main trouvé : section
+[2026-09-04 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-04 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-04 16:35:08] Nombre d'en-têtes: 7
+[2026-09-04 16:35:08] Lignes de données extraites: 47
+[2026-09-04 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4908,"Cours veille (FCFA)":3850,"Cours Ouverture (FCFA)":3990,"Cours Clôture (FCFA)":3900,"Variation (%)":-1.27}
+[2026-09-04 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-04 16:35:08
+[2026-09-04 16:35:08] Récupération terminée avec succès !
+[2026-09-04 16:35:08][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-04 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-04 16:35:08][INFO] Synchronisation des indices...
+[2026-09-04 16:35:08] Début de la récupération des indices BRVM...
+[2026-09-04 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-04 16:35:10] Succès avec curl !
+[2026-09-04 16:35:10] HTML des indices récupéré, taille: 47809 caractères
+[2026-09-04 16:35:10] Nombre d'en-têtes: 5
+[2026-09-04 16:35:10] Lignes de données extraites: 4
+[2026-09-04 16:35:10] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":263.8,"Fermeture":265.3,"Variation (%)":0.57,"Variation 31 décembre (%)":1.97}
+[2026-09-04 16:35:10] Nombre d'en-têtes: 5
+[2026-09-04 16:35:10] Lignes de données extraites: 7
+[2026-09-04 16:35:10] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":290.86,"Fermeture":288.99,"Variation (%)":-0.64,"Variation 31 décembre (%)":1.51}
+[2026-09-04 16:35:10] Nombre d'en-têtes: 5
+[2026-09-04 16:35:10] Lignes de données extraites: 1
+[2026-09-04 16:35:10] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":219.73,"Fermeture":220.81,"Variation (%)":0.49,"Variation 31 décembre (%)":1.7}
+[2026-09-04 16:35:10] Indices sauvegardés: 12 enregistrements à 2026-09-04 16:35:10
+[2026-09-04 16:35:10] Récupération des indices terminée avec succès !
+[2026-09-04 16:35:10][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-04 16:35:10][INFO] Temps d'exécution total: 4.13s
+[2026-09-04 16:35:10][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-04 16:35:10][INFO] Nettoyage des données antérieures à 2024-09-04
+[2026-09-04 16:35:10][INFO] Anciennes cotations supprimées
+[2026-09-04 16:35:10][INFO] Anciens logs supprimés
+[2026-09-04 16:35:10][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-04 16:35:10][INFO] Lock supprimé
+[2026-09-04 16:35:10] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-05 11:17:59] === Démarrage run_daily_sync.sh ===
+[2026-09-05 11:17:59] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-05 11:18:04] MySQL prêt après 4s
+[2026-09-05 11:18:15][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-05 11:18:15][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-09-05 11:18:15][INFO] Lock supprimé
+[2026-09-05 11:18:15] === Fin run_daily_sync.sh (code 1) ===
+[2026-09-07 09:00:23] === Démarrage run_daily_sync.sh ===
+[2026-09-07 09:00:45][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-07 09:00:46][INFO] Lock créé
+[2026-09-07 09:00:46][INFO] Synchronisation des cotations...
+[2026-09-07 09:00:46] Début de la récupération des données BRVM...
+[2026-09-07 09:00:46] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 09:01:16] Erreur cURL: Operation timed out after 30039 milliseconds with 0 bytes received
+[2026-09-07 09:01:16] Tentative avec file_get_contents sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 09:01:47] Tentative avec wget sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 09:01:47] Toutes les méthodes ont échoué
+[2026-09-07 09:01:47] Impossible de récupérer le HTML
+[2026-09-07 09:01:47][ERROR] ERREUR synchronisation cotations: Aucune donnée récupérée du site BRVM (actions)
+[2026-09-07 09:01:47][INFO] Synchronisation des indices...
+[2026-09-07 09:01:47] Début de la récupération des indices BRVM...
+[2026-09-07 09:01:47] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-07 09:02:09] Succès avec curl !
+[2026-09-07 09:02:09] HTML des indices récupéré, taille: 46580 caractères
+[2026-09-07 09:02:09] Nombre d'en-têtes: 5
+[2026-09-07 09:02:09] Lignes de données extraites: 4
+[2026-09-07 09:02:09] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":263.8,"Fermeture":265.3,"Variation (%)":0.57,"Variation 31 décembre (%)":1.97}
+[2026-09-07 09:02:09] Nombre d'en-têtes: 5
+[2026-09-07 09:02:09] Lignes de données extraites: 7
+[2026-09-07 09:02:09] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":290.86,"Fermeture":288.99,"Variation (%)":-0.64,"Variation 31 décembre (%)":1.51}
+[2026-09-07 09:02:09] Nombre d'en-têtes: 5
+[2026-09-07 09:02:09] Lignes de données extraites: 1
+[2026-09-07 09:02:09] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":219.73,"Fermeture":220.81,"Variation (%)":0.49,"Variation 31 décembre (%)":1.7}
+[2026-09-07 09:02:09] Indices sauvegardés: 12 enregistrements à 2026-09-07 09:02:09
+[2026-09-07 09:02:09] Récupération des indices terminée avec succès !
+[2026-09-07 09:02:09][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-07 09:02:09][INFO] Temps d'exécution total: 87.79s
+[2026-09-07 09:02:10][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-07 09:02:10][INFO] Nettoyage des données antérieures à 2024-09-07
+[2026-09-07 09:02:10][INFO] Anciennes cotations supprimées
+[2026-09-07 09:02:10][INFO] Anciens logs supprimés
+[2026-09-07 09:02:10][INFO] ========== SYNCHRONISATION TERMINÉE AVEC DES ERREURS ==========
+[2026-09-07 09:02:10][INFO] Lock supprimé
+[2026-09-07 09:02:10] === Fin run_daily_sync.sh (code 1) ===
+[2026-09-07 16:35:00] === Démarrage run_daily_sync.sh ===
+[2026-09-07 16:35:03][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-07 16:35:03][INFO] Lock créé
+[2026-09-07 16:35:03][INFO] Synchronisation des cotations...
+[2026-09-07 16:35:03] Début de la récupération des données BRVM...
+[2026-09-07 16:35:03] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 16:35:08] Succès avec curl !
+[2026-09-07 16:35:08] HTML récupéré, taille: 57687 caractères
+[2026-09-07 16:35:08] Élément #block-system-main trouvé : section
+[2026-09-07 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-07 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-07 16:35:08] Nombre d'en-têtes: 7
+[2026-09-07 16:35:08] Lignes de données extraites: 47
+[2026-09-07 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4916,"Cours veille (FCFA)":3990,"Cours Ouverture (FCFA)":3900,"Cours Clôture (FCFA)":3975,"Variation (%)":1.92}
+[2026-09-07 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-07 16:35:08
+[2026-09-07 16:35:08] Récupération terminée avec succès !
+[2026-09-07 16:35:08][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-09-07 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-07 16:35:08][INFO] Synchronisation des indices...
+[2026-09-07 16:35:08] Début de la récupération des indices BRVM...
+[2026-09-07 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-07 16:35:10] Succès avec curl !
+[2026-09-07 16:35:10] HTML des indices récupéré, taille: 47809 caractères
+[2026-09-07 16:35:10] Nombre d'en-têtes: 5
+[2026-09-07 16:35:10] Lignes de données extraites: 4
+[2026-09-07 16:35:10] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":265.3,"Fermeture":267.78,"Variation (%)":0.93,"Variation 31 décembre (%)":1.97}
+[2026-09-07 16:35:10] Nombre d'en-têtes: 5
+[2026-09-07 16:35:10] Lignes de données extraites: 7
+[2026-09-07 16:35:10] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":288.99,"Fermeture":283.64,"Variation (%)":-1.85,"Variation 31 décembre (%)":1.51}
+[2026-09-07 16:35:10] Nombre d'en-têtes: 5
+[2026-09-07 16:35:10] Lignes de données extraites: 1
+[2026-09-07 16:35:10] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":220.81,"Fermeture":222.59,"Variation (%)":0.81,"Variation 31 décembre (%)":1.7}
+[2026-09-07 16:35:10] Indices sauvegardés: 12 enregistrements à 2026-09-07 16:35:10
+[2026-09-07 16:35:10] Récupération des indices terminée avec succès !
+[2026-09-07 16:35:10][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-07 16:35:10][INFO] Temps d'exécution total: 7.51s
+[2026-09-07 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-07 16:35:12][INFO] Nettoyage des données antérieures à 2024-09-07
+[2026-09-07 16:35:12][INFO] Anciennes cotations supprimées
+[2026-09-07 16:35:12][INFO] Anciens logs supprimés
+[2026-09-07 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-07 16:35:12][INFO] Lock supprimé
+[2026-09-07 16:35:12] === Fin run_daily_sync.sh (code 0) ===
+[2026-09-08 08:46:53] === Démarrage run_daily_sync.sh ===
+[2026-09-08 08:46:53] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-08 08:47:58] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-08 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-08 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-08 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-08 17:45:26] === Démarrage run_daily_sync.sh ===
+[2026-09-08 17:45:36] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-08 17:47:52] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-08 19:12:48] === Démarrage run_daily_sync.sh ===
+[2026-09-08 19:12:48] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-08 19:15:30] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-09 08:11:25] === Démarrage run_daily_sync.sh ===
+[2026-09-09 08:11:25] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-09 08:12:29] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-09 10:20:36] === Démarrage run_daily_sync.sh ===
+[2026-09-09 10:20:37] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-09 10:25:48] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-09 13:14:23] === Démarrage run_daily_sync.sh ===
+[2026-09-09 13:14:25] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-09 13:15:58] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-09 16:37:20] === Démarrage run_daily_sync.sh ===
+[2026-09-09 16:37:20] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-09 16:38:25] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-10 08:06:40] === Démarrage run_daily_sync.sh ===
+[2026-09-10 08:06:40] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-10 08:07:54] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-10 08:39:35] === Démarrage run_daily_sync.sh ===
+[2026-09-10 08:39:40] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-10 08:41:28] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-10 14:16:59] === Démarrage run_daily_sync.sh ===
+[2026-09-10 14:17:09] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-10 14:22:45] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-10 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-09-10 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-10 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-11 09:12:41] === Démarrage run_daily_sync.sh ===
+[2026-09-11 09:12:44] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-11 09:15:45] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-11 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-11 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-11 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-14 08:35:13] === Démarrage run_daily_sync.sh ===
+[2026-09-14 08:35:15] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-14 08:37:22] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-14 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-14 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-14 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-15 08:11:54] === Démarrage run_daily_sync.sh ===
+[2026-09-15 08:11:54] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-15 08:12:58] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-15 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-15 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-15 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-16 08:34:57] === Démarrage run_daily_sync.sh ===
+[2026-09-16 08:34:57] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-16 08:37:37] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-16 10:44:13] === Démarrage run_daily_sync.sh ===
+[2026-09-16 10:44:14] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-16 10:45:32] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-16 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-16 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-16 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-17 08:55:10] === Démarrage run_daily_sync.sh ===
+[2026-09-17 08:55:11] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-17 08:56:30] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-17 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-17 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-17 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-18 08:02:54] === Démarrage run_daily_sync.sh ===
+[2026-09-18 08:02:57] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-18 08:04:36] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-18 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-18 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-18 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-21 08:38:38] === Démarrage run_daily_sync.sh ===
+[2026-09-21 08:38:38] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-21 08:39:42] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-21 09:10:20] === Démarrage run_daily_sync.sh ===
+[2026-09-21 09:10:21] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-21 09:13:50] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-21 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-21 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-21 16:36:11] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-22 08:44:15] === Démarrage run_daily_sync.sh ===
+[2026-09-22 08:44:15] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-22 08:45:18] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-22 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-09-22 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-22 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-23 08:43:39] === Démarrage run_daily_sync.sh ===
+[2026-09-23 08:43:39] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-23 08:44:52] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-23 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-09-23 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-23 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-24 08:49:26] === Démarrage run_daily_sync.sh ===
+[2026-09-24 08:49:26] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-24 08:50:30] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-24 13:42:43] === Démarrage run_daily_sync.sh ===
+[2026-09-24 13:42:44] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-24 13:43:55] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-24 16:11:39] === Démarrage run_daily_sync.sh ===
+[2026-09-24 16:11:47] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-24 16:13:55] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-24 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-24 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-24 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-25 09:30:08] === Démarrage run_daily_sync.sh ===
+[2026-09-25 09:30:17] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-25 09:32:14] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-25 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-25 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-25 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-26 08:23:35] === Démarrage run_daily_sync.sh ===
+[2026-09-26 08:23:35] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-26 08:24:50] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-28 08:22:28] === Démarrage run_daily_sync.sh ===
+[2026-09-28 08:22:28] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-28 08:24:06] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-28 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-28 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-28 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-29 08:00:28] === Démarrage run_daily_sync.sh ===
+[2026-09-29 08:00:28] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-29 08:01:31] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-29 12:04:44] === Démarrage run_daily_sync.sh ===
+[2026-09-29 12:04:52] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-29 12:07:23] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-29 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-29 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-29 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-30 08:07:30] === Démarrage run_daily_sync.sh ===
+[2026-09-30 08:07:30] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-30 08:08:44] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-30 08:28:09] === Démarrage run_daily_sync.sh ===
+[2026-09-30 08:28:09] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-30 08:29:18] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-09-30 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-09-30 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-09-30 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-01 08:22:22] === Démarrage run_daily_sync.sh ===
+[2026-10-01 08:22:24] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-01 08:23:40] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-01 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-01 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-01 16:36:11] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-02 08:35:44] === Démarrage run_daily_sync.sh ===
+[2026-10-02 08:35:44] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-02 08:36:47] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-02 16:35:01] === Démarrage run_daily_sync.sh ===
+[2026-10-02 16:35:01] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-02 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-05 08:54:49] === Démarrage run_daily_sync.sh ===
+[2026-10-05 08:54:49] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-05 08:55:54] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-05 10:27:23] === Démarrage run_daily_sync.sh ===
+[2026-10-05 10:27:43] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-05 10:30:06] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-05 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-05 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-05 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-06 09:03:04] === Démarrage run_daily_sync.sh ===
+[2026-10-06 09:03:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-06 09:04:15] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-06 16:35:03] === Démarrage run_daily_sync.sh ===
+[2026-10-06 16:35:03] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-06 16:36:11] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-07 08:54:00] === Démarrage run_daily_sync.sh ===
+[2026-10-07 08:54:00] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-07 08:55:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-07 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-07 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-07 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-08 08:16:35] === Démarrage run_daily_sync.sh ===
+[2026-10-08 08:16:35] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-08 08:17:40] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-08 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-08 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-08 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-09 08:15:17] === Démarrage run_daily_sync.sh ===
+[2026-10-09 08:15:18] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-09 08:16:24] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-09 16:35:06] === Démarrage run_daily_sync.sh ===
+[2026-10-09 16:35:06] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-09 16:36:17] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-10 10:44:30] === Démarrage run_daily_sync.sh ===
+[2026-10-10 10:44:30] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-10 10:45:38] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-12 09:12:22] === Démarrage run_daily_sync.sh ===
+[2026-10-12 09:12:22] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-12 09:14:14] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-12 13:08:27] === Démarrage run_daily_sync.sh ===
+[2026-10-12 13:08:27] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-12 13:09:30] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-12 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-12 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-12 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-13 08:22:37] === Démarrage run_daily_sync.sh ===
+[2026-10-13 08:22:37] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-13 08:23:43] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-13 10:00:14] === Démarrage run_daily_sync.sh ===
+[2026-10-13 10:00:14] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-13 10:01:46] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-13 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-13 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-13 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-14 09:01:39] === Démarrage run_daily_sync.sh ===
+[2026-10-14 09:01:39] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-14 09:02:43] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-14 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-14 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-14 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-15 09:02:13] === Démarrage run_daily_sync.sh ===
+[2026-10-15 09:02:18] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-15 09:03:42] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-15 16:35:02] === Démarrage run_daily_sync.sh ===
+[2026-10-15 16:35:03] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-15 16:36:13] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-16 08:53:58] === Démarrage run_daily_sync.sh ===
+[2026-10-16 08:53:59] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-16 08:55:54] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-16 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-10-16 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-16 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-19 08:46:24] === Démarrage run_daily_sync.sh ===
+[2026-10-19 08:46:24] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-19 08:47:35] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-19 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-10-19 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-19 16:36:07] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-20 08:14:08] === Démarrage run_daily_sync.sh ===
+[2026-10-20 08:14:08] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-20 08:15:13] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-20 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-10-20 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-20 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-21 09:05:45] === Démarrage run_daily_sync.sh ===
+[2026-10-21 09:05:46] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-21 09:07:07] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-21 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-21 16:35:06] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-21 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-22 09:02:41] === Démarrage run_daily_sync.sh ===
+[2026-10-22 09:02:44] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-22 09:04:05] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-22 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-22 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-22 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-23 08:16:58] === Démarrage run_daily_sync.sh ===
+[2026-10-23 08:17:03] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-23 08:18:16] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-23 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-23 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-23 16:36:10] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-24 10:59:08] === Démarrage run_daily_sync.sh ===
+[2026-10-24 10:59:08] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-24 11:00:31] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-26 09:08:05] === Démarrage run_daily_sync.sh ===
+[2026-10-26 09:08:06] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-26 09:09:18] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-26 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-26 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-26 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-27 09:43:18] === Démarrage run_daily_sync.sh ===
+[2026-10-27 09:43:21] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-27 09:44:43] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-27 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-27 16:35:06] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-27 16:36:15] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-28 09:37:18] === Démarrage run_daily_sync.sh ===
+[2026-10-28 09:37:22] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-28 09:38:38] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-28 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-28 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-28 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-29 08:45:42] === Démarrage run_daily_sync.sh ===
+[2026-10-29 08:45:42] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-29 08:47:04] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-29 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-29 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-29 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-30 07:58:05] === Démarrage run_daily_sync.sh ===
+[2026-10-30 07:58:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-30 07:59:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-10-30 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-10-30 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-10-30 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-02 09:09:50] === Démarrage run_daily_sync.sh ===
+[2026-11-02 09:09:52] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-02 09:11:20] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-02 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-11-02 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-02 16:36:11] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-03 08:51:49] === Démarrage run_daily_sync.sh ===
+[2026-11-03 08:51:51] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-03 08:58:55] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-03 16:00:23] === Démarrage run_daily_sync.sh ===
+[2026-11-03 16:00:40] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-03 16:03:14] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-03 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-11-03 16:35:04] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-03 16:36:07] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-04 08:57:58] === Démarrage run_daily_sync.sh ===
+[2026-11-04 08:57:59] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-04 09:00:07] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-04 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-11-04 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-04 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-06 08:36:48] === Démarrage run_daily_sync.sh ===
+[2026-11-06 08:36:48] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-06 08:37:53] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-06 13:13:07] === Démarrage run_daily_sync.sh ===
+[2026-11-06 13:13:09] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-06 13:15:43] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-06 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-11-06 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-06 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-09 09:13:07] === Démarrage run_daily_sync.sh ===
+[2026-11-09 09:13:07] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-09 09:14:12] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-09 09:19:32] === Démarrage run_daily_sync.sh ===
+[2026-11-09 09:19:32] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-09 09:20:35] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-09 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-11-09 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-09 16:36:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-10 08:31:10] === Démarrage run_daily_sync.sh ===
+[2026-11-10 08:31:10] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-10 08:32:17] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-10 16:35:05] === Démarrage run_daily_sync.sh ===
+[2026-11-10 16:35:05] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-10 16:36:09] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-11 08:36:54] === Démarrage run_daily_sync.sh ===
+[2026-11-11 08:36:54] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-11 08:37:59] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-11 16:35:02] === Démarrage run_daily_sync.sh ===
+[2026-11-11 16:35:02] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-11 16:36:04] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-12 10:14:51] === Démarrage run_daily_sync.sh ===
+[2026-11-12 10:14:51] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-12 10:15:54] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-12 16:19:03] === Démarrage run_daily_sync.sh ===
+[2026-11-12 16:19:03] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-12 16:20:08] ERREUR: MySQL toujours injoignable après 60s, abandon
+[2026-11-12 16:35:04] === Démarrage run_daily_sync.sh ===
+[2026-11-12 16:35:10][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-11-12 16:35:10][INFO] Lock créé
+[2026-11-12 16:35:10][INFO] Synchronisation des cotations...
+[2026-11-12 16:35:10] Début de la récupération des données BRVM...
+[2026-11-12 16:35:10] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-11-12 16:35:11] Succès avec curl !
+[2026-11-12 16:35:11] HTML récupéré, taille: 53676 caractères
+[2026-11-12 16:35:11] Élément #block-system-main trouvé : section
+[2026-11-12 16:35:11] Tableau trouvé dans #block-system-main
+[2026-11-12 16:35:11] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-11-12 16:35:11] Nombre d'en-têtes: 7
+[2026-11-12 16:35:11] Lignes de données extraites: 48
+[2026-11-12 16:35:11] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":959,"Cours veille (FCFA)":3300,"Cours Ouverture (FCFA)":3300,"Cours Clôture (FCFA)":3295,"Variation (%)":-0.15}
+[2026-11-12 16:35:11] Données sauvegardées: 48 enregistrements à 2026-11-12 16:35:11
+[2026-11-12 16:35:11] Récupération terminée avec succès !
+[2026-11-12 16:35:11][INFO] Cotations: Traités=48, Insérés=48, Mis à jour=0, Échoués=0
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+
+Warning: Undefined array key "obv" in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/TechnicalIndicatorsCalculator.php on line 408
+[2026-11-12 16:35:11][INFO] Indicateurs techniques recalculés pour 48 entreprise(s)
+[2026-11-12 16:35:11][INFO] Synchronisation des indices...
+[2026-11-12 16:35:11] Début de la récupération des indices BRVM...
+[2026-11-12 16:35:11] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-11-12 16:35:11] Succès avec curl !
+[2026-11-12 16:35:11] HTML des indices récupéré, taille: 43553 caractères
+[2026-11-12 16:35:11] Nombre d'en-têtes: 5
+[2026-11-12 16:35:11] Lignes de données extraites: 4
+[2026-11-12 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":250.13,"Fermeture":251.33,"Variation (%)":0.48,"Variation 31 décembre (%)":1.97}
+[2026-11-12 16:35:11] Nombre d'en-têtes: 5
+[2026-11-12 16:35:11] Lignes de données extraites: 7
+[2026-11-12 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":259.72,"Fermeture":265.96,"Variation (%)":2.4,"Variation 31 décembre (%)":1.51}
+[2026-11-12 16:35:11] Nombre d'en-têtes: 5
+[2026-11-12 16:35:11] Lignes de données extraites: 1
+[2026-11-12 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":208.41,"Fermeture":209.14,"Variation (%)":0.35,"Variation 31 décembre (%)":1.7}
+[2026-11-12 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-11-12 16:35:11
+[2026-11-12 16:35:11] Récupération des indices terminée avec succès !
+[2026-11-12 16:35:12][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-11-12 16:35:12][INFO] Temps d'exécution total: 1.5s
+[2026-11-12 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-11-12 16:35:12][INFO] Nettoyage des données antérieures à 2024-11-12
+[2026-11-12 16:35:12][INFO] Anciennes cotations supprimées
+[2026-11-12 16:35:12][INFO] Anciens logs supprimés
+[2026-11-12 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-11-12 16:35:12][INFO] Lock supprimé
+[2026-11-12 16:35:12] === Fin run_daily_sync.sh (code 0) ===
+[2026-11-13 08:36:27] === Démarrage run_daily_sync.sh ===
+[2026-11-13 08:36:27] MySQL injoignable sur 127.0.0.1:3306, démarrage de MAMP...
+[2026-11-13 08:36:48] MySQL prêt après 18s
+
+Fatal error: Uncaught PDOException: Erreur de connexion à la base de données: SQLSTATE[HY000] [2002] No such file or directory in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/DbConnect.php:42
+Stack trace:
+#0 /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/DbConnect.php(24): DbConnect->connect()
+#1 /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/cron_sync_brvm.php(49): DbConnect->__construct()
+#2 /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/cron_sync_brvm.php(303): BRVMCronSync->__construct()
+#3 {main}
+  thrown in /Applications/MAMP/htdocs/BRVM_Insights/Backend/brvm-api/class/DbConnect.php on line 42
+[2026-11-13 08:36:53] === Fin run_daily_sync.sh (code 255) ===

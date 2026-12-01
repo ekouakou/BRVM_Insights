@@ -883,3 +883,430 @@
 [2026-08-20 16:35:14] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":206.56,"Fermeture":208.11,"Variation (%)":0.75,"Variation 31 décembre (%)":1.7}
 [2026-08-20 16:35:14] Indices sauvegardés: 12 enregistrements à 2026-08-20 16:35:14
 [2026-08-20 16:35:14] Récupération des indices terminée avec succès !
+[2026-08-21 16:35:08] Début de la récupération des données BRVM...
+[2026-08-21 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-21 16:35:10] Succès avec curl !
+[2026-08-21 16:35:10] HTML récupéré, taille: 57658 caractères
+[2026-08-21 16:35:10] Élément #block-system-main trouvé : section
+[2026-08-21 16:35:10] Tableau trouvé dans #block-system-main
+[2026-08-21 16:35:10] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-21 16:35:10] Nombre d'en-têtes: 7
+[2026-08-21 16:35:10] Lignes de données extraites: 47
+[2026-08-21 16:35:10] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4381,"Cours veille (FCFA)":3400,"Cours Ouverture (FCFA)":3390,"Cours Clôture (FCFA)":3350,"Variation (%)":-1.47}
+[2026-08-21 16:35:10] Données sauvegardées: 47 enregistrements à 2026-08-21 16:35:10
+[2026-08-21 16:35:10] Récupération terminée avec succès !
+[2026-08-21 16:35:10] Début de la récupération des indices BRVM...
+[2026-08-21 16:35:10] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-21 16:35:12] Succès avec curl !
+[2026-08-21 16:35:12] HTML des indices récupéré, taille: 47806 caractères
+[2026-08-21 16:35:12] Nombre d'en-têtes: 5
+[2026-08-21 16:35:12] Lignes de données extraites: 4
+[2026-08-21 16:35:12] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":249.97,"Fermeture":255.75,"Variation (%)":2.31,"Variation 31 décembre (%)":1.97}
+[2026-08-21 16:35:12] Nombre d'en-têtes: 5
+[2026-08-21 16:35:12] Lignes de données extraites: 7
+[2026-08-21 16:35:12] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.57,"Fermeture":285.68,"Variation (%)":0.04,"Variation 31 décembre (%)":1.51}
+[2026-08-21 16:35:12] Nombre d'en-têtes: 5
+[2026-08-21 16:35:12] Lignes de données extraites: 1
+[2026-08-21 16:35:12] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":208.11,"Fermeture":212.69,"Variation (%)":2.2,"Variation 31 décembre (%)":1.7}
+[2026-08-21 16:35:12] Indices sauvegardés: 12 enregistrements à 2026-08-21 16:35:12
+[2026-08-21 16:35:12] Récupération des indices terminée avec succès !
+[2026-08-24 08:47:49] Début de la récupération des données BRVM...
+[2026-08-24 08:47:49] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-24 08:47:56] Succès avec curl !
+[2026-08-24 08:47:58] HTML récupéré, taille: 57655 caractères
+[2026-08-24 08:47:59] Élément #block-system-main trouvé : section
+[2026-08-24 08:47:59] Tableau trouvé dans #block-system-main
+[2026-08-24 08:47:59] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-24 08:48:00] Nombre d'en-têtes: 7
+[2026-08-24 08:48:01] Lignes de données extraites: 47
+[2026-08-24 08:48:01] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4381,"Cours veille (FCFA)":3400,"Cours Ouverture (FCFA)":3390,"Cours Clôture (FCFA)":3350,"Variation (%)":-1.47}
+[2026-08-24 08:48:02] Données sauvegardées: 47 enregistrements à 2026-08-24 08:48:01
+[2026-08-24 08:48:02] Récupération terminée avec succès !
+[2026-08-24 08:48:08] Début de la récupération des indices BRVM...
+[2026-08-24 08:48:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-24 08:48:13] Succès avec curl !
+[2026-08-24 08:48:13] HTML des indices récupéré, taille: 47803 caractères
+[2026-08-24 08:48:14] Nombre d'en-têtes: 5
+[2026-08-24 08:48:14] Lignes de données extraites: 4
+[2026-08-24 08:48:14] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":249.97,"Fermeture":255.75,"Variation (%)":2.31,"Variation 31 décembre (%)":1.97}
+[2026-08-24 08:48:14] Nombre d'en-têtes: 5
+[2026-08-24 08:48:14] Lignes de données extraites: 7
+[2026-08-24 08:48:14] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.57,"Fermeture":285.68,"Variation (%)":0.04,"Variation 31 décembre (%)":1.51}
+[2026-08-24 08:48:14] Nombre d'en-têtes: 5
+[2026-08-24 08:48:14] Lignes de données extraites: 1
+[2026-08-24 08:48:14] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":208.11,"Fermeture":212.69,"Variation (%)":2.2,"Variation 31 décembre (%)":1.7}
+[2026-08-24 08:48:14] Indices sauvegardés: 12 enregistrements à 2026-08-24 08:48:14
+[2026-08-24 08:48:14] Récupération des indices terminée avec succès !
+[2026-08-24 16:35:07] Début de la récupération des données BRVM...
+[2026-08-24 16:35:07] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-24 16:35:09] Succès avec curl !
+[2026-08-24 16:35:09] HTML récupéré, taille: 57649 caractères
+[2026-08-24 16:35:09] Élément #block-system-main trouvé : section
+[2026-08-24 16:35:09] Tableau trouvé dans #block-system-main
+[2026-08-24 16:35:09] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-24 16:35:09] Nombre d'en-têtes: 7
+[2026-08-24 16:35:09] Lignes de données extraites: 47
+[2026-08-24 16:35:09] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":5768,"Cours veille (FCFA)":3600,"Cours Ouverture (FCFA)":3400,"Cours Clôture (FCFA)":3600,"Variation (%)":7.46}
+[2026-08-24 16:35:09] Données sauvegardées: 47 enregistrements à 2026-08-24 16:35:09
+[2026-08-24 16:35:09] Récupération terminée avec succès !
+[2026-08-24 16:35:09] Début de la récupération des indices BRVM...
+[2026-08-24 16:35:09] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-24 16:35:11] Succès avec curl !
+[2026-08-24 16:35:11] HTML des indices récupéré, taille: 47797 caractères
+[2026-08-24 16:35:11] Nombre d'en-têtes: 5
+[2026-08-24 16:35:11] Lignes de données extraites: 4
+[2026-08-24 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":255.75,"Fermeture":256.23,"Variation (%)":0.19,"Variation 31 décembre (%)":1.97}
+[2026-08-24 16:35:11] Nombre d'en-têtes: 5
+[2026-08-24 16:35:11] Lignes de données extraites: 7
+[2026-08-24 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.68,"Fermeture":285.77,"Variation (%)":0.03,"Variation 31 décembre (%)":1.51}
+[2026-08-24 16:35:11] Nombre d'en-têtes: 5
+[2026-08-24 16:35:11] Lignes de données extraites: 1
+[2026-08-24 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":212.69,"Fermeture":213.06,"Variation (%)":0.17,"Variation 31 décembre (%)":1.7}
+[2026-08-24 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-08-24 16:35:11
+[2026-08-24 16:35:11] Récupération des indices terminée avec succès !
+[2026-08-26 16:35:10] Début de la récupération des données BRVM...
+[2026-08-26 16:35:10] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-26 16:35:13] Succès avec curl !
+[2026-08-26 16:35:13] HTML récupéré, taille: 57675 caractères
+[2026-08-26 16:35:13] Élément #block-system-main trouvé : section
+[2026-08-26 16:35:13] Tableau trouvé dans #block-system-main
+[2026-08-26 16:35:13] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-26 16:35:13] Nombre d'en-têtes: 7
+[2026-08-26 16:35:13] Lignes de données extraites: 47
+[2026-08-26 16:35:13] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":2529,"Cours veille (FCFA)":3700,"Cours Ouverture (FCFA)":3800,"Cours Clôture (FCFA)":3650,"Variation (%)":1.39}
+[2026-08-26 16:35:13] Données sauvegardées: 47 enregistrements à 2026-08-26 16:35:13
+[2026-08-26 16:35:13] Récupération terminée avec succès !
+[2026-08-26 16:35:13] Début de la récupération des indices BRVM...
+[2026-08-26 16:35:13] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-26 16:35:16] Succès avec curl !
+[2026-08-26 16:35:16] HTML des indices récupéré, taille: 47797 caractères
+[2026-08-26 16:35:16] Nombre d'en-têtes: 5
+[2026-08-26 16:35:16] Lignes de données extraites: 4
+[2026-08-26 16:35:16] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":256.23,"Fermeture":251.98,"Variation (%)":-1.66,"Variation 31 décembre (%)":1.97}
+[2026-08-26 16:35:16] Nombre d'en-têtes: 5
+[2026-08-26 16:35:16] Lignes de données extraites: 7
+[2026-08-26 16:35:16] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":285.77,"Fermeture":287.38,"Variation (%)":0.56,"Variation 31 décembre (%)":1.51}
+[2026-08-26 16:35:16] Nombre d'en-têtes: 5
+[2026-08-26 16:35:16] Lignes de données extraites: 1
+[2026-08-26 16:35:16] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.06,"Fermeture":210.59,"Variation (%)":-1.16,"Variation 31 décembre (%)":1.7}
+[2026-08-26 16:35:16] Indices sauvegardés: 12 enregistrements à 2026-08-26 16:35:16
+[2026-08-26 16:35:16] Récupération des indices terminée avec succès !
+[2026-08-31 16:35:05] Début de la récupération des données BRVM...
+[2026-08-31 16:35:05] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-08-31 16:35:08] Succès avec curl !
+[2026-08-31 16:35:08] HTML récupéré, taille: 57665 caractères
+[2026-08-31 16:35:08] Élément #block-system-main trouvé : section
+[2026-08-31 16:35:08] Tableau trouvé dans #block-system-main
+[2026-08-31 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-08-31 16:35:08] Nombre d'en-têtes: 7
+[2026-08-31 16:35:08] Lignes de données extraites: 47
+[2026-08-31 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":3312,"Cours veille (FCFA)":3795,"Cours Ouverture (FCFA)":3690,"Cours Clôture (FCFA)":3800,"Variation (%)":2.98}
+[2026-08-31 16:35:08] Données sauvegardées: 47 enregistrements à 2026-08-31 16:35:08
+[2026-08-31 16:35:08] Récupération terminée avec succès !
+[2026-08-31 16:35:08] Début de la récupération des indices BRVM...
+[2026-08-31 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-08-31 16:35:10] Succès avec curl !
+[2026-08-31 16:35:10] HTML des indices récupéré, taille: 47796 caractères
+[2026-08-31 16:35:10] Nombre d'en-têtes: 5
+[2026-08-31 16:35:10] Lignes de données extraites: 4
+[2026-08-31 16:35:10] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":256.35,"Fermeture":255.88,"Variation (%)":-0.18,"Variation 31 décembre (%)":1.97}
+[2026-08-31 16:35:10] Nombre d'en-têtes: 5
+[2026-08-31 16:35:10] Lignes de données extraites: 7
+[2026-08-31 16:35:10] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":281.57,"Fermeture":289.28,"Variation (%)":2.74,"Variation 31 décembre (%)":1.51}
+[2026-08-31 16:35:10] Nombre d'en-têtes: 5
+[2026-08-31 16:35:10] Lignes de données extraites: 1
+[2026-08-31 16:35:10] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.26,"Fermeture":213.61,"Variation (%)":0.16,"Variation 31 décembre (%)":1.7}
+[2026-08-31 16:35:10] Indices sauvegardés: 12 enregistrements à 2026-08-31 16:35:10
+[2026-08-31 16:35:10] Récupération des indices terminée avec succès !
+[2026-09-01 16:35:05] Début de la récupération des données BRVM...
+[2026-09-01 16:35:05] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-01 16:35:07] Succès avec curl !
+[2026-09-01 16:35:07] HTML récupéré, taille: 57678 caractères
+[2026-09-01 16:35:07] Élément #block-system-main trouvé : section
+[2026-09-01 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-01 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-01 16:35:08] Nombre d'en-têtes: 7
+[2026-09-01 16:35:08] Lignes de données extraites: 47
+[2026-09-01 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":2235,"Cours veille (FCFA)":3775,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3845,"Variation (%)":1.18}
+[2026-09-01 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-01 16:35:08
+[2026-09-01 16:35:08] Récupération terminée avec succès !
+[2026-09-01 16:35:09] Début de la récupération des indices BRVM...
+[2026-09-01 16:35:09] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-01 16:35:11] Succès avec curl !
+[2026-09-01 16:35:11] HTML des indices récupéré, taille: 47808 caractères
+[2026-09-01 16:35:11] Nombre d'en-têtes: 5
+[2026-09-01 16:35:11] Lignes de données extraites: 4
+[2026-09-01 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":255.88,"Fermeture":259.68,"Variation (%)":1.49,"Variation 31 décembre (%)":1.97}
+[2026-09-01 16:35:11] Nombre d'en-têtes: 5
+[2026-09-01 16:35:11] Lignes de données extraites: 7
+[2026-09-01 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.28,"Fermeture":288.02,"Variation (%)":-0.44,"Variation 31 décembre (%)":1.51}
+[2026-09-01 16:35:11] Nombre d'en-têtes: 5
+[2026-09-01 16:35:11] Lignes de données extraites: 1
+[2026-09-01 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.61,"Fermeture":216.16,"Variation (%)":1.19,"Variation 31 décembre (%)":1.7}
+[2026-09-01 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-09-01 16:35:11
+[2026-09-01 16:35:11] Récupération des indices terminée avec succès !
+[2026-09-02 08:48:15] Début de la récupération des données BRVM...
+[2026-09-02 08:48:15] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-02 08:48:22] Succès avec curl !
+[2026-09-02 08:48:23] HTML récupéré, taille: 57681 caractères
+[2026-09-02 08:48:25] Élément #block-system-main trouvé : section
+[2026-09-02 08:48:25] Tableau trouvé dans #block-system-main
+[2026-09-02 08:48:25] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-02 08:48:26] Nombre d'en-têtes: 7
+[2026-09-02 08:48:27] Lignes de données extraites: 47
+[2026-09-02 08:48:27] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":2235,"Cours veille (FCFA)":3775,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3845,"Variation (%)":1.18}
+[2026-09-02 08:48:27] Données sauvegardées: 47 enregistrements à 2026-09-02 08:48:27
+[2026-09-02 08:48:28] Récupération terminée avec succès !
+[2026-09-02 08:48:32] Début de la récupération des indices BRVM...
+[2026-09-02 08:48:32] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-02 08:48:38] Succès avec curl !
+[2026-09-02 08:48:39] HTML des indices récupéré, taille: 47811 caractères
+[2026-09-02 08:48:40] Nombre d'en-têtes: 5
+[2026-09-02 08:48:40] Lignes de données extraites: 4
+[2026-09-02 08:48:40] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":255.88,"Fermeture":259.68,"Variation (%)":1.49,"Variation 31 décembre (%)":1.97}
+[2026-09-02 08:48:41] Nombre d'en-têtes: 5
+[2026-09-02 08:48:41] Lignes de données extraites: 7
+[2026-09-02 08:48:41] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.28,"Fermeture":288.02,"Variation (%)":-0.44,"Variation 31 décembre (%)":1.51}
+[2026-09-02 08:48:41] Nombre d'en-têtes: 5
+[2026-09-02 08:48:41] Lignes de données extraites: 1
+[2026-09-02 08:48:41] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":213.61,"Fermeture":216.16,"Variation (%)":1.19,"Variation 31 décembre (%)":1.7}
+[2026-09-02 08:48:41] Indices sauvegardés: 12 enregistrements à 2026-09-02 08:48:41
+[2026-09-02 08:48:41] Récupération des indices terminée avec succès !
+[2026-09-02 16:35:13] Début de la récupération des données BRVM...
+[2026-09-02 16:35:13] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-02 16:35:17] Succès avec curl !
+[2026-09-02 16:35:17] HTML récupéré, taille: 57674 caractères
+[2026-09-02 16:35:19] Élément #block-system-main trouvé : section
+[2026-09-02 16:35:19] Tableau trouvé dans #block-system-main
+[2026-09-02 16:35:19] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-02 16:35:19] Nombre d'en-têtes: 7
+[2026-09-02 16:35:20] Lignes de données extraites: 47
+[2026-09-02 16:35:20] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":7958,"Cours veille (FCFA)":3750,"Cours Ouverture (FCFA)":3845,"Cours Clôture (FCFA)":3790,"Variation (%)":-1.43}
+[2026-09-02 16:35:20] Données sauvegardées: 47 enregistrements à 2026-09-02 16:35:20
+[2026-09-02 16:35:20] Récupération terminée avec succès !
+[2026-09-02 16:35:21] Début de la récupération des indices BRVM...
+[2026-09-02 16:35:21] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-02 16:35:23] Succès avec curl !
+[2026-09-02 16:35:23] HTML des indices récupéré, taille: 47814 caractères
+[2026-09-02 16:35:23] Nombre d'en-têtes: 5
+[2026-09-02 16:35:23] Lignes de données extraites: 4
+[2026-09-02 16:35:23] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.68,"Fermeture":259.91,"Variation (%)":0.09,"Variation 31 décembre (%)":1.97}
+[2026-09-02 16:35:23] Nombre d'en-têtes: 5
+[2026-09-02 16:35:23] Lignes de données extraites: 7
+[2026-09-02 16:35:23] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":288.02,"Fermeture":289.46,"Variation (%)":0.5,"Variation 31 décembre (%)":1.51}
+[2026-09-02 16:35:23] Nombre d'en-têtes: 5
+[2026-09-02 16:35:23] Lignes de données extraites: 1
+[2026-09-02 16:35:23] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.16,"Fermeture":216.32,"Variation (%)":0.07,"Variation 31 décembre (%)":1.7}
+[2026-09-02 16:35:23] Indices sauvegardés: 12 enregistrements à 2026-09-02 16:35:23
+[2026-09-02 16:35:23] Récupération des indices terminée avec succès !
+[2026-09-03 09:20:44] Début de la récupération des données BRVM...
+[2026-09-03 09:20:44] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-03 09:20:47] Succès avec curl !
+[2026-09-03 09:20:47] HTML récupéré, taille: 56083 caractères
+[2026-09-03 09:20:47] Élément #block-system-main trouvé : section
+[2026-09-03 09:20:47] Tableau trouvé dans #block-system-main
+[2026-09-03 09:20:47] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-03 09:20:47] Nombre d'en-têtes: 7
+[2026-09-03 09:20:47] Lignes de données extraites: 47
+[2026-09-03 09:20:47] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":"0","Cours veille (FCFA)":3790,"Cours Ouverture (FCFA)":"0","Cours Clôture (FCFA)":3790,"Variation (%)":0}
+[2026-09-03 09:20:47] Données sauvegardées: 47 enregistrements à 2026-09-03 09:20:47
+[2026-09-03 09:20:47] Récupération terminée avec succès !
+[2026-09-03 09:20:49] Début de la récupération des indices BRVM...
+[2026-09-03 09:20:49] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-03 09:20:51] Succès avec curl !
+[2026-09-03 09:20:51] HTML des indices récupéré, taille: 46532 caractères
+[2026-09-03 09:20:51] Nombre d'en-têtes: 5
+[2026-09-03 09:20:51] Lignes de données extraites: 4
+[2026-09-03 09:20:51] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.91,"Fermeture":259.91,"Variation (%)":0,"Variation 31 décembre (%)":1.97}
+[2026-09-03 09:20:51] Nombre d'en-têtes: 5
+[2026-09-03 09:20:51] Lignes de données extraites: 7
+[2026-09-03 09:20:51] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.46,"Fermeture":289.46,"Variation (%)":0,"Variation 31 décembre (%)":1.51}
+[2026-09-03 09:20:51] Nombre d'en-têtes: 5
+[2026-09-03 09:20:51] Lignes de données extraites: 1
+[2026-09-03 09:20:51] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.32,"Fermeture":216.32,"Variation (%)":0,"Variation 31 décembre (%)":1.7}
+[2026-09-03 09:20:51] Indices sauvegardés: 12 enregistrements à 2026-09-03 09:20:51
+[2026-09-03 09:20:51] Récupération des indices terminée avec succès !
+[2026-09-03 09:47:20] Début de la récupération des données BRVM...
+[2026-09-03 09:47:20] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-03 09:47:24] Succès avec curl !
+[2026-09-03 09:47:24] HTML récupéré, taille: 57510 caractères
+[2026-09-03 09:47:24] Élément #block-system-main trouvé : section
+[2026-09-03 09:47:24] Tableau trouvé dans #block-system-main
+[2026-09-03 09:47:24] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-03 09:47:24] Nombre d'en-têtes: 7
+[2026-09-03 09:47:24] Lignes de données extraites: 47
+[2026-09-03 09:47:24] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":101,"Cours veille (FCFA)":3790,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3790,"Variation (%)":0}
+[2026-09-03 09:47:24] Données sauvegardées: 47 enregistrements à 2026-09-03 09:47:24
+[2026-09-03 09:47:24] Récupération terminée avec succès !
+[2026-09-03 09:47:24] Début de la récupération des indices BRVM...
+[2026-09-03 09:47:24] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-03 09:47:30] Succès avec curl !
+[2026-09-03 09:47:30] HTML des indices récupéré, taille: 47812 caractères
+[2026-09-03 09:47:30] Nombre d'en-têtes: 5
+[2026-09-03 09:47:30] Lignes de données extraites: 4
+[2026-09-03 09:47:30] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.91,"Fermeture":260.93,"Variation (%)":0.39,"Variation 31 décembre (%)":1.97}
+[2026-09-03 09:47:30] Nombre d'en-têtes: 5
+[2026-09-03 09:47:30] Lignes de données extraites: 7
+[2026-09-03 09:47:30] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.46,"Fermeture":289.59,"Variation (%)":0.04,"Variation 31 décembre (%)":1.51}
+[2026-09-03 09:47:30] Nombre d'en-têtes: 5
+[2026-09-03 09:47:30] Lignes de données extraites: 1
+[2026-09-03 09:47:30] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.32,"Fermeture":217.08,"Variation (%)":0.35,"Variation 31 décembre (%)":1.7}
+[2026-09-03 09:47:30] Indices sauvegardés: 12 enregistrements à 2026-09-03 09:47:30
+[2026-09-03 09:47:30] Récupération des indices terminée avec succès !
+[2026-09-03 16:35:06] Début de la récupération des données BRVM...
+[2026-09-03 16:35:06] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-03 16:35:08] Succès avec curl !
+[2026-09-03 16:35:08] HTML récupéré, taille: 57681 caractères
+[2026-09-03 16:35:08] Élément #block-system-main trouvé : section
+[2026-09-03 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-03 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-03 16:35:08] Nombre d'en-têtes: 7
+[2026-09-03 16:35:08] Lignes de données extraites: 47
+[2026-09-03 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":6205,"Cours veille (FCFA)":3915,"Cours Ouverture (FCFA)":3790,"Cours Clôture (FCFA)":3950,"Variation (%)":4.22}
+[2026-09-03 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-03 16:35:08
+[2026-09-03 16:35:08] Récupération terminée avec succès !
+[2026-09-03 16:35:08] Début de la récupération des indices BRVM...
+[2026-09-03 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-03 16:35:11] Succès avec curl !
+[2026-09-03 16:35:11] HTML des indices récupéré, taille: 47809 caractères
+[2026-09-03 16:35:11] Nombre d'en-têtes: 5
+[2026-09-03 16:35:11] Lignes de données extraites: 4
+[2026-09-03 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":259.91,"Fermeture":263.8,"Variation (%)":1.5,"Variation 31 décembre (%)":1.97}
+[2026-09-03 16:35:11] Nombre d'en-têtes: 5
+[2026-09-03 16:35:11] Lignes de données extraites: 7
+[2026-09-03 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":289.46,"Fermeture":290.86,"Variation (%)":0.48,"Variation 31 décembre (%)":1.51}
+[2026-09-03 16:35:11] Nombre d'en-têtes: 5
+[2026-09-03 16:35:11] Lignes de données extraites: 1
+[2026-09-03 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":216.32,"Fermeture":219.73,"Variation (%)":1.58,"Variation 31 décembre (%)":1.7}
+[2026-09-03 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-09-03 16:35:11
+[2026-09-03 16:35:11] Récupération des indices terminée avec succès !
+[2026-09-04 10:14:53] Début de la récupération des données BRVM...
+[2026-09-04 10:14:53] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-04 10:14:55] Succès avec curl !
+[2026-09-04 10:14:55] HTML récupéré, taille: 57733 caractères
+[2026-09-04 10:14:55] Élément #block-system-main trouvé : section
+[2026-09-04 10:14:55] Tableau trouvé dans #block-system-main
+[2026-09-04 10:14:55] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-04 10:14:55] Nombre d'en-têtes: 7
+[2026-09-04 10:14:55] Lignes de données extraites: 47
+[2026-09-04 10:14:55] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":1044,"Cours veille (FCFA)":3900,"Cours Ouverture (FCFA)":3990,"Cours Clôture (FCFA)":3900,"Variation (%)":-1.27}
+[2026-09-04 10:14:55] Données sauvegardées: 47 enregistrements à 2026-09-04 10:14:55
+[2026-09-04 10:14:55] Récupération terminée avec succès !
+[2026-09-04 10:14:55] Début de la récupération des indices BRVM...
+[2026-09-04 10:14:55] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-04 10:14:58] Succès avec curl !
+[2026-09-04 10:14:58] HTML des indices récupéré, taille: 47955 caractères
+[2026-09-04 10:14:58] Nombre d'en-têtes: 5
+[2026-09-04 10:14:58] Lignes de données extraites: 4
+[2026-09-04 10:14:58] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":263.8,"Fermeture":265.67,"Variation (%)":0.71,"Variation 31 décembre (%)":1.97}
+[2026-09-04 10:14:58] Nombre d'en-têtes: 5
+[2026-09-04 10:14:58] Lignes de données extraites: 7
+[2026-09-04 10:14:58] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":290.86,"Fermeture":290.64,"Variation (%)":-0.08,"Variation 31 décembre (%)":1.51}
+[2026-09-04 10:14:58] Nombre d'en-têtes: 5
+[2026-09-04 10:14:58] Lignes de données extraites: 1
+[2026-09-04 10:14:58] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":219.73,"Fermeture":221.48,"Variation (%)":0.8,"Variation 31 décembre (%)":1.7}
+[2026-09-04 10:14:59] Indices sauvegardés: 12 enregistrements à 2026-09-04 10:14:58
+[2026-09-04 10:14:59] Récupération des indices terminée avec succès !
+[2026-09-04 16:35:06] Début de la récupération des données BRVM...
+[2026-09-04 16:35:06] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-04 16:35:08] Succès avec curl !
+[2026-09-04 16:35:08] HTML récupéré, taille: 57676 caractères
+[2026-09-04 16:35:08] Élément #block-system-main trouvé : section
+[2026-09-04 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-04 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-04 16:35:08] Nombre d'en-têtes: 7
+[2026-09-04 16:35:08] Lignes de données extraites: 47
+[2026-09-04 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4908,"Cours veille (FCFA)":3850,"Cours Ouverture (FCFA)":3990,"Cours Clôture (FCFA)":3900,"Variation (%)":-1.27}
+[2026-09-04 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-04 16:35:08
+[2026-09-04 16:35:08] Récupération terminée avec succès !
+[2026-09-04 16:35:08] Début de la récupération des indices BRVM...
+[2026-09-04 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-04 16:35:10] Succès avec curl !
+[2026-09-04 16:35:10] HTML des indices récupéré, taille: 47809 caractères
+[2026-09-04 16:35:10] Nombre d'en-têtes: 5
+[2026-09-04 16:35:10] Lignes de données extraites: 4
+[2026-09-04 16:35:10] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":263.8,"Fermeture":265.3,"Variation (%)":0.57,"Variation 31 décembre (%)":1.97}
+[2026-09-04 16:35:10] Nombre d'en-têtes: 5
+[2026-09-04 16:35:10] Lignes de données extraites: 7
+[2026-09-04 16:35:10] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":290.86,"Fermeture":288.99,"Variation (%)":-0.64,"Variation 31 décembre (%)":1.51}
+[2026-09-04 16:35:10] Nombre d'en-têtes: 5
+[2026-09-04 16:35:10] Lignes de données extraites: 1
+[2026-09-04 16:35:10] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":219.73,"Fermeture":220.81,"Variation (%)":0.49,"Variation 31 décembre (%)":1.7}
+[2026-09-04 16:35:10] Indices sauvegardés: 12 enregistrements à 2026-09-04 16:35:10
+[2026-09-04 16:35:10] Récupération des indices terminée avec succès !
+[2026-09-07 09:00:46] Début de la récupération des données BRVM...
+[2026-09-07 09:00:46] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 09:01:16] Erreur cURL: Operation timed out after 30039 milliseconds with 0 bytes received
+[2026-09-07 09:01:16] Tentative avec file_get_contents sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 09:01:47] Tentative avec wget sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 09:01:47] Toutes les méthodes ont échoué
+[2026-09-07 09:01:47] Impossible de récupérer le HTML
+[2026-09-07 09:01:47] Début de la récupération des indices BRVM...
+[2026-09-07 09:01:47] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-07 09:02:09] Succès avec curl !
+[2026-09-07 09:02:09] HTML des indices récupéré, taille: 46580 caractères
+[2026-09-07 09:02:09] Nombre d'en-têtes: 5
+[2026-09-07 09:02:09] Lignes de données extraites: 4
+[2026-09-07 09:02:09] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":263.8,"Fermeture":265.3,"Variation (%)":0.57,"Variation 31 décembre (%)":1.97}
+[2026-09-07 09:02:09] Nombre d'en-têtes: 5
+[2026-09-07 09:02:09] Lignes de données extraites: 7
+[2026-09-07 09:02:09] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":290.86,"Fermeture":288.99,"Variation (%)":-0.64,"Variation 31 décembre (%)":1.51}
+[2026-09-07 09:02:09] Nombre d'en-têtes: 5
+[2026-09-07 09:02:09] Lignes de données extraites: 1
+[2026-09-07 09:02:09] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":219.73,"Fermeture":220.81,"Variation (%)":0.49,"Variation 31 décembre (%)":1.7}
+[2026-09-07 09:02:09] Indices sauvegardés: 12 enregistrements à 2026-09-07 09:02:09
+[2026-09-07 09:02:09] Récupération des indices terminée avec succès !
+[2026-09-07 16:35:03] Début de la récupération des données BRVM...
+[2026-09-07 16:35:03] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-09-07 16:35:08] Succès avec curl !
+[2026-09-07 16:35:08] HTML récupéré, taille: 57687 caractères
+[2026-09-07 16:35:08] Élément #block-system-main trouvé : section
+[2026-09-07 16:35:08] Tableau trouvé dans #block-system-main
+[2026-09-07 16:35:08] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-09-07 16:35:08] Nombre d'en-têtes: 7
+[2026-09-07 16:35:08] Lignes de données extraites: 47
+[2026-09-07 16:35:08] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":4916,"Cours veille (FCFA)":3990,"Cours Ouverture (FCFA)":3900,"Cours Clôture (FCFA)":3975,"Variation (%)":1.92}
+[2026-09-07 16:35:08] Données sauvegardées: 47 enregistrements à 2026-09-07 16:35:08
+[2026-09-07 16:35:08] Récupération terminée avec succès !
+[2026-09-07 16:35:08] Début de la récupération des indices BRVM...
+[2026-09-07 16:35:08] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-09-07 16:35:10] Succès avec curl !
+[2026-09-07 16:35:10] HTML des indices récupéré, taille: 47809 caractères
+[2026-09-07 16:35:10] Nombre d'en-têtes: 5
+[2026-09-07 16:35:10] Lignes de données extraites: 4
+[2026-09-07 16:35:10] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":265.3,"Fermeture":267.78,"Variation (%)":0.93,"Variation 31 décembre (%)":1.97}
+[2026-09-07 16:35:10] Nombre d'en-têtes: 5
+[2026-09-07 16:35:10] Lignes de données extraites: 7
+[2026-09-07 16:35:10] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":288.99,"Fermeture":283.64,"Variation (%)":-1.85,"Variation 31 décembre (%)":1.51}
+[2026-09-07 16:35:10] Nombre d'en-têtes: 5
+[2026-09-07 16:35:10] Lignes de données extraites: 1
+[2026-09-07 16:35:10] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":220.81,"Fermeture":222.59,"Variation (%)":0.81,"Variation 31 décembre (%)":1.7}
+[2026-09-07 16:35:10] Indices sauvegardés: 12 enregistrements à 2026-09-07 16:35:10
+[2026-09-07 16:35:10] Récupération des indices terminée avec succès !
+[2026-11-12 16:35:10] Début de la récupération des données BRVM...
+[2026-11-12 16:35:10] Tentative avec curl sur https://www.brvm.org/fr/cours-actions/0...
+[2026-11-12 16:35:11] Succès avec curl !
+[2026-11-12 16:35:11] HTML récupéré, taille: 53676 caractères
+[2026-11-12 16:35:11] Élément #block-system-main trouvé : section
+[2026-11-12 16:35:11] Tableau trouvé dans #block-system-main
+[2026-11-12 16:35:11] Classes du tableau: table table-hover table-striped sticky-enabled
+[2026-11-12 16:35:11] Nombre d'en-têtes: 7
+[2026-11-12 16:35:11] Lignes de données extraites: 48
+[2026-11-12 16:35:11] Exemple première ligne: {"Symbole":"ABJC","Nom":"SERVAIR ABIDJAN COTE D'IVOIRE","Volume":959,"Cours veille (FCFA)":3300,"Cours Ouverture (FCFA)":3300,"Cours Clôture (FCFA)":3295,"Variation (%)":-0.15}
+[2026-11-12 16:35:11] Données sauvegardées: 48 enregistrements à 2026-11-12 16:35:11
+[2026-11-12 16:35:11] Récupération terminée avec succès !
+[2026-11-12 16:35:11] Début de la récupération des indices BRVM...
+[2026-11-12 16:35:11] Tentative avec curl sur https://www.brvm.org/fr/indices...
+[2026-11-12 16:35:11] Succès avec curl !
+[2026-11-12 16:35:11] HTML des indices récupéré, taille: 43553 caractères
+[2026-11-12 16:35:11] Nombre d'en-têtes: 5
+[2026-11-12 16:35:11] Lignes de données extraites: 4
+[2026-11-12 16:35:11] Exemple première ligne: {"Nom":"BRVM-30","Fermeture précédente":250.13,"Fermeture":251.33,"Variation (%)":0.48,"Variation 31 décembre (%)":1.97}
+[2026-11-12 16:35:11] Nombre d'en-têtes: 5
+[2026-11-12 16:35:11] Lignes de données extraites: 7
+[2026-11-12 16:35:11] Exemple première ligne: {"Nom":"BRVM - CONSOMMATION DE BASE","Fermeture précédente":259.72,"Fermeture":265.96,"Variation (%)":2.4,"Variation 31 décembre (%)":1.51}
+[2026-11-12 16:35:11] Nombre d'en-têtes: 5
+[2026-11-12 16:35:11] Lignes de données extraites: 1
+[2026-11-12 16:35:11] Exemple première ligne: {"Nom":"BRVM – COMPOSITE TOTAL RETURN","Fermeture précédente":208.41,"Fermeture":209.14,"Variation (%)":0.35,"Variation 31 décembre (%)":1.7}
+[2026-11-12 16:35:11] Indices sauvegardés: 12 enregistrements à 2026-11-12 16:35:11
+[2026-11-12 16:35:11] Récupération des indices terminée avec succès !

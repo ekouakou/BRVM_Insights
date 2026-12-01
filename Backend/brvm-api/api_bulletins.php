@@ -323,6 +323,20 @@ class BulletinsAPI {
         ], ['bulletin_id' => $bulletinId]);
 
         $provider = $input['provider'] ?? 'gemini';
+
+        // Service Python (Backend/ocr-service, voir app/bulletins.py) d'abord :
+        // il écrit dans CETTE MÊME TABLE market_bulletin_contents une fois le
+        // job terminé (~1-2 min), donc le polling déjà en place côté
+        // frontend (action 'get' → markdown_status) fonctionne à l'identique,
+        // sans savoir qui a produit le résultat. Seul 'gemini' est porté côté
+        // Python ; 'anthropic' tombe directement sur le repli ci-dessous.
+        // Avantage sur le repli PHP : un simple curl (pas de processus détaché),
+        // donc rien ici que exec()/proc_open() désactivé sur un hébergement
+        // mutualisé puisse bloquer.
+        if ($provider === 'gemini' && $this->triggerPythonBulletinSync($bulletinId, $input['model'] ?? null)) {
+            return ['success' => true, 'data' => ['id' => $bulletinId, 'status' => 'processing']];
+        }
+
         $scriptPath = __DIR__ . '/scripts/format_bulletin_markdown.php';
         $logDir = __DIR__ . '/logs';
         if (!is_dir($logDir)) {
@@ -360,6 +374,43 @@ class BulletinsAPI {
         exec($detached);
 
         return ['success' => true, 'data' => ['id' => $bulletinId, 'status' => 'processing']];
+    }
+
+    /**
+     * Déclenche la synchro markdown côté service Python (POST /bulletins/{id}/sync),
+     * qui répond en quelques millisecondes (le job Gemini tourne dans SA propre
+     * tâche de fond, pas dans cette requête) — pas de polling ici, juste
+     * vérifier que le déclenchement a été accepté.
+     *
+     * Renvoie false quand le service n'est tout simplement pas joignable (non
+     * démarré) : c'est le signal pour basculer sur le repli PHP ci-dessus,
+     * silencieusement, sans remonter d'erreur à l'appelant.
+     */
+    private function triggerPythonBulletinSync($bulletinId, $model) {
+        if (!function_exists('curl_init')) {
+            return false;
+        }
+
+        $base = rtrim((string) (getenv('OCR_SERVICE_URL') ?: 'http://127.0.0.1:8077'), '/');
+        $ch = curl_init($base . '/bulletins/' . (int) $bulletinId . '/sync');
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+        if ($model) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, ['model' => $model]);
+        }
+        $response = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($errno !== 0 || $httpCode !== 200) {
+            return false;
+        }
+
+        $data = json_decode((string) $response, true);
+        return is_array($data) && !empty($data['job_id']);
     }
 
     /**

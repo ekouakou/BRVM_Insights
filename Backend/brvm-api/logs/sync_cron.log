@@ -391,3 +391,244 @@
 [2026-08-20 16:35:14][INFO] Anciens logs supprimés
 [2026-08-20 16:35:14][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
 [2026-08-20 16:35:14][INFO] Lock supprimé
+[2026-08-21 08:18:32][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-21 08:18:32][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-08-21 08:18:32][INFO] Lock supprimé
+[2026-08-21 16:35:08][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-21 16:35:08][INFO] Lock créé
+[2026-08-21 16:35:08][INFO] Synchronisation des cotations...
+[2026-08-21 16:35:10][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-08-21 16:35:10][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-21 16:35:10][INFO] Synchronisation des indices...
+[2026-08-21 16:35:12][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-21 16:35:12][INFO] Temps d'exécution total: 4.01s
+[2026-08-21 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-21 16:35:12][INFO] Nettoyage des données antérieures à 2024-08-21
+[2026-08-21 16:35:12][INFO] Anciennes cotations supprimées
+[2026-08-21 16:35:12][INFO] Anciens logs supprimés
+[2026-08-21 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-21 16:35:12][INFO] Lock supprimé
+[2026-08-24 08:47:48][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-24 08:47:49][INFO] Lock créé
+[2026-08-24 08:47:49][INFO] Synchronisation des cotations...
+[2026-08-24 08:48:05][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-08-24 08:48:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-24 08:48:08][INFO] Synchronisation des indices...
+[2026-08-24 08:48:14][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-24 08:48:14][INFO] Temps d'exécution total: 29.81s
+[2026-08-24 08:48:15][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-24 08:48:15][INFO] Nettoyage des données antérieures à 2024-08-24
+[2026-08-24 08:48:15][INFO] Anciennes cotations supprimées
+[2026-08-24 08:48:15][INFO] Anciens logs supprimés
+[2026-08-24 08:48:15][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-24 08:48:15][INFO] Lock supprimé
+[2026-08-24 16:35:07][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-24 16:35:07][INFO] Lock créé
+[2026-08-24 16:35:07][INFO] Synchronisation des cotations...
+[2026-08-24 16:35:09][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+[2026-08-24 16:35:09][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-24 16:35:09][INFO] Synchronisation des indices...
+[2026-08-24 16:35:11][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-08-24 16:35:11][INFO] Temps d'exécution total: 4.25s
+[2026-08-24 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-24 16:35:12][INFO] Nettoyage des données antérieures à 2024-08-24
+[2026-08-24 16:35:12][INFO] Anciennes cotations supprimées
+[2026-08-24 16:35:12][INFO] Anciens logs supprimés
+[2026-08-24 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-24 16:35:12][INFO] Lock supprimé
+[2026-08-26 08:26:13][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-26 08:26:14][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-08-26 08:26:14][INFO] Lock supprimé
+[2026-08-26 16:35:10][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-26 16:35:10][INFO] Lock créé
+[2026-08-26 16:35:10][INFO] Synchronisation des cotations...
+[2026-08-26 16:35:13][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-08-26 16:35:13][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-26 16:35:13][INFO] Synchronisation des indices...
+[2026-08-26 16:35:16][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-26 16:35:16][INFO] Temps d'exécution total: 5.5s
+[2026-08-26 16:35:16][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-26 16:35:16][INFO] Nettoyage des données antérieures à 2024-08-26
+[2026-08-26 16:35:16][INFO] Anciennes cotations supprimées
+[2026-08-26 16:35:16][INFO] Anciens logs supprimés
+[2026-08-26 16:35:16][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-26 16:35:16][INFO] Lock supprimé
+[2026-08-31 08:07:14][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-31 08:07:14][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-08-31 08:07:14][INFO] Lock supprimé
+[2026-08-31 16:35:05][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-08-31 16:35:05][INFO] Lock créé
+[2026-08-31 16:35:05][INFO] Synchronisation des cotations...
+[2026-08-31 16:35:08][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-08-31 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-08-31 16:35:08][INFO] Synchronisation des indices...
+[2026-08-31 16:35:10][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-08-31 16:35:10][INFO] Temps d'exécution total: 5.43s
+[2026-08-31 16:35:11][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-08-31 16:35:11][INFO] Nettoyage des données antérieures à 2024-08-31
+[2026-08-31 16:35:11][INFO] Anciennes cotations supprimées
+[2026-08-31 16:35:11][INFO] Anciens logs supprimés
+[2026-08-31 16:35:11][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-08-31 16:35:11][INFO] Lock supprimé
+[2026-09-01 08:20:48][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-01 08:20:48][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-09-01 08:20:48][INFO] Lock supprimé
+[2026-09-01 16:35:05][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-01 16:35:05][INFO] Lock créé
+[2026-09-01 16:35:05][INFO] Synchronisation des cotations...
+[2026-09-01 16:35:08][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-09-01 16:35:09][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-01 16:35:09][INFO] Synchronisation des indices...
+[2026-09-01 16:35:11][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-01 16:35:11][INFO] Temps d'exécution total: 6.23s
+[2026-09-01 16:35:11][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-01 16:35:11][INFO] Nettoyage des données antérieures à 2024-09-01
+[2026-09-01 16:35:11][INFO] Anciennes cotations supprimées
+[2026-09-01 16:35:11][INFO] Anciens logs supprimés
+[2026-09-01 16:35:11][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-01 16:35:11][INFO] Lock supprimé
+[2026-09-02 08:48:14][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-02 08:48:14][INFO] Lock créé
+[2026-09-02 08:48:15][INFO] Synchronisation des cotations...
+[2026-09-02 08:48:30][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-09-02 08:48:32][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-02 08:48:32][INFO] Synchronisation des indices...
+[2026-09-02 08:48:43][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-02 08:48:43][INFO] Temps d'exécution total: 32.68s
+[2026-09-02 08:48:46][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-02 08:48:47][INFO] Nettoyage des données antérieures à 2024-09-02
+[2026-09-02 08:48:47][INFO] Anciennes cotations supprimées
+[2026-09-02 08:48:47][INFO] Anciens logs supprimés
+[2026-09-02 08:48:48][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-02 08:48:48][INFO] Lock supprimé
+[2026-09-02 16:35:12][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-02 16:35:13][INFO] Lock créé
+[2026-09-02 16:35:13][INFO] Synchronisation des cotations...
+[2026-09-02 16:35:20][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+[2026-09-02 16:35:21][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-02 16:35:21][INFO] Synchronisation des indices...
+[2026-09-02 16:35:24][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-02 16:35:24][INFO] Temps d'exécution total: 11.82s
+[2026-09-02 16:35:24][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-02 16:35:24][INFO] Nettoyage des données antérieures à 2024-09-02
+[2026-09-02 16:35:24][INFO] Anciennes cotations supprimées
+[2026-09-02 16:35:24][INFO] Anciens logs supprimés
+[2026-09-02 16:35:24][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-02 16:35:24][INFO] Lock supprimé
+[2026-09-03 09:20:44][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 09:20:44][INFO] Lock créé
+[2026-09-03 09:20:44][INFO] Synchronisation des cotations...
+[2026-09-03 09:20:48][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-09-03 09:20:49][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-03 09:20:49][INFO] Synchronisation des indices...
+[2026-09-03 09:20:52][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-03 09:20:52][INFO] Temps d'exécution total: 8.34s
+[2026-09-03 09:20:53][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-03 09:20:53][INFO] Nettoyage des données antérieures à 2024-09-03
+[2026-09-03 09:20:53][INFO] Anciennes cotations supprimées
+[2026-09-03 09:20:53][INFO] Anciens logs supprimés
+[2026-09-03 09:20:53][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-03 09:20:53][INFO] Lock supprimé
+[2026-09-03 09:47:19][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 09:47:20][INFO] Lock créé
+[2026-09-03 09:47:20][INFO] Synchronisation des cotations...
+[2026-09-03 09:47:24][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+[2026-09-03 09:47:24][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-03 09:47:24][INFO] Synchronisation des indices...
+[2026-09-03 09:47:30][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-03 09:47:30][INFO] Temps d'exécution total: 11.89s
+[2026-09-03 09:47:31][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-03 09:47:31][INFO] Nettoyage des données antérieures à 2024-09-03
+[2026-09-03 09:47:31][INFO] Anciennes cotations supprimées
+[2026-09-03 09:47:31][INFO] Anciens logs supprimés
+[2026-09-03 09:47:31][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-03 09:47:31][INFO] Lock supprimé
+[2026-09-03 16:35:06][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 16:35:06][INFO] Lock créé
+[2026-09-03 16:35:06][INFO] Synchronisation des cotations...
+[2026-09-03 16:35:08][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+[2026-09-03 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-03 16:35:08][INFO] Synchronisation des indices...
+[2026-09-03 16:35:11][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-03 16:35:11][INFO] Temps d'exécution total: 5.03s
+[2026-09-03 16:35:11][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-03 16:35:11][INFO] Nettoyage des données antérieures à 2024-09-03
+[2026-09-03 16:35:11][INFO] Anciennes cotations supprimées
+[2026-09-03 16:35:11][INFO] Anciens logs supprimés
+[2026-09-03 16:35:11][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-03 16:35:11][INFO] Lock supprimé
+[2026-09-03 17:38:28][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-03 17:38:29][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-09-03 17:38:29][INFO] Lock supprimé
+[2026-09-04 10:14:53][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-04 10:14:53][INFO] Lock créé
+[2026-09-04 10:14:53][INFO] Synchronisation des cotations...
+[2026-09-04 10:14:55][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-09-04 10:14:55][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-04 10:14:55][INFO] Synchronisation des indices...
+[2026-09-04 10:14:59][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-04 10:14:59][INFO] Temps d'exécution total: 5.85s
+[2026-09-04 10:15:00][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-04 10:15:00][INFO] Nettoyage des données antérieures à 2024-09-04
+[2026-09-04 10:15:00][INFO] Anciennes cotations supprimées
+[2026-09-04 10:15:00][INFO] Anciens logs supprimés
+[2026-09-04 10:15:00][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-04 10:15:00][INFO] Lock supprimé
+[2026-09-04 16:35:06][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-04 16:35:06][INFO] Lock créé
+[2026-09-04 16:35:06][INFO] Synchronisation des cotations...
+[2026-09-04 16:35:08][INFO] Cotations: Traités=47, Insérés=0, Mis à jour=47, Échoués=0
+[2026-09-04 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-04 16:35:08][INFO] Synchronisation des indices...
+[2026-09-04 16:35:10][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-04 16:35:10][INFO] Temps d'exécution total: 4.13s
+[2026-09-04 16:35:10][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-04 16:35:10][INFO] Nettoyage des données antérieures à 2024-09-04
+[2026-09-04 16:35:10][INFO] Anciennes cotations supprimées
+[2026-09-04 16:35:10][INFO] Anciens logs supprimés
+[2026-09-04 16:35:10][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-04 16:35:10][INFO] Lock supprimé
+[2026-09-05 11:18:15][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-05 11:18:15][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-09-05 11:18:15][INFO] Lock supprimé
+[2026-09-07 09:00:45][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-07 09:00:46][INFO] Lock créé
+[2026-09-07 09:00:46][INFO] Synchronisation des cotations...
+[2026-09-07 09:01:47][ERROR] ERREUR synchronisation cotations: Aucune donnée récupérée du site BRVM (actions)
+[2026-09-07 09:01:47][INFO] Synchronisation des indices...
+[2026-09-07 09:02:09][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-09-07 09:02:09][INFO] Temps d'exécution total: 87.79s
+[2026-09-07 09:02:10][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-07 09:02:10][INFO] Nettoyage des données antérieures à 2024-09-07
+[2026-09-07 09:02:10][INFO] Anciennes cotations supprimées
+[2026-09-07 09:02:10][INFO] Anciens logs supprimés
+[2026-09-07 09:02:10][INFO] ========== SYNCHRONISATION TERMINÉE AVEC DES ERREURS ==========
+[2026-09-07 09:02:10][INFO] Lock supprimé
+[2026-09-07 16:35:03][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-09-07 16:35:03][INFO] Lock créé
+[2026-09-07 16:35:03][INFO] Synchronisation des cotations...
+[2026-09-07 16:35:08][INFO] Cotations: Traités=47, Insérés=47, Mis à jour=0, Échoués=0
+[2026-09-07 16:35:08][INFO] Indicateurs techniques recalculés pour 47 entreprise(s)
+[2026-09-07 16:35:08][INFO] Synchronisation des indices...
+[2026-09-07 16:35:10][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-09-07 16:35:10][INFO] Temps d'exécution total: 7.51s
+[2026-09-07 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-09-07 16:35:12][INFO] Nettoyage des données antérieures à 2024-09-07
+[2026-09-07 16:35:12][INFO] Anciennes cotations supprimées
+[2026-09-07 16:35:12][INFO] Anciens logs supprimés
+[2026-09-07 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-09-07 16:35:12][INFO] Lock supprimé
+[2026-11-12 16:35:10][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-11-12 16:35:10][INFO] Lock créé
+[2026-11-12 16:35:10][INFO] Synchronisation des cotations...
+[2026-11-12 16:35:11][INFO] Cotations: Traités=48, Insérés=48, Mis à jour=0, Échoués=0
+[2026-11-12 16:35:11][INFO] Indicateurs techniques recalculés pour 48 entreprise(s)
+[2026-11-12 16:35:11][INFO] Synchronisation des indices...
+[2026-11-12 16:35:12][INFO] Indices: Traités=12, Insérés=6, Mis à jour=6, Échoués=0
+[2026-11-12 16:35:12][INFO] Temps d'exécution total: 1.5s
+[2026-11-12 16:35:12][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-11-12 16:35:12][INFO] Nettoyage des données antérieures à 2024-11-12
+[2026-11-12 16:35:12][INFO] Anciennes cotations supprimées
+[2026-11-12 16:35:12][INFO] Anciens logs supprimés
+[2026-11-12 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-11-12 16:35:12][INFO] Lock supprimé

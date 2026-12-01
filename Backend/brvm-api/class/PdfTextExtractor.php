@@ -2,21 +2,29 @@
 /**
  * Extraction de texte depuis un PDF.
  *
- * Deux méthodes, essayées dans l'ordre :
+ * Méthodes essayées dans l'ordre :
  *   1. `pdftotext` (poppler) — instantané, mais ne lit que la couche de texte
  *      numérique d'un PDF (rien pour un scan papier).
- *   2. OCR via `tesseract` (+ `pdftoppm` pour rasteriser les pages) — beaucoup
- *      plus lent (plusieurs secondes par page), mais fonctionne sur les PDF
- *      scannés/image, courants pour les attestations signées.
+ *   2. API OCR Python (Backend/ocr-service) — relit la page scannée avec sa
+ *      mise en page (titres, tableaux) plutôt qu'un bloc de texte plat ; bien
+ *      meilleure sur les rapports financiers scannés que le tesseract brut
+ *      ci-dessous. Silencieuse pour l'appelant : si le service n'est pas
+ *      démarré, on bascule sur l'étape suivante sans qu'il s'en aperçoive.
+ *   3. OCR local via `tesseract` (+ `pdftoppm` pour rasteriser les pages) —
+ *      filet de sécurité si le service Python est absent de la machine.
  *
  * Installation (macOS): `brew install poppler tesseract tesseract-lang`
  */
 class PdfTextExtractor {
+    // Au-dessous, un texte natif est traité comme absent (voir extractNativeText).
+    const MIN_NATIVE_TEXT_CHARS = 150;
+
     private $pdftotextPath;
     private $pdftoppmPath;
     private $tesseractPath;
     private $ocrLanguage;
     private $ocrDpi;
+    private $ocrServiceUrl;
 
     public function __construct($ocrLanguage = 'fra', $ocrDpi = 200) {
         $this->pdftotextPath = $this->detectBinary('pdftotext');
@@ -24,6 +32,7 @@ class PdfTextExtractor {
         $this->tesseractPath = $this->detectBinary('tesseract');
         $this->ocrLanguage = $ocrLanguage;
         $this->ocrDpi = $ocrDpi;
+        $this->ocrServiceUrl = rtrim((string) (getenv('OCR_SERVICE_URL') ?: 'http://127.0.0.1:8077'), '/');
     }
 
     public function isAvailable() {
@@ -54,23 +63,17 @@ class PdfTextExtractor {
             $native = ['error' => "pdftotext introuvable (installer poppler: brew install poppler)"];
         }
 
-        if ($this->isOcrAvailable()) {
-            $ocr = $this->extractWithOcr($pdfPath);
-            if ($ocr['success']) {
-                return array_merge($ocr, ['method' => 'ocr']);
-            }
-            return [
-                'success' => false,
-                'text' => null,
-                'error' => "Texte natif: {$native['error']} | OCR: {$ocr['error']}",
-                'method' => null,
-            ];
+        // Tenté même sans tesseract/pdftoppm en local : le service Python
+        // (extractWithOcr) peut très bien tourner seul sur cette machine.
+        $ocr = $this->extractWithOcr($pdfPath);
+        if ($ocr['success']) {
+            return array_merge($ocr, ['method' => 'ocr']);
         }
 
         return [
             'success' => false,
             'text' => null,
-            'error' => $native['error'] . " (OCR non disponible: installer tesseract avec 'brew install tesseract tesseract-lang')",
+            'error' => "Texte natif: {$native['error']} | OCR: {$ocr['error']}",
             'method' => null,
         ];
     }
@@ -100,17 +103,147 @@ class PdfTextExtractor {
         // \f/espaces n'est PAS un texte exploitable, même si non vide.
         $text = str_replace("\f", "\n\n", trim($text));
 
-        if (!$this->isMeaningful($text)) {
-            return ['success' => false, 'text' => null, 'error' => "Aucun texte natif (PDF probablement scanné/image)"];
+        // Seuil volontairement plus strict que isMeaningful() (20 car.) : un
+        // PDF scanné porte souvent un tampon/mention légale ("Classification:
+        // Internal", 24 car. utiles) capté par pdftotext — ce n'est pas un
+        // texte exploitable mais ça passait le seuil de 20, ce qui empêchait
+        // l'OCR de se déclencher et stockait ce tampon comme contenu du
+        // rapport (cas constaté : rapport BICI CI 1er trimestre 2022).
+        $meaningfulLength = strlen(trim(preg_replace('/\s+/u', '', $text)));
+        if ($meaningfulLength < self::MIN_NATIVE_TEXT_CHARS) {
+            return ['success' => false, 'text' => null, 'error' => "Aucun texte natif exploitable (PDF probablement scanné/image, ou page de garde)"];
         }
 
         return ['success' => true, 'text' => $text, 'error' => null];
     }
 
     /**
-     * OCR : rasterise chaque page en image (pdftoppm) puis la fait lire par tesseract
+     * OCR : API Python d'abord (meilleure qualité), repli local sinon.
+     *
+     * @return array{success: bool, text: ?string, error: ?string}
      */
     private function extractWithOcr($pdfPath) {
+        $python = $this->extractWithPythonService($pdfPath);
+        if ($python !== null && $python['success']) {
+            return $python;
+        }
+
+        $local = $this->isOcrAvailable()
+            ? $this->extractWithLocalOcr($pdfPath)
+            : ['success' => false, 'text' => null, 'error' => "tesseract/pdftoppm absents localement (installer: brew install tesseract tesseract-lang poppler)"];
+
+        if ($local['success']) {
+            return $local;
+        }
+
+        $pythonError = $python !== null ? $python['error'] : "service injoignable ({$this->ocrServiceUrl})";
+        return [
+            'success' => false,
+            'text' => null,
+            'error' => "OCR Python: $pythonError | OCR local: {$local['error']}",
+        ];
+    }
+
+    /**
+     * Interroge l'API OCR Python (Backend/ocr-service). Renvoie null quand le
+     * service n'est tout simplement pas joignable (non démarré) — ce cas doit
+     * rester silencieux, c'est le signal pour basculer sur le repli local sans
+     * remonter d'erreur bruyante à l'appelant.
+     *
+     * @return array{success: bool, text: ?string, error: ?string}|null
+     */
+    private function extractWithPythonService($pdfPath) {
+        if (!function_exists('curl_init')) {
+            return null;
+        }
+
+        $ch = curl_init($this->ocrServiceUrl . '/extract');
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, [
+            'file' => new CURLFile($pdfPath, 'application/pdf', basename($pdfPath)),
+            'lang' => $this->ocrLanguage,
+        ]);
+        $response = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        // Service non démarré / inaccessible : repli silencieux, pas une erreur.
+        if ($errno !== 0) {
+            return null;
+        }
+        if ($httpCode !== 200) {
+            return ['success' => false, 'text' => null, 'error' => "service OCR Python: HTTP $httpCode"];
+        }
+
+        $data = json_decode((string) $response, true);
+        if (!is_array($data)) {
+            return ['success' => false, 'text' => null, 'error' => "service OCR Python: réponse invalide"];
+        }
+
+        if (isset($data['mode']) && $data['mode'] === 'asynchrone' && !empty($data['job_id'])) {
+            return $this->pollPythonJob($data['job_id']);
+        }
+
+        $text = isset($data['text']) ? trim((string) $data['text']) : '';
+        if (!$this->isMeaningful($text)) {
+            return ['success' => false, 'text' => null, 'error' => "service OCR Python: aucun texte exploitable"];
+        }
+        return ['success' => true, 'text' => $text, 'error' => null];
+    }
+
+    /**
+     * Attend la fin d'une tâche OCR asynchrone (rapports de plus de 3 pages).
+     * Le polling bloque la requête HTTP en cours, comme le faisait déjà l'OCR
+     * local avant cette intégration : ces appels sont de toute façon lents.
+     */
+    private function pollPythonJob($jobId) {
+        $deadline = time() + 240;
+        while (time() < $deadline) {
+            sleep(2);
+
+            $ch = curl_init($this->ocrServiceUrl . '/jobs/' . rawurlencode($jobId));
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+            $response = curl_exec($ch);
+            $errno = curl_errno($ch);
+            curl_close($ch);
+
+            if ($errno !== 0 || $response === false) {
+                return ['success' => false, 'text' => null, 'error' => "service OCR Python: perdu pendant le suivi de la tâche"];
+            }
+
+            $job = json_decode((string) $response, true);
+            if (!is_array($job) || !isset($job['status'])) {
+                continue;
+            }
+
+            if ($job['status'] === 'termine') {
+                $text = isset($job['result']['text']) ? trim((string) $job['result']['text']) : '';
+                if (!$this->isMeaningful($text)) {
+                    return ['success' => false, 'text' => null, 'error' => "service OCR Python: tâche terminée sans texte exploitable"];
+                }
+                return ['success' => true, 'text' => $text, 'error' => null];
+            }
+
+            if ($job['status'] === 'echec' || $job['status'] === 'annule') {
+                $detail = isset($job['error']) && $job['error'] ? $job['error'] : $job['status'];
+                return ['success' => false, 'text' => null, 'error' => "service OCR Python: tache $detail"];
+            }
+            // 'en_attente' / 'en_cours' : on continue d'attendre.
+        }
+
+        return ['success' => false, 'text' => null, 'error' => "service OCR Python: delai de suivi depasse (4 min)"];
+    }
+
+    /**
+     * Repli local : rasterise chaque page en image (pdftoppm) puis la fait lire par tesseract
+     */
+    private function extractWithLocalOcr($pdfPath) {
         $tmpDir = sys_get_temp_dir() . '/brvm_ocr_' . uniqid();
         mkdir($tmpDir, 0755, true);
         $prefix = $tmpDir . '/page';
