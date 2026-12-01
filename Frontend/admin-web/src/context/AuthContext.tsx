@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
-import { callApi, getToken, setToken, clearToken } from '../lib/apiClient'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { callApi, getToken, setToken, clearToken, SESSION_EXPIRED_EVENT } from '../lib/apiClient'
 
 interface LoginResponse {
   token: string
@@ -44,6 +44,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
     }
   }
+
+  // apiClient.ts vide déjà le token du localStorage sur un 401, mais ce state
+  // React est lu une seule fois au montage : sans cet écouteur, isAuthenticated
+  // restait "true" et ProtectedRoute ne redirigeait jamais vers /login après
+  // l'expiration réelle de la session.
+  useEffect(() => {
+    function handleSessionExpired() {
+      setTokenState(null)
+      setUsername(null)
+      localStorage.removeItem('brvm_admin_username')
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+  }, [])
 
   return (
     <AuthContext.Provider value={{ isAuthenticated: !!token, username, login, logout }}>

@@ -21,6 +21,21 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
 }
 
+/** Nom de l'événement DOM émis quand une requête échoue en 401, pour que AuthContext resynchronise son état. */
+export const SESSION_EXPIRED_EVENT = 'brvm:session-expired'
+
+/**
+ * Un 401 peut arriver longtemps après le login initial (token expiré côté
+ * serveur), bien après le montage de AuthContext : son state React ne le
+ * saurait jamais sans ce signal, et ProtectedRoute continuerait de laisser
+ * passer l'utilisateur vers des écrans qui échoueraient silencieusement.
+ */
+function handleUnauthorized(): never {
+  clearToken()
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+  throw new ApiError('Session expirée, reconnecte-toi', 401)
+}
+
 /**
  * URL de consultation directe d'un rapport (ouverture du PDF dans un nouvel
  * onglet). Le token voyage en query param ici, pas en header X-Auth-Token :
@@ -107,43 +122,6 @@ export function statementTemplateUrl(
   return `${API_BASE_URL}/api_financial_statements.php?${parts.join('&')}`
 }
 
-/**
- * Variante de callApi() pour un envoi de FICHIER (multipart/form-data).
- *
- * Ne pose PAS d'en-tête Content-Type : le navigateur doit le générer
- * lui-même avec la « boundary » du multipart, sinon le serveur ne sait pas
- * découper le corps et $_FILES reste vide.
- */
-export async function callApiUpload<T = unknown>(
-  endpoint: string,
-  action: string,
-  file: File,
-  params: Record<string, string> = {},
-): Promise<T> {
-  const token = getToken()
-  const form = new FormData()
-  form.append('action', action)
-  form.append('file', file)
-  for (const [key, value] of Object.entries(params)) form.append(key, value)
-
-  const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
-    method: 'POST',
-    headers: { ...(token ? { 'X-Auth-Token': token } : {}) },
-    body: form,
-  })
-
-  if (response.status === 401) {
-    clearToken()
-    throw new ApiError('Session expirée, reconnecte-toi', 401)
-  }
-
-  const body = await parseJsonBody(response)
-  if (!body.success) {
-    throw new ApiError(body.message ?? 'Erreur inconnue', response.status)
-  }
-  return body.data as T
-}
-
 export async function callApi<T = unknown>(
   endpoint: string,
   action: string,
@@ -160,10 +138,7 @@ export async function callApi<T = unknown>(
     body: JSON.stringify({ action, ...params }),
   })
 
-  if (response.status === 401) {
-    clearToken()
-    throw new ApiError("Session expirée, reconnecte-toi", 401)
-  }
+  if (response.status === 401) handleUnauthorized()
 
   const body = await parseJsonBody(response)
 
@@ -200,10 +175,7 @@ export async function uploadFile<T = unknown>(
     body: formData,
   })
 
-  if (response.status === 401) {
-    clearToken()
-    throw new ApiError("Session expirée, reconnecte-toi", 401)
-  }
+  if (response.status === 401) handleUnauthorized()
 
   const body = await parseJsonBody(response)
 
