@@ -2,11 +2,61 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
 import type { Company, CompositeScoreRow, ScreenerRow } from '../lib/types'
-import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, Tabs } from '../components/ui'
+import { Card, ErrorState, HelpTooltip, InfoPanel, Input, LoadingState, SearchableSelect, Select, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { fmt as fmtDecimal, todayIso, daysAgoIso } from '../lib/format'
 
 const LIQUIDITY_LEVELS = ['Élevée', 'Moyenne', 'Faible', 'Illiquide'] as const
+const LIQUIDITY_RANK: Record<string, number> = { Illiquide: 0, Faible: 1, Moyenne: 2, Élevée: 3 }
+
+type SortDir = 'asc' | 'desc'
+type ScreenerSortKey = 'symbol' | 'sector' | 'sector_rank' | 'period_performance_percent' | 'close_price' | 'variation_percent' | 'volume' | 'rsi_14' | 'liquidity' | 'score'
+type CompositeSortKey = 'symbol' | 'sector' | 'composite_score' | 'coverage_percent' | 'fundamental' | 'technical' | 'momentum' | 'liquidity' | 'sector_sub' | 'market'
+
+/** Comparateur générique : les valeurs manquantes (null/undefined) finissent toujours en dernier, quel que soit le sens du tri — sinon elles « gagneraient » le tri décroissant par simple absence de donnée. */
+function compareNullable(a: number | string | null | undefined, b: number | string | null | undefined, dir: SortDir): number {
+  const aNull = a === null || a === undefined
+  const bNull = b === null || b === undefined
+  if (aNull && bNull) return 0
+  if (aNull) return 1
+  if (bNull) return -1
+  const cmp = typeof a === 'string' || typeof b === 'string' ? String(a).localeCompare(String(b)) : (a as number) - (b as number)
+  return dir === 'asc' ? cmp : -cmp
+}
+
+/** En-tête de colonne cliquable (tri asc/desc) avec bulle d'aide optionnelle. */
+function SortableTh({
+  label,
+  help,
+  align = 'right',
+  active,
+  dir,
+  onClick,
+}: {
+  label: string
+  help?: string
+  align?: 'left' | 'right'
+  active: boolean
+  dir: SortDir
+  onClick: () => void
+}) {
+  return (
+    <th className={`pb-2 pr-3 ${align === 'right' ? 'text-right' : ''}`}>
+      <span className={`inline-flex items-center gap-1 ${align === 'right' ? 'flex-row-reverse' : ''}`}>
+        {help && <HelpTooltip text={help} />}
+        <button
+          type="button"
+          onClick={onClick}
+          title={`Trier par ${label}`}
+          className={`inline-flex items-center gap-1 normal-case tracking-normal hover:text-gray-700 dark:hover:text-gray-200 ${active ? 'text-gray-700 dark:text-gray-200' : ''}`}
+        >
+          {label}
+          <span aria-hidden="true" className="text-[9px]">{active ? (dir === 'desc' ? '▼' : '▲') : '⇅'}</span>
+        </button>
+      </span>
+    </th>
+  )
+}
 
 function signalBadgeClass(score: number | null) {
   if (score === null) return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
@@ -63,6 +113,8 @@ export function Screener() {
   const [minVolume, setMinVolume] = useState('')
   const [liquidity, setLiquidity] = useState<string[]>([])
   const [selected, setSelected] = useState<number[]>([])
+  const [screenerSort, setScreenerSort] = useState<{ key: ScreenerSortKey; dir: SortDir } | null>(null)
+  const [compositeSort, setCompositeSort] = useState<{ key: CompositeSortKey; dir: SortDir } | null>(null)
 
   const companiesQuery = useQuery({
     queryKey: ['companies-list'],
@@ -128,13 +180,63 @@ export function Screener() {
     sectorId !== '' || minScore !== '' || maxScore !== '' || minRsi !== '' || maxRsi !== '' ||
     minVariation !== '' || maxVariation !== '' || minVolume !== '' || liquidity.length > 0
 
+  function toggleScreenerSort(key: ScreenerSortKey) {
+    setScreenerSort((prev) => (prev?.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
+  }
+
+  function toggleCompositeSort(key: CompositeSortKey) {
+    setCompositeSort((prev) => (prev?.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: 'desc' }))
+  }
+
+  const sortedRows = useMemo(() => {
+    const rows = screenerQuery.data ?? []
+    if (!screenerSort) return rows
+    const { key, dir } = screenerSort
+    const valueOf = (r: ScreenerRow): number | string | null => {
+      switch (key) {
+        case 'symbol': return r.symbol
+        case 'sector': return r.sector
+        case 'sector_rank': return r.sector_rank
+        case 'period_performance_percent': return r.period_performance_percent
+        case 'close_price': return r.close_price !== null ? Number(r.close_price) : null
+        case 'variation_percent': return r.variation_percent !== null ? Number(r.variation_percent) : null
+        case 'volume': return r.volume !== null ? Number(r.volume) : null
+        case 'rsi_14': return r.rsi_14 !== null ? Number(r.rsi_14) : null
+        case 'liquidity': return r.liquidity ? LIQUIDITY_RANK[r.liquidity] ?? null : null
+        case 'score': return r.score
+      }
+    }
+    return [...rows].sort((a, b) => compareNullable(valueOf(a), valueOf(b), dir))
+  }, [screenerQuery.data, screenerSort])
+
+  const sortedCompositeRows = useMemo(() => {
+    const compositeRows = compositeQuery.data ?? []
+    if (!compositeSort) return compositeRows
+    const { key, dir } = compositeSort
+    const valueOf = (r: CompositeScoreRow): number | string | null => {
+      switch (key) {
+        case 'symbol': return r.symbol
+        case 'sector': return r.sector
+        case 'composite_score': return r.composite_score
+        case 'coverage_percent': return r.coverage_percent
+        case 'fundamental': return r.sub_scores.fundamental
+        case 'technical': return r.sub_scores.technical
+        case 'momentum': return r.sub_scores.momentum
+        case 'liquidity': return r.sub_scores.liquidity
+        case 'sector_sub': return r.sub_scores.sector
+        case 'market': return r.sub_scores.market
+      }
+    }
+    return [...compositeRows].sort((a, b) => compareNullable(valueOf(a), valueOf(b), dir))
+  }, [compositeQuery.data, compositeSort])
+
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-xl font-semibold">Screener</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Filtre toute la cote sur plusieurs critères à la fois, ou consulte un score de synthèse pondéré par
-          entreprise.
+          Interroge toute la cote BRVM en une fois sur plusieurs critères à la fois — pour transformer une idée
+          d'investissement en liste concrète d'entreprises à examiner, au lieu de les comparer une par une.
         </p>
       </div>
 
@@ -151,27 +253,30 @@ export function Screener() {
         <>
           <InfoPanel>
             <p>
-              <strong>À quoi sert cet écran.</strong> Les autres écrans (Classements, Cotations, Statistiques)
-              répondent chacun à une question précise sur un critère à la fois. Le screener répond à « quelles
-              entreprises correspondent à PLUSIEURS critères en même temps ? » (ex. « RSI survendu ET liquidité
-              élevée ET secteur Finance ») — utile pour partir d'une idée d'investissement et voir immédiatement
-              quelles entreprises la vérifient, plutôt que de croiser manuellement plusieurs tableaux.
+              <strong>Qu'est-ce qu'un screener boursier ?</strong> Un outil qui interroge tout le marché en une
+              fois sur PLUSIEURS critères à la fois — technique, performance, volume, liquidité, secteur — pour
+              transformer une idée d'investissement en liste concrète d'entreprises à vérifier, au lieu de
+              comparer manuellement les ~45 sociétés cotées une par une sur les autres écrans.
             </p>
             <p>
-              <strong>Colonne Rang secteur.</strong> Position de l'entreprise au sein de son propre secteur
-              d'activité, classée par performance de cours sur la période choisie (1 = la meilleure performance du
-              secteur sur cette période). Une entreprise très performante dans un secteur globalement en difficulté
-              peut être plus significative qu'une performance équivalente dans un secteur déjà porteur.
+              <strong>Exemple concret.</strong> Tu penses que certains titres ont trop baissé et sont mûrs pour un
+              rebond technique : fixe un <em>RSI max</em> à 30 (survente), un <em>Signal min</em> à 0 ou -1 (la
+              dégradation ralentit déjà) et une <em>Liquidité</em> Moyenne ou Élevée (pour pouvoir sortir
+              facilement si l'idée ne se vérifie pas). Le tableau ne garde que les entreprises qui remplissent les
+              trois conditions à la fois.
             </p>
             <p>
-              <strong>Signal, Liquidité, RSI.</strong> Mêmes définitions que sur la page Cotations (score composite
-              -2 à +2 basé sur RSI/MACD/tendance/Bollinger, plafonné automatiquement si le titre est illiquide) —
-              voir l'onglet « Signaux techniques » de cette page pour le détail complet de chaque mesure.
+              <strong>Les filtres se combinent (ET, pas OU).</strong> Plus tu en ajoutes, plus la liste se réduit —
+              laisse un champ vide pour ne pas filtrer dessus. Chaque en-tête de colonne a sa propre bulle d'aide
+              (icône <span aria-hidden="true">?</span>) au survol pour comprendre exactement ce qu'elle mesure ; clique sur un en-tête pour trier le
+              tableau par cette colonne.
             </p>
             <p>
-              <strong>Les filtres se combinent.</strong> Chaque critère renseigné s'ajoute aux autres (ET logique,
-              pas OU) — plus tu ajoutes de filtres, plus la liste se réduit. Laisse un champ vide pour ne pas
-              filtrer dessus.
+              <strong>Ce que le screener ne fait PAS.</strong> Il ne prédit rien et ne recommande ni achat ni
+              vente — il filtre des indicateurs déjà calculés à partir du passé. Une fois une short-list obtenue,
+              coche les entreprises qui t'intéressent et demande une analyse IA (bouton en bas du tableau), ou
+              ouvre leur fiche complète (Tableau de bord entreprise) avant toute décision : fondamentaux,
+              actualité, carnet d'ordres.
             </p>
           </InfoPanel>
 
@@ -277,36 +382,85 @@ export function Screener() {
                 >
                   {selected.length === rows.length ? 'Tout décocher' : 'Tout sélectionner'}
                 </button>
+                <span className="ml-auto italic">Clique un en-tête de colonne pour trier.</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
                       <th className="pb-2 pr-3"></th>
-                      <th className="pb-2 pr-3">Symbole</th>
+                      <SortableTh label="Symbole" align="left" active={screenerSort?.key === 'symbol'} dir={screenerSort?.dir ?? 'desc'} onClick={() => toggleScreenerSort('symbol')} />
                       <th className="pb-2 pr-3">Entreprise</th>
-                      <th className="pb-2 pr-3">Secteur</th>
-                      <th
-                        className="pb-2 pr-3 text-right"
-                        title="Rang de l'entreprise au sein de son secteur, par performance de cours sur la période choisie"
-                      >
-                        Rang secteur
-                      </th>
-                      <th className="pb-2 pr-3 text-right" title="Performance de cours sur la période choisie">
-                        Perf. période
-                      </th>
-                      <th className="pb-2 pr-3 text-right">Cours</th>
-                      <th className="pb-2 pr-3 text-right" title="Variation par rapport à la clôture de la veille">
-                        Variation
-                      </th>
-                      <th className="pb-2 pr-3 text-right">Volume</th>
-                      <th className="pb-2 pr-3 text-right">RSI</th>
-                      <th className="pb-2 pr-3">Liquidité</th>
-                      <th className="pb-2">Signal</th>
+                      <SortableTh
+                        label="Secteur"
+                        align="left"
+                        help="Secteur d'activité de l'entreprise à la BRVM — utile pour comparer des entreprises comparables entre elles plutôt que tout le marché à la fois."
+                        active={screenerSort?.key === 'sector'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('sector')}
+                      />
+                      <SortableTh
+                        label="Rang secteur"
+                        help="Position de l'entreprise dans son propre secteur, classée par performance de cours sur la période choisie (1 = la meilleure performance du secteur). Une entreprise à +5 % dans un secteur qui recule en moyenne est plus significative qu'une entreprise à +5 % dans un secteur déjà en forte hausse — ce rang te dit si la performance vient du titre lui-même ou de tout son secteur."
+                        active={screenerSort?.key === 'sector_rank'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('sector_rank')}
+                      />
+                      <SortableTh
+                        label="Perf. période"
+                        help="Variation du cours entre le premier et le dernier jour de la période sélectionnée en haut de page (pas la veille). Sert à repérer une tendance qui s'installe, pas un mouvement d'un seul jour — élargis ou réduis la période selon l'horizon qui t'intéresse."
+                        active={screenerSort?.key === 'period_performance_percent'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('period_performance_percent')}
+                      />
+                      <SortableTh
+                        label="Cours"
+                        help="Dernier cours de clôture connu pour cette entreprise, à la date de fin de la période sélectionnée."
+                        active={screenerSort?.key === 'close_price'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('close_price')}
+                      />
+                      <SortableTh
+                        label="Variation"
+                        help="Variation du cours de clôture par rapport à la séance précédente (le jour même, pas la période) — à ne pas confondre avec « Perf. période » qui porte sur toute la période choisie."
+                        active={screenerSort?.key === 'variation_percent'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('variation_percent')}
+                      />
+                      <SortableTh
+                        label="Volume"
+                        help="Nombre de titres échangés lors de la dernière séance de la période. Un mouvement de cours sur un volume élevé est plus fiable (beaucoup d'acheteurs/vendeurs sont d'accord) ; un mouvement sur un volume faible est plus fragile et peut s'inverser facilement."
+                        active={screenerSort?.key === 'volume'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('volume')}
+                      />
+                      <SortableTh
+                        label="RSI"
+                        help="Relative Strength Index (14 séances) : mesure si le titre a été davantage acheté ou vendu récemment, sur une échelle 0-100. Repères usuels : sous 30 = survente (le titre a beaucoup baissé, un rebond technique est possible mais pas garanti) ; au-dessus de 70 = surachat (risque de correction) ; entre 30 et 70 = zone neutre. Un indicateur technique, pas une mesure de qualité de l'entreprise."
+                        active={screenerSort?.key === 'rsi_14'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('rsi_14')}
+                      />
+                      <SortableTh
+                        label="Liquidité"
+                        align="left"
+                        help="Facilité à acheter ou revendre ce titre rapidement sans faire bouger le cours, estimée à partir du volume et du carnet d'ordres récents. Illiquide/Faible = position difficile à sortir vite même avec un bon signal — à manier avec précaution, surtout pour de gros montants."
+                        active={screenerSort?.key === 'liquidity'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('liquidity')}
+                      />
+                      <SortableTh
+                        label="Signal"
+                        align="left"
+                        help="Score technique composite de -2 (franchement baissier) à +2 (franchement haussier), combinant RSI, MACD, tendance de fond et bandes de Bollinger — automatiquement plafonné si le titre est illiquide (un signal n'est pas exploitable si on ne peut pas exécuter l'ordre). Un outil de tri technique, PAS une prédiction ni un conseil d'achat/vente : croise-le toujours avec les fondamentaux et l'actualité de l'entreprise."
+                        active={screenerSort?.key === 'score'}
+                        dir={screenerSort?.dir ?? 'desc'}
+                        onClick={() => toggleScreenerSort('score')}
+                      />
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => {
+                    {sortedRows.map((r) => {
                       const variation = r.variation_percent !== null ? Number(r.variation_percent) : null
                       return (
                         <tr key={r.company_id} className="border-t border-gray-100 dark:border-gray-800">
@@ -415,6 +569,13 @@ export function Screener() {
               compare toujours ce chiffre avant de comparer deux scores entre eux, une couverture de 45% est moins
               fiable qu'une couverture de 90%.
             </p>
+            <p>
+              <strong>Comment s'en servir.</strong> Trie par Score (clique l'en-tête) pour voir les mieux notées
+              en premier, puis regarde la décomposition par sous-score : deux entreprises avec le même Score
+              global peuvent y arriver pour des raisons opposées — l'une portée par ses fondamentaux avec un
+              Technique faible, l'autre l'inverse. La bulle d'aide (icône <span aria-hidden="true">?</span>) de
+              chaque en-tête détaille le calcul exact de la colonne.
+            </p>
           </InfoPanel>
 
           <Card>
@@ -447,29 +608,87 @@ export function Screener() {
 
           {compositeRows.length > 0 && (
             <Card>
-              <div className="mb-3 text-xs text-gray-500 dark:text-gray-400">
-                {compositeRows.length} entreprise(s) · pondérations : Fondamental 30% · Technique 25% · Momentum 15%
-                · Liquidité 10% · Secteur 10% · Marché 10%
+              <div className="mb-3 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+                <span>
+                  {compositeRows.length} entreprise(s) · pondérations : Fondamental 30% · Technique 25% · Momentum
+                  15% · Liquidité 10% · Secteur 10% · Marché 10%
+                </span>
+                <span className="ml-auto italic">Clique un en-tête de colonne pour trier.</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                      <th className="pb-2 pr-3">Symbole</th>
+                      <SortableTh label="Symbole" align="left" active={compositeSort?.key === 'symbol'} dir={compositeSort?.dir ?? 'desc'} onClick={() => toggleCompositeSort('symbol')} />
                       <th className="pb-2 pr-3">Entreprise</th>
-                      <th className="pb-2 pr-3">Secteur</th>
-                      <th className="pb-2 pr-3 text-right" title="Score de synthèse 0-100, PAS un signal d'achat/vente">Score</th>
-                      <th className="pb-2 pr-3 text-right" title="Part des 100% de pondération réellement calculée">Couverture</th>
-                      <th className="pb-2 pr-3 text-right">Fondam.</th>
-                      <th className="pb-2 pr-3 text-right">Techn.</th>
-                      <th className="pb-2 pr-3 text-right">Moment.</th>
-                      <th className="pb-2 pr-3 text-right">Liquid.</th>
-                      <th className="pb-2 pr-3 text-right">Secteur</th>
-                      <th className="pb-2 text-right">Marché</th>
+                      <SortableTh
+                        label="Secteur"
+                        align="left"
+                        help="Secteur d'activité de l'entreprise à la BRVM."
+                        active={compositeSort?.key === 'sector'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('sector')}
+                      />
+                      <SortableTh
+                        label="Score"
+                        help="Note de synthèse 0-100 combinant les 6 dimensions pondérées ci-dessous. Un outil de tri rapide parmi de nombreuses entreprises — PAS un signal d'achat/vente ni une prédiction de performance future. Vérifie toujours la Couverture à côté : un score élevé sur une faible couverture repose sur peu de dimensions disponibles."
+                        active={compositeSort?.key === 'composite_score'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('composite_score')}
+                      />
+                      <SortableTh
+                        label="Couverture"
+                        help="Part des 100 % de pondération réellement calculée pour cette entreprise (une entreprise sans fondamentaux publiés voit son score recalculé sur les dimensions restantes, jamais pénalisée par un zéro silencieux). Une couverture de 45 % est moins fiable qu'une couverture de 90 % : compare-la toujours avant de comparer deux scores entre eux."
+                        active={compositeSort?.key === 'coverage_percent'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('coverage_percent')}
+                      />
+                      <SortableTh
+                        label="Fondam."
+                        help="Moyenne de plusieurs ratios financiers déjà extraits par IA des rapports (PER, rendement du dividende, ROE, croissance du chiffre d'affaires, marge nette — page Fondamentaux), ramenée sur une échelle 0-100. Vide (—) si aucun rapport financier n'a encore été analysé avec succès pour cette entreprise."
+                        active={compositeSort?.key === 'fundamental'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('fundamental')}
+                      />
+                      <SortableTh
+                        label="Techn."
+                        help="Le même score technique composite que la colonne Signal du screener multi-critères (RSI/MACD/tendance/Bollinger), ramené sur une échelle 0-100 au lieu de -2/+2."
+                        active={compositeSort?.key === 'technical'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('technical')}
+                      />
+                      <SortableTh
+                        label="Moment."
+                        help="Performance du cours sur la période sélectionnée, ramenée sur une échelle 0-100 — plus le titre a progressé sur la période, plus ce sous-score est élevé."
+                        active={compositeSort?.key === 'momentum'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('momentum')}
+                      />
+                      <SortableTh
+                        label="Liquid."
+                        help="Facilité à acheter/revendre le titre rapidement, ramenée sur une échelle 0-100 — même notion que la colonne Liquidité du screener multi-critères."
+                        active={compositeSort?.key === 'liquidity'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('liquidity')}
+                      />
+                      <SortableTh
+                        label="Rang secteur"
+                        help="Rang de l'entreprise dans son secteur par performance de cours sur la période, ramené sur une échelle 0-100 (meilleure performance du secteur = note proche de 100)."
+                        active={compositeSort?.key === 'sector_sub'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('sector_sub')}
+                      />
+                      <SortableTh
+                        label="Marché"
+                        help="Performance du titre comparée à celle de l'indice BRVM-COMPOSITE sur la même période (surperformance ou sous-performance relative au marché), ramenée sur une échelle 0-100."
+                        active={compositeSort?.key === 'market'}
+                        dir={compositeSort?.dir ?? 'desc'}
+                        onClick={() => toggleCompositeSort('market')}
+                      />
                     </tr>
                   </thead>
                   <tbody>
-                    {compositeRows.map((r) => (
+                    {sortedCompositeRows.map((r) => (
                       <tr key={r.company_id} className="border-t border-gray-100 dark:border-gray-800">
                         <td className="py-2 pr-3 font-medium">{r.symbol}</td>
                         <td className="py-2 pr-3 text-gray-600 dark:text-gray-300">{r.name}</td>

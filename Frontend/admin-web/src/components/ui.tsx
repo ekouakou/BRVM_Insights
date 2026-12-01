@@ -2,6 +2,34 @@ import { Children, isValidElement, useState } from 'react'
 import type { ReactNode } from 'react'
 import ReactSelect from 'react-select'
 
+/**
+ * Icône « ? » avec une bulle d'aide au survol/focus — pensée pour les
+ * en-têtes de colonnes de tableau (uppercase + tracking-wide), d'où le
+ * reset explicite de ces styles sur le texte de la bulle. `title` fait
+ * aussi doubler l'info en tooltip natif (lecteurs d'écran, mobile).
+ */
+export function HelpTooltip({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <span className={`group relative inline-flex align-middle ${className}`}>
+      <span
+        tabIndex={0}
+        role="button"
+        aria-label={text}
+        title={text}
+        className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-gray-300 text-[9px] font-semibold leading-none text-gray-400 hover:border-gray-400 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 dark:border-gray-600 dark:text-gray-500 dark:hover:border-gray-400 dark:hover:text-gray-300"
+      >
+        ?
+      </span>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-60 -translate-x-1/2 rounded-md border border-gray-200 bg-white p-2 text-left text-xs font-normal normal-case leading-snug tracking-normal text-gray-700 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+      >
+        {text}
+      </span>
+    </span>
+  )
+}
+
 export function Card({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
     <div className={`rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-950 ${className}`}>
