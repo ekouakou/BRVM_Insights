@@ -61,6 +61,7 @@ import { CompanyChatBot } from '../components/CompanyChatBot'
 import { CompanyMarketEvents } from '../components/CompanyMarketEvents'
 import { CompanyProfile } from '../components/CompanyProfile'
 import { CompanySeasonalityCalendar } from '../components/CompanySeasonalityCalendar'
+import { CompanySeasonalComparison } from '../components/CompanySeasonalComparison'
 import { CompanyCyclicality } from '../components/CompanyCyclicality'
 import { CompanyInternationalPricingHistory } from '../components/CompanyInternationalPricingHistory'
 import { CompanyAnalysisNotes } from '../components/CompanyAnalysisNotes'
@@ -1214,6 +1215,8 @@ export function CompanyDashboard() {
               {selectedCompany?.is_seasonal && selectedCompany.is_seasonal !== 'non' && (
                 <CompanySeasonalityCalendar companyId={companyId} />
               )}
+
+              <CompanySeasonalComparison companyId={companyId} />
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <CompanyCyclicality companyId={companyId} />
