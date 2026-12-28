@@ -15,9 +15,9 @@ import {
   ReferenceDot,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
-import { todayIso, daysAgoIso } from '../lib/format'
+import { useCompanies } from '../lib/useCompanies'
+import { todayIso, daysAgoIso, fmtCompact } from '../lib/format'
 import type {
-  Company,
   CompanyLiquidity,
   CompanyPriceSeries,
   CompanySignal,
@@ -27,8 +27,9 @@ import type {
   RsiDivergenceEvent,
   TechnicalIndicatorPoint,
 } from '../lib/types'
-import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Tabs } from '../components/ui'
+import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
+import { CompanyCarousel } from '../components/CompanyCarousel'
 
 /** Couleur badge par score de signal composite (-2 à +2, voir api_signals.php). */
 function signalBadgeClass(score: number | null) {
@@ -81,10 +82,7 @@ export function Quotes() {
   const [showVwap, setShowVwap] = useState(false)
   const [signalsSelected, setSignalsSelected] = useState<number[]>([])
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   // Calendrier de bourse réel (marché entier, pas par entreprise) pour fixer
   // par défaut la période sur les 3 derniers jours de cotation — voir
@@ -364,25 +362,23 @@ export function Quotes() {
       </InfoPanel>
 
       <Card>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="flex-1 min-w-[220px]">
+        <div className="flex flex-col gap-4">
+          <label>
             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Entreprise</span>
-            <SearchableSelect
-              value={companyId !== null ? String(companyId) : ''}
-              onChange={(v) => selectCompany(v ? Number(v) : null)}
-              options={companies.map((c) => ({ value: String(c.company_id), label: `${c.symbol} — ${c.name}` }))}
-            />
+            <CompanyCarousel companies={companies} selectedId={companyId} onSelect={(id) => selectCompany(id)} />
           </label>
 
-          <label className="w-40">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-            <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
-          </label>
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="w-40">
+              <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
+              <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
+            </label>
 
-          <label className="w-40">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-            <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
-          </label>
+            <label className="w-40">
+              <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
+              <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+          </div>
         </div>
         {startDate > endDate && (
           <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
@@ -995,7 +991,7 @@ Quatre indicateurs complémentaires au signal composite ci-dessus — plus techn
                       {liquidity ? (
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${liquidityBadgeClass(liquidity.liquidity)}`}
-                          title={`Volume moyen : ${liquidity.avg_volume} · ${liquidity.zero_volume_ratio}% de jours sans transaction sur ${liquidity.total_days} jours`}
+                          title={`Échanges médians : ${fmtCompact(liquidity.median_turnover)} FCFA par séance · volume moyen : ${liquidity.avg_volume} · ${liquidity.zero_volume_ratio}% de jours sans transaction sur ${liquidity.total_days} jours`}
                         >
                           {liquidity.liquidity}
                         </span>
