@@ -25,10 +25,10 @@ import {
 import type jsPDF from 'jspdf'
 import type { CellHookData } from 'jspdf-autotable'
 import { callApi } from '../lib/apiClient'
+import { useCompanies } from '../lib/useCompanies'
 import { fmt, fmtCompact, daysAgoIso, todayIso } from '../lib/format'
 import { triggerDownload } from '../lib/download'
 import type {
-  Company,
   CorporateActionsListResult,
   FundamentalsRow,
   IndexHistoryPoint,
@@ -39,7 +39,8 @@ import type {
   CompanySignal,
   VolumeRankingRow,
 } from '../lib/types'
-import { Button, Card, ErrorState, HelpTooltip, InfoPanel, Input, LoadingState, SearchableSelect, Select, StatTile } from '../components/ui'
+import { Button, Card, ErrorState, HelpTooltip, InfoPanel, Input, LoadingState, Select, StatTile } from '../components/ui'
+import { CompanyCarousel } from '../components/CompanyCarousel'
 
 const ACTION_TYPE_LABELS: Record<string, string> = {
   dividende: 'Dividende',
@@ -175,10 +176,7 @@ export function CompanyReport() {
 
   const periodEnabled = !!companyId && startDate <= endDate
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
   const companies = companiesQuery.data ?? []
   const selectedCompany = companies.find((c) => c.company_id === companyId) ?? null
 
@@ -678,32 +676,29 @@ export function CompanyReport() {
       </InfoPanel>
 
       <Card>
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="flex-1 min-w-[240px]">
+        <div className="flex flex-col gap-4">
+          <label>
             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Entreprise</span>
-            <SearchableSelect
-              value={companyId !== null ? String(companyId) : ''}
-              onChange={(v) => setCompanyId(v ? Number(v) : null)}
-              placeholder="Choisir une entreprise…"
-              options={companies.map((c) => ({ value: String(c.company_id), label: `${c.symbol} — ${c.name}` }))}
-            />
+            <CompanyCarousel companies={companies} selectedId={companyId} onSelect={(id) => setCompanyId(id)} />
           </label>
-          <label className="w-40">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-            <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
-          </label>
-          <label className="w-40">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-            <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
-          </label>
-          <label className="w-48">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Indice de référence</span>
-            <Select value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
-              {(indicesListQuery.data ?? []).map((idx) => (
-                <option key={idx.code} value={idx.code}>{idx.name}</option>
-              ))}
-            </Select>
-          </label>
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="w-40">
+              <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
+              <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
+            </label>
+            <label className="w-40">
+              <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
+              <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+            <label className="w-48">
+              <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Indice de référence</span>
+              <Select value={benchmarkCode} onChange={(e) => setBenchmarkCode(e.target.value)}>
+                {(indicesListQuery.data ?? []).map((idx) => (
+                  <option key={idx.code} value={idx.code}>{idx.name}</option>
+                ))}
+              </Select>
+            </label>
+          </div>
         </div>
         {startDate > endDate && (
           <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>

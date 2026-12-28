@@ -12,13 +12,15 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { useCompanies } from '../lib/useCompanies'
 import { todayIso, daysAgoIso } from '../lib/format'
 import { compareNullable, type SortDir } from '../lib/sort'
 import { downloadCsv } from '../lib/csv'
-import type { Company, CorrelationResult, RelativeStrengthSeries, RiskAdjustedResult, RiskMetricsRow, TotalVariationSeries } from '../lib/types'
+import type { CorrelationResult, RelativeStrengthSeries, RiskAdjustedResult, RiskMetricsRow, TotalVariationSeries } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, SortableTh, StatTile, Tabs } from '../components/ui'
 import { groupCompaniesBySector, useCompanyColors, usePersistedSelection } from '../lib/companyGroups'
 import { SelectedCompanyColors } from '../components/CompanyColorPicker'
+import { CompanyCarouselGroup } from '../components/CompanyCarousel'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { VolatilityCharts } from '../components/VolatilityCharts'
 
@@ -30,6 +32,7 @@ type RiskAdjustedSortKey = 'symbol' | 'net_return_percent' | 'total_volatility_p
 type RiskMetricsSortKey =
   | 'symbol'
   | 'net_return_percent'
+  | 'total_return_percent'
   | 'cagr_percent'
   | 'annualized_volatility_percent'
   | 'sharpe_ratio'
@@ -78,10 +81,7 @@ export function Statistics() {
   const [riskAdjustedSort, setRiskAdjustedSort] = useState<{ key: RiskAdjustedSortKey; dir: SortDir } | null>(null)
   const [riskMetricsSort, setRiskMetricsSort] = useState<{ key: RiskMetricsSortKey; dir: SortDir } | null>(null)
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   const totalVariationQuery = useQuery({
     queryKey: ['total-variation', selected, startDate, endDate],
@@ -217,11 +217,11 @@ export function Statistics() {
     downloadCsv(
       `brvm_metriques_risque_avancees_${startDate}_${endDate}.csv`,
       [
-        'Symbole', 'Entreprise', 'Rdt net (%)', 'CAGR (%)', 'Vol. annualisée (%)', 'Sharpe', 'Sortino',
+        'Symbole', 'Entreprise', 'Rdt net (%)', 'Rdt dividendes compris (%)', 'CAGR (%)', 'Vol. annualisée (%)', 'Sharpe', 'Sortino',
         'Max Drawdown (%)', 'Calmar', 'VaR 95% (%)', 'CVaR 95% (%)', 'Skewness', 'Excess kurtosis', 'Bêta',
       ],
       sortedRiskMetrics.map((r) => [
-        r.symbol, r.name, r.net_return_percent,
+        r.symbol, r.name, r.net_return_percent, r.total_return_percent,
         r.insufficient_history ? null : r.cagr_percent,
         r.insufficient_history ? null : r.annualized_volatility_percent,
         r.insufficient_history ? null : r.sharpe_ratio,
@@ -315,73 +315,13 @@ export function Statistics() {
 
       <Card>
         <div className="flex flex-col gap-4">
-          <div className="max-h-64 overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">
-            {sectors.map((sector) => (
-              <div key={sector.name} className="mb-3 last:mb-0">
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                  {sector.name}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {sector.members.map((c) => (
-                    <label
-                      key={c.company_id}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium ${
-                        selected.includes(c.company_id)
-                          ? 'text-white'
-                          : 'border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300'
-                      }`}
-                      style={
-                        selected.includes(c.company_id)
-                          ? { backgroundColor: colorFor(c.company_id, selected), borderColor: colorFor(c.company_id, selected) }
-                          : undefined
-                      }
-                    >
-                      <input
-                        type="checkbox"
-                        className="hidden"
-                        checked={selected.includes(c.company_id)}
-                        onChange={() => toggleSelected(c.company_id)}
-                      />
-                      {c.symbol}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-
-            {unclassified.length > 0 && (
-              <div>
-                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                  Secteur non renseigné
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {unclassified.map((c) => (
-                    <label
-                      key={c.company_id}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium ${
-                        selected.includes(c.company_id)
-                          ? 'text-white'
-                          : 'border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300'
-                      }`}
-                      style={
-                        selected.includes(c.company_id)
-                          ? { backgroundColor: colorFor(c.company_id, selected), borderColor: colorFor(c.company_id, selected) }
-                          : undefined
-                      }
-                    >
-                      <input
-                        type="checkbox"
-                        className="hidden"
-                        checked={selected.includes(c.company_id)}
-                        onChange={() => toggleSelected(c.company_id)}
-                      />
-                      {c.symbol}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <CompanyCarouselGroup
+            sectors={sectors}
+            unclassified={unclassified}
+            selectedIds={selected}
+            onToggle={toggleSelected}
+            colorFor={colorFor}
+          />
 
           <SelectedCompanyColors
             companies={companies}
@@ -691,8 +631,8 @@ export function Statistics() {
           l'une y est arrivée en ligne quasi droite, l'autre en oscillant fortement. Ce tableau les distingue.
         </p>
         <p>
-          <strong>Colonne « Rendement net ».</strong> = (dernier cours de clôture − premier cours de clôture) ÷
-          premier cours, sur la période choisie. C'est la performance brute, identique à ce que montre l'onglet
+          <strong>Colonne « Rendement net ».</strong> = performance entre la première et la dernière
+          clôture de la période, dividendes nets compris. C'est la colonne « Dividendes compris » de l'onglet
           « Par performance » de l'écran Classements.
         </p>
         <p>
@@ -747,7 +687,7 @@ export function Statistics() {
                   <th className="pb-2 pr-3">Entreprise</th>
                   <SortableTh
                     label="Rendement net"
-                    help="(dernier cours de clôture − premier cours de clôture) ÷ premier cours, sur la période choisie — performance brute, identique à l'onglet « Par performance » de l'écran Classements."
+                    help="Performance entre la première et la dernière clôture de la période, dividendes nets compris."
                     active={riskAdjustedSort?.key === 'net_return_percent'}
                     dir={riskAdjustedSort?.dir ?? 'desc'}
                     onClick={() => toggleRiskAdjustedSort('net_return_percent')}
@@ -1058,6 +998,13 @@ export function Statistics() {
                         onClick={() => toggleRiskMetricsSort('net_return_percent')}
                       />
                       <SortableTh
+                        label="Div. compris"
+                        help="Même rendement avec les dividendes nets réinvestis à leur date de paiement. Le CAGR, le Sharpe et les autres métriques reposent sur ce rendement."
+                        active={riskMetricsSort?.key === 'total_return_percent'}
+                        dir={riskMetricsSort?.dir ?? 'desc'}
+                        onClick={() => toggleRiskMetricsSort('total_return_percent')}
+                      />
+                      <SortableTh
                         label="CAGR"
                         help="Rendement composé ramené à un rythme annuel (performance de la période extrapolée sur 1 an, à méthode constante)."
                         active={riskMetricsSort?.key === 'cagr_percent'}
@@ -1163,6 +1110,9 @@ export function Statistics() {
                           }`}
                         >
                           {r.net_return_percent !== null ? `${r.net_return_percent > 0 ? '+' : ''}${r.net_return_percent.toFixed(2)}%` : '—'}
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums">
+                          {r.total_return_percent != null ? `${r.total_return_percent > 0 ? '+' : ''}${r.total_return_percent.toFixed(2)}%` : '—'}
                         </td>
                         {r.insufficient_history ? (
                           <td className="py-2 text-gray-400 dark:text-gray-600" colSpan={11}>

@@ -14,12 +14,14 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
+import { useCompanies } from '../lib/useCompanies'
 import { todayIso, daysAgoIso } from '../lib/format'
-import type { Company, CompanyPriceSeries, CompanyWithReports, ComparisonResult, ShareTurnover } from '../lib/types'
+import type { CompanyPriceSeries, CompanyWithReports, ComparisonResult, ShareTurnover } from '../lib/types'
 import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, Select, StarRating, Tabs } from '../components/ui'
 import { IconButton, TrashIcon } from '../components/icons'
 import { groupCompaniesBySector, useCompanyColors, usePersistedSelection } from '../lib/companyGroups'
 import { SelectedCompanyColors } from '../components/CompanyColorPicker'
+import { CompanyCarouselGroup } from '../components/CompanyCarousel'
 import { LiquidityComparisonPanel } from '../components/LiquidityComparison'
 import { DividendComparisonPanel } from '../components/DividendComparison'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
@@ -188,10 +190,7 @@ export function Comparison() {
   const [volumeStartDate, setVolumeStartDate] = useState(todayIso())
   const [volumeEndDate, setVolumeEndDate] = useState(todayIso())
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   // Nombre de rapports au texte extrait par entreprise — la comparaison IA
   // (class/ReportComparisonService.php) exige text_extracted=1 sur les
@@ -352,24 +351,6 @@ export function Comparison() {
     return Array.from(byKey.values()).sort((a, b) => String(a.time).localeCompare(String(b.time)))
   }, [volumeSeries, volumeSingleDay])
 
-  function renderCompanyChip(c: Company) {
-    const isSelected = selected.includes(c.company_id)
-    return (
-      <label
-        key={c.company_id}
-        title={readyCompanyIds.has(c.company_id) ? undefined : "Aucun rapport avec texte extrait — exclue de l'analyse IA (reste disponible pour cours/volumes/rotation)"}
-        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium ${
-          isSelected ? 'text-white' : 'border-gray-300 text-gray-600 dark:border-gray-700 dark:text-gray-300'
-        }`}
-        style={isSelected ? { backgroundColor: colorFor(c.company_id, selected), borderColor: colorFor(c.company_id, selected) } : undefined}
-      >
-        <input type="checkbox" className="hidden" checked={isSelected} onChange={() => toggle(c.company_id)} />
-        {c.symbol}
-        {!readyCompanyIds.has(c.company_id) && <span className="ml-1 opacity-70">·</span>}
-      </label>
-    )
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -384,24 +365,15 @@ export function Comparison() {
         <div className="flex flex-col gap-4">
           <div>
             <span className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">Entreprises</span>
-            <div className="max-h-64 overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">
-              {sectors.map((sector) => (
-                <div key={sector.name} className="mb-3 last:mb-0">
-                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                    {sector.name}
-                  </div>
-                  <div className="flex flex-wrap gap-2">{sector.members.map(renderCompanyChip)}</div>
-                </div>
-              ))}
-              {unclassified.length > 0 && (
-                <div>
-                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                    Secteur non renseigné
-                  </div>
-                  <div className="flex flex-wrap gap-2">{unclassified.map(renderCompanyChip)}</div>
-                </div>
-              )}
-            </div>
+            <CompanyCarouselGroup
+              sectors={sectors}
+              unclassified={unclassified}
+              selectedIds={selected}
+              onToggle={toggle}
+              colorFor={colorFor}
+              getTitle={(c) => (readyCompanyIds.has(c.company_id) ? undefined : "Aucun rapport avec texte extrait — exclue de l'analyse IA (reste disponible pour cours/volumes/rotation)")}
+              renderMarker={(c) => (!readyCompanyIds.has(c.company_id) ? <span className="opacity-70">·</span> : null)}
+            />
             <p className="mt-1.5 text-xs text-gray-400 dark:text-gray-500">
               · = pas de rapport traité (exclue de l'analyse IA ci-dessous, disponible pour le reste)
             </p>

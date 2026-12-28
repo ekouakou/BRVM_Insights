@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
+import { useCompanies } from '../lib/useCompanies'
 import type {
-  Company,
   PortfolioAiProposal,
   PortfolioAiReview,
   PortfolioAiReviewDetail,
@@ -14,7 +14,9 @@ import type {
   PortfolioTeamProposal,
   PortfolioTeamResult,
 } from '../lib/types'
-import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, StarRating, StatTile } from '../components/ui'
+import { PortfolioPerformanceCard } from '../components/PortfolioPerformanceCard'
+import { CompanyCarousel } from '../components/CompanyCarousel'
+import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, Select, StarRating, StatTile } from '../components/ui'
 
 type Profile = 'prudent' | 'equilibre' | 'dynamique'
 type Role = 'defense' | 'milieu' | 'attaque'
@@ -49,40 +51,35 @@ function AddCompanyPicker({ excludeIds, onAdd, isPending }: { excludeIds: number
   const [companyId, setCompanyId] = useState('')
   const [amount, setAmount] = useState('')
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
   const companies = useMemo(
     () => [...(companiesQuery.data ?? [])].filter((c) => !excludeIds.includes(c.company_id)).sort((a, b) => a.symbol.localeCompare(b.symbol)),
     [companiesQuery.data, excludeIds],
   )
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="w-64">
+    <div className="flex flex-col gap-3">
+      <label>
         <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Entreprise</span>
-        <SearchableSelect
-          value={companyId}
-          onChange={setCompanyId}
-          options={companies.map((c) => ({ value: String(c.company_id), label: `${c.symbol} — ${c.name}` }))}
-        />
+        <CompanyCarousel companies={companies} selectedId={companyId ? Number(companyId) : null} onSelect={(id) => setCompanyId(String(id))} />
       </label>
-      <label className="w-44">
-        <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Montant envisagé (FCFA)</span>
-        <Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
-      </label>
-      <Button
-        variant="secondary"
-        disabled={!companyId || isPending}
-        onClick={() => {
-          onAdd(Number(companyId), amount !== '' ? Number(amount) : null)
-          setCompanyId('')
-          setAmount('')
-        }}
-      >
-        Ajouter à l'équipe
-      </Button>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="w-44">
+          <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Montant envisagé (FCFA)</span>
+          <Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+        <Button
+          variant="secondary"
+          disabled={!companyId || isPending}
+          onClick={() => {
+            onAdd(Number(companyId), amount !== '' ? Number(amount) : null)
+            setCompanyId('')
+            setAmount('')
+          }}
+        >
+          Ajouter à l'équipe
+        </Button>
+      </div>
     </div>
   )
 }
@@ -113,8 +110,8 @@ const SUB_SCORE_LABELS: Record<string, string> = {
   technical: 'Technique',
   momentum: 'Momentum',
   liquidity: 'Liquidité',
-  sector: 'Rang sectoriel',
-  market: 'Vs marché',
+  sector: 'Prix vs secteur',
+  market: 'Stabilité',
 }
 
 /**
@@ -943,8 +940,8 @@ export function PortfolioTeam() {
         <p>
           <strong>D'où viennent les rôles et les notes.</strong> Chaque titre reçoit le même score composite 0-100 que
           l'onglet « Score composite » du Screener (Fondamental 30%, Technique 25%, Momentum 15%, Liquidité 10%,
-          Secteur 10%, Marché 10%). Le rôle est déduit automatiquement de ces sous-scores (fondamental élevé et
-          momentum modéré → Défense ; momentum ou surperformance élevés → Attaque ; le reste → Milieu) — tu peux
+          Prix vs secteur 10%, Stabilité 10%). Le rôle est déduit automatiquement de ces sous-scores (fondamental élevé et
+          momentum modéré → Défense ; momentum élevé, c'est-à-dire titre qui bat l'indice → Attaque ; le reste → Milieu) — tu peux
           toujours forcer un autre rôle si tu connais une raison que les chiffres ne captent pas. Un badge
           « classification partielle » signale qu'aucun rapport financier n'a encore été traité pour ce titre : le
           rôle est alors déduit des seules données de marché, avec moins de confiance.
@@ -1117,6 +1114,8 @@ export function PortfolioTeam() {
               ))}
             </div>
           )}
+
+          <PortfolioPerformanceCard />
 
           <AiReviewPanel onApplied={invalidateTeam} />
 
