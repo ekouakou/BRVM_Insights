@@ -2939,3 +2939,34 @@ export interface ExternalAnalysis extends ExternalAnalysisSummary {
   html_content: string | null
   markdown_content: string | null
 }
+
+/** Étiquette d'entreprise (api_company_tags.php). Les étiquettes du catalogue ont un guide d'étude, retrouvé par leur code. */
+export interface CompanyTag {
+  id: number
+  code: string
+  label: string
+  family: 'profil' | 'metier' | 'bourse' | 'perso'
+  description: string | null
+  is_system: boolean
+  company_count: number
+  /** Règle qui pose et retire l'étiquette toute seule, chaque jour ; null = étiquette purement manuelle. */
+  auto_rule?: string | null
+}
+
+export interface CompanyTagLink {
+  company_id: number
+  symbol: string
+  company_name: string
+  tag_id: number
+  note: string | null
+  /** auto : posée par une règle, suit les données ; manuel : choisie par l'utilisateur, jamais modifiée par le recalcul. */
+  source: 'auto' | 'manuel'
+  created_at: string
+}
+
+export interface CompanyTagsOverview {
+  tags: CompanyTag[]
+  links: CompanyTagLink[]
+  /** Étiquettes automatiques retirées à la main : le recalcul ne les repose pas. */
+  exclusions?: { company_id: number; tag_id: number }[]
+}

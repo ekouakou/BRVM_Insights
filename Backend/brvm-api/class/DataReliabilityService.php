@@ -424,7 +424,12 @@ class DataReliabilityService {
             } elseif (preg_match_all('/\b(20\d{2})\b/', $row['title'], $m) && min($m[1]) > substr($row['publish_date'], 0, 4)) {
                 $this->add($common + [
                     'check' => 'publication_incoherente', 'severity' => 'erreur', 'title' => "Publié avant l'exercice concerné", 'detail' => $row['title'],
-                    'fields' => [self::field('publish_date', 'Date de publication', $row['publish_date'], null, 'date')], 'target' => $target,
+                    // L'erreur est tantôt dans la date, tantôt dans l'année du titre : les deux se corrigent ici.
+                    'fields' => [
+                        self::field('publish_date', 'Date de publication', $row['publish_date'], null, 'date'),
+                        self::field('title', 'Titre (année de l\'exercice lue dans le document)', $row['title'], null, 'text'),
+                    ],
+                    'target' => $target,
                 ]);
             }
             if ($row['file_hash']) {

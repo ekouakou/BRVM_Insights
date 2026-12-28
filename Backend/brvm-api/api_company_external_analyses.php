@@ -1,7 +1,8 @@
 <?php
 /**
- * API de l'historique des analyses externes d'une entreprise
- * (company_external_analyses, migration 041).
+ * API de l'historique des analyses externes (company_external_analyses,
+ * migrations 041 et 046) : celles d'une entreprise, et celles de l'écran
+ * Classements, qui portent sur toute la cote.
  *
  * Une analyse externe est faite HORS de l'application — typiquement par un
  * assistant IA à qui l'on a donné le dossier complet exporté depuis le
@@ -10,9 +11,9 @@
  * Rien n'est interprété ni recalculé : c'est un classeur daté.
  *
  * Actions :
- *   list        {company_id}                 → fiches sans les contenus (légères)
+ *   list        {company_id} ou {scope: "classements"} → fiches sans les contenus (légères)
  *   get         {id}                         → fiche complète (HTML + Markdown)
- *   save        {company_id, title, ...}     → crée ; avec {id} → met à jour
+ *   save        {company_id ou scope, title, ...} → crée ; avec {id} → met à jour
  *   upload_pdf  multipart {id, file}         → joint ou remplace le PDF
  *   remove_pdf  {id}                         → retire le PDF joint
  *   delete      {id}                         → supprime la fiche et son PDF
@@ -43,6 +44,9 @@ class CompanyExternalAnalysesAPI {
     const MAX_CONTENT_BYTES = 8388608; // 8 Mo
     /** Taille maximale du PDF joint, en octets. */
     const MAX_PDF_BYTES = 31457280; // 30 Mo
+
+    /** Portées sans entreprise : l'analyse concerne toute la cote. */
+    const MARKET_SCOPES = ['classements'];
 
     private $crud;
 
@@ -85,7 +89,8 @@ class CompanyExternalAnalysesAPI {
     private function summaryRow($row) {
         return [
             'id' => (int) $row['id'],
-            'company_id' => (int) $row['company_id'],
+            'company_id' => $row['company_id'] !== null ? (int) $row['company_id'] : null,
+            'scope' => $row['scope'],
             'title' => $row['title'],
             'analysis_date' => $row['analysis_date'],
             'source' => $row['source'],
@@ -105,21 +110,36 @@ class CompanyExternalAnalysesAPI {
     }
 
     private function selectSummary() {
-        return "SELECT id, company_id, title, analysis_date, source, period_start, period_end, summary,
+        return "SELECT id, company_id, scope, title, analysis_date, source, period_start, period_end, summary,
                        COALESCE(LENGTH(html_content), 0) AS html_size,
                        COALESCE(LENGTH(markdown_content), 0) AS markdown_size,
                        pdf_path, pdf_original_name, pdf_size, created_at, updated_at
                 FROM company_external_analyses";
     }
 
-    private function listAnalyses($input) {
+    /** À qui appartient la fiche : [scope, company_id] ; company_id est null pour une portée de marché. */
+    private function owner($input) {
+        $scope = trim((string) ($input['scope'] ?? ''));
+        if ($scope !== '' && $scope !== 'entreprise') {
+            if (!in_array($scope, self::MARKET_SCOPES, true)) {
+                throw new Exception("Portée inconnue : $scope");
+            }
+            return [$scope, null];
+        }
         $companyId = (int) ($input['company_id'] ?? 0);
         if (!$companyId) {
             throw new Exception("company_id requis");
         }
+        return ['entreprise', $companyId];
+    }
+
+    private function listAnalyses($input) {
+        list($scope, $companyId) = $this->owner($input);
+        $where = $companyId !== null ? 'company_id = ?' : 'scope = ?';
+        $value = $companyId !== null ? $companyId : $scope;
         $rows = $this->crud->executeCustomQuery(
-            $this->selectSummary() . " WHERE company_id = ? ORDER BY analysis_date DESC, id DESC",
-            [$companyId]
+            $this->selectSummary() . " WHERE $where ORDER BY analysis_date DESC, id DESC",
+            [$value]
         ) ?: [];
 
         // with_content : l'export du dossier complet a besoin du Markdown de chaque analyse.
@@ -127,8 +147,8 @@ class CompanyExternalAnalysesAPI {
         $contents = [];
         if ($withContent && !empty($rows)) {
             $full = $this->crud->executeCustomQuery(
-                "SELECT id, markdown_content FROM company_external_analyses WHERE company_id = ?",
-                [$companyId]
+                "SELECT id, markdown_content FROM company_external_analyses WHERE $where",
+                [$value]
             ) ?: [];
             foreach ($full as $row) {
                 $contents[(int) $row['id']] = $row['markdown_content'];
@@ -200,11 +220,9 @@ class CompanyExternalAnalysesAPI {
         $id = (int) ($input['id'] ?? 0);
         $existing = $id ? $this->findOrFail($id) : null;
 
-        $companyId = $existing ? (int) $existing['company_id'] : (int) ($input['company_id'] ?? 0);
-        if (!$companyId) {
-            throw new Exception("company_id requis");
-        }
-        if (!$existing) {
+        // Une fiche existante garde son propriétaire, quoi que dise la requête.
+        list($scope, $companyId) = $this->owner($existing ?: $input);
+        if (!$existing && $companyId !== null) {
             $company = $this->crud->executeCustomQuery("SELECT id FROM companies WHERE id = ?", [$companyId]) ?: [];
             if (empty($company)) {
                 throw new Exception("Entreprise non trouvée");
@@ -260,10 +278,11 @@ class CompanyExternalAnalysesAPI {
         } else {
             $stmt = $pdo->prepare(
                 "INSERT INTO company_external_analyses
-                     (title, analysis_date, source, period_start, period_end, summary, html_content, markdown_content, company_id)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                     (title, analysis_date, source, period_start, period_end, summary, html_content, markdown_content, company_id, scope)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             $params[] = $companyId;
+            $params[] = $scope;
             $stmt->execute($params);
             $id = (int) $pdo->lastInsertId();
         }
@@ -311,9 +330,14 @@ class CompanyExternalAnalysesAPI {
             throw new Exception("Ce fichier n'est pas un PDF valide");
         }
 
-        $company = $this->crud->executeCustomQuery("SELECT symbol FROM companies WHERE id = ?", [(int) $row['company_id']]) ?: [];
-        $symbol = preg_replace('/[^A-Za-z0-9_-]/', '_', $company[0]['symbol'] ?? 'inconnu');
-        $dir = EXTERNAL_ANALYSES_STORAGE_DIR . '/' . $symbol;
+        if ($row['company_id'] !== null) {
+            $company = $this->crud->executeCustomQuery("SELECT symbol FROM companies WHERE id = ?", [(int) $row['company_id']]) ?: [];
+            $folder = $company[0]['symbol'] ?? 'inconnu';
+        } else {
+            // Minuscules : ne peut pas se confondre avec le symbole d'une entreprise.
+            $folder = $row['scope'];
+        }
+        $dir = EXTERNAL_ANALYSES_STORAGE_DIR . '/' . preg_replace('/[^A-Za-z0-9_-]/', '_', $folder);
         if (!is_dir($dir) && !mkdir($dir, 0755, true)) {
             throw new Exception("Impossible de créer le dossier de stockage");
         }

@@ -6,6 +6,7 @@ import type {
   CompanyAnalysisNote,
   CompanyBusinessRelationship,
   CompanyCyclicalityProfile,
+  CompanyTagsOverview,
   CompanyInternationalPricingEntry,
   CompanyMarketEvent,
   CompanyMarketFactorsData,
@@ -27,7 +28,9 @@ import type {
   VolumeRankingRow,
 } from './types'
 
-import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, percent, table, text } from './dossierModel'
+import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, percent, subtitle, table, text } from './dossierModel'
+import { STUDY_GUIDES, TAG_FAMILIES } from './companyGuides'
+import { assignedTags } from './useCompanyTags'
 import type { CompanyDossier, DossierBlock, DossierSection } from './dossierModel'
 import {
   backtestSection,
@@ -124,6 +127,7 @@ interface DossierData {
   dividends?: DividendHistory
   actions?: CorporateActionsListResult
   cyclicality?: CompanyCyclicalityProfile | null
+  tags?: CompanyTagsOverview
   seasonality?: { months: CompanySeasonalityMonth[] }
   pricing?: { history: CompanyInternationalPricingEntry[] }
   positions?: { positions: CompanyMarketPositionEntry[] }
@@ -150,6 +154,7 @@ const REQUEST_LABELS: Record<keyof DossierData, string> = {
   dividends: 'Dividendes',
   actions: 'Opérations sur titres',
   cyclicality: 'Profil de cyclicité',
+  tags: 'Étiquettes et guides d’étude',
   seasonality: 'Saisonnalité',
   pricing: 'Prix fixés à l’international',
   positions: 'Position de marché',
@@ -179,6 +184,7 @@ export async function loadCompanyDossier(company: Company, startDate: string, en
     dividends: () => callApi('api_dividends.php', 'company_history', { company_id: id, months: 60 }),
     actions: () => callApi('api_bulletin_corporate_actions.php', 'list', { company_id: id }),
     cyclicality: () => callApi('api_company_cyclicality_profile.php', 'get', { company_id: id }),
+    tags: () => callApi('api_company_tags.php', 'overview', {}),
     seasonality: () => callApi('api_company_seasonality_calendar.php', 'list', { company_id: id }),
     pricing: () => callApi('api_company_international_pricing.php', 'list', { company_id: id }),
     positions: () => callApi('api_company_market_position.php', 'list', { company_id: id }),
@@ -221,6 +227,7 @@ export function buildCompanyDossier(company: Company, startDate: string, endDate
 
   const sections = [
     identitySection(company, data),
+    tagsSection(id, data.tags),
     summarySection(lastQuote, screenerRow, volumeRow, riskRow, data.signal),
     rankingsSection(id, extras, data),
     compositeSection(id, extras),
@@ -305,6 +312,42 @@ function emptySources(data: DossierData, extras: ExtrasData): string[] {
   if (extras.executionFlow?.intervals?.length === 0 && extras.snapshots?.snapshots?.length === 0) empty.push('Carnet d’ordres : aucun relevé ni flux d’exécution sur la période.')
   if (data.aiAnalyses && data.aiAnalyses.length === 0) empty.push('Analyses IA du tableau de bord : aucune enregistrée.')
   return empty
+}
+
+/** Les étiquettes de la société et, pour chacune, son guide d'étude en entier : le dossier doit se suffire. */
+function tagsSection(companyId: number, overview: CompanyTagsOverview | undefined): DossierSection | null {
+  if (!overview || !Array.isArray(overview.tags) || !Array.isArray(overview.links)) return null
+  const assigned = assignedTags(overview, companyId)
+  if (assigned.length === 0) return null
+  const labelled = (value: string): DossierBlock => paragraph(`${value} :`)
+  const familyLabel = (id: string) => TAG_FAMILIES.find((f) => f.id === id)?.label ?? id
+  const blocks: DossierBlock[] = [
+    paragraph('Une étiquette dit comment étudier la société. « Automatique » : posée par une règle appliquée aux données, recalculée chaque jour ; « Choisie » : posée à la main.'),
+    table(
+      ['Étiquette', 'Famille', 'Ce qu’elle veut dire', 'Pourquoi ici', 'Origine'],
+      assigned.map(({ tag, link }) => [tag.label, familyLabel(tag.family), text(tag.description), text(link.note), link.source === 'auto' ? 'Automatique' : 'Choisie']),
+    ),
+  ]
+  for (const { tag } of assigned) {
+    const guide = STUDY_GUIDES[tag.code]
+    if (!guide) continue
+    blocks.push(
+      subtitle(`Guide d’étude — ${tag.label}`),
+      paragraph(guide.essence),
+      labelled('À quoi on la reconnaît'),
+      { type: 'list', items: guide.recognize },
+      table(['N°', 'Question à se poser'], guide.study.map((line, index) => [String(index + 1), line])),
+      table(['Indicateur', 'Ce qu’on en attend'], guide.indicators.map((i) => [i.label, i.hint])),
+      labelled('Quand s’y intéresser'),
+      { type: 'list', items: guide.buy },
+      labelled('Quand s’en méfier ou alléger'),
+      { type: 'list', items: guide.sell },
+      labelled('Les pièges'),
+      { type: 'list', items: guide.traps },
+      paragraph(`Sur notre marché : ${guide.brvm}`),
+    )
+  }
+  return { title: 'Étiquettes et guides d’étude', blocks }
 }
 
 function identitySection(company: Company, data: DossierData): DossierSection {

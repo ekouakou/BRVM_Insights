@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit;
 }
-foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper'] as $class) {
+foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService'] as $class) {
     require_once __DIR__ . "/../class/$class.php";
 }
 
@@ -31,6 +31,7 @@ check('SNTS PER', 8.64, $fr['quotes']['SNTS']['per']);
 check('SNTS dividende', 174.0, $fr['quotes']['SNTS']['dividend_net']);
 check('SNTS date dividende', '2026-05-26', $fr['quotes']['SNTS']['dividend_date']);
 check('titre suspendu : volume nul', 0, $fr['quotes']['SICC']['volume']);
+check('titre suspendu : signalé comme tel, pas les autres', [true, false], [$fr['quotes']['SICC']['suspended'], $fr['quotes']['SNTS']['suspended']]);
 check('titre suspendu : cours de référence', 8400.0, $fr['quotes']['SICC']['close']);
 check('PER collé au rendement', 488.23, $fr['quotes']['BNBC']['per']);
 check('date collée au montant', '2026-09-18', $fr['quotes']['SMBC']['dividend_date']);
@@ -298,6 +299,73 @@ $releases = MarketNewsScraper::parseSikaReleases($cotation);
 check('Sika, communiqués : un seul, les articles ne sont pas pris', [['title' => 'SONATEL : Communique de Presse', 'url' => 'https://www.sikafinance.com/docs/sonatel-communique-de-presse.pdf', 'published_at' => '2026-12-08 00:00:00']], $releases);
 check('Sika, page de cotation : les communiqués ne sont pas pris pour des articles', 1, count(MarketNewsScraper::parseSikaCompanyPage($cotation)));
 check('communiqué : adresse de PDF reconnue', [true, true, false], [MarketNewsScraper::isPdfUrl('https://x.test/docs/a.pdf'), MarketNewsScraper::isPdfUrl('https://x.test/a.PDF?v=2'), MarketNewsScraper::isPdfUrl('https://x.test/marches/pdf-du-jour_12')]);
+
+// --- Étiquettes d'entreprise automatiques ---------------------------------
+$liq = function (float $median, int $zero, int $sessions = 30) { return ['median_turnover' => $median, 'zero_volume_days' => $zero, 'sessions' => $sessions, 'label' => MarketAnalytics::liquidityLabel($median, $zero / $sessions)]; };
+$illiquid = CompanyTagRules::illiquid([1 => $liq(250000000.0, 0), 2 => $liq(1200000.0, 2), 3 => $liq(40000000.0, 12), 4 => $liq(100000.0, 3, 5)]);
+check('peu liquide : faible valeur échangée ou séances vides', [2, 3], array_keys($illiquid));
+check('peu liquide : raison lisible', '1,20 M FCFA échangés par séance (médiane), 2 séances sans échange sur 30', $illiquid[2]);
+check('peu liquide : sans cotations, la règle ne décide pas', null, CompanyTagRules::illiquid([]));
+
+$yields = [1 => 9.0, 2 => 7.0, 3 => 6.0, 4 => 4.0, 5 => 3.0, 6 => null, 7 => 8.0];
+$paid = [1 => [2024, 2025, 2026], 2 => [2025, 2026], 3 => [2023, 2024, 2026], 7 => [2019, 2020, 2026]];
+$income = CompanyTagRules::incomeStocks($yields, $paid, 2026);
+check('rendement : au-dessus de la médiane ET dividende régulier (3 : sous la médiane ; 2 et 7 : pas assez d\'années)', [1], array_keys($income));
+check('rendement : raison lisible', 'Rendement net 9,0 % (médiane du marché 6,5 %), dividende versé 3 années sur les 4 dernières', $income[1]);
+check('rendement : le plancher de 5 % prime sur une médiane basse', [1], array_keys(CompanyTagRules::incomeStocks([1 => 5.5, 2 => 4.0, 3 => 3.0, 4 => 2.0, 5 => 1.0], [1 => [2024, 2025, 2026], 2 => [2024, 2025, 2026]], 2026)));
+check('rendement : trop peu de rendements publiés, la règle ne décide pas', null, CompanyTagRules::incomeStocks([1 => 9.0, 2 => 7.0], $paid, 2026));
+
+$report = function (string $end, $rev, $revPrev, $net, $netPrev) { return ['period_end_date' => $end, 'revenue' => $rev, 'revenue_prior_year' => $revPrev, 'net_income' => $net, 'net_income_prior_year' => $netPrev]; };
+$reports = [
+    1 => [$report('2026-06-30', 60, 50, -5, 4), $report('2025-12-31', 120, 100, 12, 10), $report('2025-12-31', 999, 100, 1, 10), $report('2024-12-31', 100000, 85000, 10000, 8000)],
+    2 => [$report('2025-12-31', 92, 85.6, -0.7, 21)],
+    3 => [$report('2025-12-31', 120, 100, 12, 10), $report('2023-12-31', 80, 60, 8, 6)],
+    4 => [$report('2025-12-31', 120, 100, 9, 10), $report('2024-12-31', 100, 85, 10, 8)],
+    5 => [$report('2025-12-31', 120000, 100, 12, 10), $report('2024-12-31', 100, 85, 10, 8)],
+];
+check('exercices annuels : un par année, la première analyse gagne, semestres écartés', [2025, 2024], array_column(CompanyTagRules::annualExercises($reports[1]), 'year'));
+check('redressement : perte sur le dernier exercice annuel, pas sur un semestre', [2], array_keys(CompanyTagRules::turnarounds($reports)));
+check('redressement : raison', "Résultat net négatif sur l'exercice 2025", CompanyTagRules::turnarounds($reports)[2]);
+$growers = CompanyTagRules::growers($reports);
+check('croissance : deux exercices de suite, unités différentes acceptées', [1], array_keys($growers));
+check('croissance : raison', "Chiffre d'affaires +17,6 % en 2024, +20,0 % en 2025, bénéfice en hausse les deux années", $growers[1]);
+check('croissance : sans rapport, la règle ne décide pas', null, CompanyTagRules::growers([]));
+
+$profiles = CompanyTagRules::fromProfiles([
+    1 => ['sector' => 'Agriculture', 'is_seasonal' => 'oui', 'parent_group_name' => 'SIFCA', 'is_trading_company' => 0, 'cyclicality_level' => 'fort', 'commodity_reference' => 'SICOM Singapour'],
+    2 => ['sector' => 'Banques', 'is_seasonal' => 'non', 'parent_group_name' => '', 'is_trading_company' => '1', 'cyclicality_level' => 'modere', 'commodity_reference' => null],
+    3 => ['sector' => 'Télécommunications', 'listing_status' => 'suspendue', 'is_seasonal' => 'partiellement', 'parent_group_name' => null, 'is_trading_company' => 0, 'cyclicality_level' => 'non_cyclique', 'commodity_reference' => ''],
+]);
+check('fiche : cyclique, défensive, banque', [[1], [3], [2]], [array_keys($profiles['cyclique']), array_keys($profiles['defensive']), array_keys($profiles['banque'])]);
+check('fiche : cotation suspendue', [3 => 'Cotation suspendue par la BRVM'], $profiles['suspendue']);
+check('fiche : matière, saison, groupe, trading', [[1 => 'Matière de référence : SICOM Singapour'], [1], [1 => 'Groupe : SIFCA'], [2]], [$profiles['matieres_premieres'], array_keys($profiles['saisonniere']), $profiles['filiale_groupe'], array_keys($profiles['trading'])]);
+
+$plan = CompanyTagRules::plan(
+    [1 => 'nouvelle raison', 2 => 'raison', 3 => 'raison', 5 => 'raison', 6 => 'raison'],
+    [1 => ['source' => 'auto', 'note' => 'ancienne raison'], 2 => ['source' => 'auto', 'note' => 'raison'], 4 => ['source' => 'auto', 'note' => 'x'], 5 => ['source' => 'manuel', 'note' => 'mon avis'], 6 => ['source' => 'manuel', 'note' => null], 7 => ['source' => 'manuel', 'note' => 'gardée']]
+);
+check('recalcul : pose ce qui manque', [3 => 'raison'], $plan['add']);
+check('recalcul : rafraîchit la raison des étiquettes automatiques seulement', [1 => 'nouvelle raison'], $plan['update']);
+check('recalcul : retire les automatiques devenues fausses, jamais les manuelles', [4], $plan['remove']);
+check('chaque règle est décrite', true, count(CompanyTagRules::DESCRIPTIONS) === 12 && !in_array('', CompanyTagRules::DESCRIPTIONS, true));
+
+// --- Complément des analyses de rapports (trésorerie passive, capacité d'autofinancement) ---
+$stored = ['key_financials' => ['revenue' => 92004268000, 'cash_position' => 76781848000, 'total_assets' => 259448239000]];
+$fresh = ['revenue' => 92004268, 'cash_position' => 76781848, 'total_assets' => 259448239, 'bank_overdrafts' => 2000000, 'cash_flow_before_working_capital' => 7502862];
+check('complément : unité retrouvée (réponse en milliers, analyse en francs)', 1000.0, ReportFieldBackfillService::unitFactor($stored['key_financials'], $fresh));
+list($merged, $status) = ReportFieldBackfillService::merge($stored, $fresh);
+check('complément : champs ramenés à l\'unité de l\'analyse', ['done', 2000000000.0, 7502862000.0], [$status, $merged['key_financials']['bank_overdrafts'], $merged['key_financials']['cash_flow_before_working_capital']]);
+check('complément : le reste de l\'analyse est intact', 92004268000, $merged['key_financials']['revenue']);
+check('complément : une analyse complétée n\'est pas redemandée', [true, false], [ReportFieldBackfillService::needsBackfill($stored), ReportFieldBackfillService::needsBackfill($merged)]);
+list($unknown, $status) = ReportFieldBackfillService::merge($stored, ['revenue' => 5, 'bank_overdrafts' => 12]);
+check('complément : unité introuvable, rien n\'est écrit mais le rapport est marqué', ['unknown_unit', false, false], [$status, array_key_exists('bank_overdrafts', $unknown['key_financials']), ReportFieldBackfillService::needsBackfill($unknown)]);
+list($empty, $status) = ReportFieldBackfillService::merge($stored, ['bank_overdrafts' => null, 'cash_flow_before_working_capital' => null]);
+check('complément : montants absents du rapport, notés comme tels', ['done', null], [$status, $empty['key_financials']['bank_overdrafts']]);
+list($manual, ) = ReportFieldBackfillService::merge(['key_financials' => ['revenue' => 100, 'bank_overdrafts' => 7]], ['revenue' => 100, 'bank_overdrafts' => 9, 'cash_flow_before_working_capital' => 3]);
+check('complément : une valeur saisie à la main n\'est pas écrasée', [7, 3.0], [$manual['key_financials']['bank_overdrafts'], $manual['key_financials']['cash_flow_before_working_capital']]);
+check('complément : unités contradictoires, pas de décision', null, ReportFieldBackfillService::unitFactor(['revenue' => 1000, 'total_assets' => 5], ['revenue' => 1, 'total_assets' => 5]));
+check('complément : analyse sans chiffres, rien à faire', false, ReportFieldBackfillService::needsBackfill(['key_financials' => null]));
+
 
 echo $failures ? "$failures échec(s) sur $count\n" : "$count tests réussis\n";
 exit($failures ? 1 : 0);

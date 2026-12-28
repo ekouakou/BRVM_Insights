@@ -34,6 +34,7 @@ const PortfolioTeam = lazy(() => import('./pages/PortfolioTeam').then((m) => ({ 
 const OcrReports = lazy(() => import('./pages/OcrReports').then((m) => ({ default: m.OcrReports })))
 const DataReliability = lazy(() => import('./pages/DataReliability').then((m) => ({ default: m.DataReliability })))
 const Glossary = lazy(() => import('./pages/Glossary').then((m) => ({ default: m.Glossary })))
+const StudyGuides = lazy(() => import('./pages/StudyGuides').then((m) => ({ default: m.StudyGuides })))
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 
 function Protected({ children }: { children: ReactNode }) {
@@ -80,6 +81,7 @@ export default function App() {
         <Route path="/data-reliability" element={<Protected><DataReliability /></Protected>} />
         <Route path="/ocr" element={<Protected><OcrReports /></Protected>} />
         <Route path="/dictionnaire" element={<Protected><Glossary /></Protected>} />
+        <Route path="/guides" element={<Protected><StudyGuides /></Protected>} />
         <Route path="*" element={<Protected><NotFound /></Protected>} />
       </Routes>
     </AuthProvider>

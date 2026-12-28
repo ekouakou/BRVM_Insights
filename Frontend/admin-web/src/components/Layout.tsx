@@ -91,7 +91,10 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
   },
   {
     section: 'Aide',
-    items: [{ to: '/dictionnaire', label: 'Dictionnaire' }],
+    items: [
+      { to: '/guides', label: 'Guides d’étude' },
+      { to: '/dictionnaire', label: 'Dictionnaire' },
+    ],
   },
 ]
 

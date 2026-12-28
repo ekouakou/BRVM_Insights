@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fmt } from '../../lib/format'
 import { keyFigureRank, useCompanyKeyFigures } from '../../lib/useCompanyKeyFigures'
+import { CompanyTags } from '../CompanyTags'
 import { QueryState } from '../QueryState'
 import { Modal } from '../ui'
 import { signalBadgeClass, frDate } from './dashboardFormat'
@@ -50,6 +51,7 @@ export function CompanyBanner({
           {selectedCompany.sector_name && (
             <div className="text-xs text-gray-500 dark:text-gray-400">{selectedCompany.sector_name}</div>
           )}
+          <CompanyTags companyId={selectedCompany.company_id} symbol={selectedCompany.symbol} />
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
           {/* PER et rendement : chiffres officiels du bulletin BRVM, identiques à ceux

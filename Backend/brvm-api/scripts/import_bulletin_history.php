@@ -1,7 +1,7 @@
 <?php
 /**
- * Importe l'historique officiel (cours, volumes, PER, dividendes nets, indices)
- * depuis les Bulletins Officiels de la Cote. Sans IA : nécessite `pdftotext`.
+ * Importe l'historique officiel (cours, volumes, PER, dividendes nets, indices,
+ * carnet d'ordres de fin de séance) depuis les Bulletins Officiels de la Cote. Sans IA : nécessite `pdftotext`.
  *
  *   php scripts/import_bulletin_history.php [--from=2025-01-01] [--to=2026-12-28] [--download-only]
  *
@@ -19,6 +19,7 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/../class/DbConnect.php';
 require_once __DIR__ . '/../class/DynamiqueCrud.php';
 require_once __DIR__ . '/../class/BulletinQuotesParser.php';
+require_once __DIR__ . '/../class/BulletinOrderBookService.php';
 require_once __DIR__ . '/../class/StockSplitService.php';
 require_once __DIR__ . '/../class/TechnicalIndicatorsCalculator.php';
 
@@ -200,6 +201,8 @@ function import(array $dates): void {
         ON DUPLICATE KEY UPDATE close_value = VALUES(close_value), variation_percent = COALESCE(VALUES(variation_percent), variation_percent)');
 
     $factors = [];
+    $orderBooks = new BulletinOrderBookService($crud);
+    $bookCount = 0;
     foreach ($sessions as $date => $session) {
         $pdo->beginTransaction();
         foreach ($session['quotes'] as $symbol => $q) {
@@ -230,8 +233,30 @@ function import(array $dates): void {
             }
         }
         $pdo->commit();
+        // Carnet de fin de séance : un bulletin dont la mise en page a changé ne doit pas bloquer l'import des cours.
+        try {
+            $bookCount += $orderBooks->importFromText($date, file_get_contents(textFile($date)), function ($id) use ($splits, $date) { return $splits->factorAt($id, $date); });
+        } catch (Exception $e) {
+            echo "$date : carnet d'ordres non lu (" . $e->getMessage() . ")\n";
+        }
     }
-    echo count($sessions) . " séances importées\n";
+    echo count($sessions) . " séances importées, $bookCount carnets de fin de séance\n";
+
+    // Statut de cotation, d'après le bulletin le plus récent : « SP » = suspendue. Une société radiée n'est jamais touchée.
+    // Un rattrapage de vieilles séances ne doit pas réécrire le statut d'aujourd'hui.
+    $lastKnown = $pdo->query("SELECT MAX(trading_date) FROM stock_quotes WHERE source = 'bulletin'")->fetchColumn();
+    if ($sessions && max(array_keys($sessions)) >= $lastKnown) {
+        ksort($sessions);
+        $latest = end($sessions);
+        $status = $pdo->prepare("UPDATE companies SET listing_status = ? WHERE id = ? AND listing_status = ?");
+        foreach ($latest['quotes'] as $symbol => $q) {
+            $suspended = !empty($q['suspended']);
+            $status->execute([$suspended ? 'suspendue' : 'cotee', (int) $companies[$symbol], $suspended ? 'cotee' : 'suspendue']);
+            if ($status->rowCount()) {
+                echo "$symbol : cotation " . ($suspended ? 'suspendue' : 'reprise') . " (bulletin du " . key($sessions) . ")\n";
+            }
+        }
+    }
 
     // Séances connues par le site seulement : ouverture et plus bas à 0 les jours sans échange.
     $pdo->exec('UPDATE stock_quotes SET open_price = close_price, low_price = close_price, high_price = GREATEST(high_price, close_price)

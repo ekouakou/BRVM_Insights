@@ -28,7 +28,7 @@ const figures = [
 const ranking = (companyId: number) => ({ row: { company_id: companyId, yield_percent: 4.45, last_amount: 209.25, last_date: '2025-06-03' }, rank: 1, total: 1 })
 
 function show(companyId: number, dividendStanding: unknown) {
-  vi.mocked(callApi).mockResolvedValue(figures)
+  vi.mocked(callApi).mockImplementation(async (endpoint: string) => (endpoint === 'api_company_tags.php' ? { tags: [], links: [] } : figures) as never)
   const banner = { signalQuery: idle, dividendRankingQuery: { ...idle, data: { rows: [] } }, liquidityRankingQuery: idle, marketPerfQuery: idle, dividendStanding, liquidityStanding: null, forSaleStanding: null, tradedStanding: null, myLiquidityRow: null, perfStanding: null, volatilityStanding: null }
   render(
     <QueryClientProvider client={createQueryClient()}>

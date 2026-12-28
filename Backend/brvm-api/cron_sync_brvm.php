@@ -27,6 +27,7 @@ define('MAX_EXECUTION_TIME', 300); // 5 minutes
 define('FACTORS_MARK_FILE', __DIR__ . '/logs/last_market_factors_sync');
 define('FACTORS_ATTEMPT_FILE', __DIR__ . '/logs/last_market_factors_attempt');
 // Actualité : les fils sont relus toutes les 3 heures, et le texte des articles relevé à chaque passage.
+define('COMPANY_TAGS_MARK_FILE', __DIR__ . '/logs/last_company_tags_sync');
 define('NEWS_FEEDS_MARK_FILE', __DIR__ . '/logs/last_news_feeds_sync');
 define('NEWS_FEEDS_INTERVAL', 3 * 3600);
 define('NEWS_CONTENTS_PER_RUN', 40);
@@ -48,6 +49,11 @@ require_once __DIR__ . '/class/TechnicalIndicatorsCalculator.php';
 require_once __DIR__ . '/class/OneSignalNotifier.php';
 require_once __DIR__ . '/class/MarketFactorsScraper.php';
 require_once __DIR__ . '/class/MarketNewsScraper.php';
+require_once __DIR__ . '/class/CompanyTagService.php';
+require_once __DIR__ . '/class/AiClientInterface.php';
+require_once __DIR__ . '/class/AiChatClientInterface.php';
+require_once __DIR__ . '/class/GeminiClient.php';
+require_once __DIR__ . '/class/ReportFieldBackfillService.php';
 
 class BRVMCronSync {
     private $crud;
@@ -219,6 +225,8 @@ class BRVMCronSync {
             // Avant le test d'ouverture : ces sources publient aussi hors séance.
             $this->syncMarketFactorsOnceADay();
             $this->syncNews();
+            $this->recomputeCompanyTagsOnceADay();
+            $this->completeReportAnalyses();
 
             // Vérifier si le marché est ouvert
             if (!$this->isMarketOpen()) {
@@ -292,12 +300,46 @@ class BRVMCronSync {
     }
 
     /**
+     * Ajoute par petits lots la trésorerie passive et la capacité
+     * d'autofinancement aux analyses de rapports faites avant que ces champs
+     * existent : trois rapports par passage, jusqu'à épuisement. Ne fait
+     * jamais échouer la synchro des cours.
+     */
+    private function completeReportAnalyses() {
+        try {
+            $service = new ReportFieldBackfillService($this->crud);
+            if (!$service->pending()) {
+                return;
+            }
+            $stats = $service->run(3);
+            $this->log("Analyses de rapports complétées : {$stats['done']} ; unité non reconnue : {$stats['unknown_unit']} ; sans texte : {$stats['no_text']} ; échecs : {$stats['failed']} ; restent {$stats['remaining']}");
+        } catch (Throwable $e) {
+            $this->log("Complément des analyses de rapports : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
      * Relève une fois par jour le dollar, les matières premières, les taux de
      * la BCEAO et l'actualité des sociétés (environ 1 min 30). Ne fait jamais
      * échouer la synchro des cours. Après un relevé incomplet, nouvel essai
      * deux heures plus tard au plus tôt, pour ne pas solliciter une source en
      * panne à chaque passage du cron.
      */
+    private function recomputeCompanyTagsOnceADay() {
+        $today = date('Y-m-d');
+        if (@file_get_contents(COMPANY_TAGS_MARK_FILE) === $today) {
+            return;
+        }
+        try {
+            $summary = (new CompanyTagService($this->crud))->recompute();
+            file_put_contents(COMPANY_TAGS_MARK_FILE, $today);
+            $this->log("Étiquettes d'entreprise : {$summary['added']} posée(s), {$summary['removed']} retirée(s), {$summary['updated']} mise(s) à jour"
+                . ($summary['skipped'] ? ' ; règles sans données : ' . implode(', ', $summary['skipped']) : ''));
+        } catch (Throwable $e) {
+            $this->log("Étiquettes d'entreprise : " . $e->getMessage(), "WARNING");
+        }
+    }
+
     private function syncMarketFactorsOnceADay() {
         $today = date('Y-m-d');
         if (@file_get_contents(FACTORS_MARK_FILE) === $today) {

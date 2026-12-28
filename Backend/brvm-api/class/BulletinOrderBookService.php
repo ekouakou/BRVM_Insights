@@ -99,6 +99,53 @@ class BulletinOrderBookService {
     }
 
     /**
+     * Enregistre le carnet de fin de séance lu dans le texte d'un bulletin
+     * (storage/bulletin_text/, voir scripts/import_bulletin_history.php).
+     * C'est la voie quotidienne : elle ne dépend pas du traitement manuel
+     * d'un PDF dans l'écran Bulletins. Relançable : un carnet déjà présent
+     * pour ce jour est mis à jour, et garde son lien vers son bulletin.
+     *
+     * @param callable|null $factorFor fonction (company_id) => facteur de division d'actions à cette date ;
+     *                                 les prix sont divisés et les quantités multipliées, comme pour les cours.
+     * @return int nombre de carnets enregistrés
+     */
+    public function importFromText(string $date, string $text, ?callable $factorFor = null): int {
+        $parsed = $this->parseText($text);
+        $symbolMap = $this->companySymbolMap();
+        $columns = null;
+        $statement = null;
+        $count = 0;
+        foreach ($parsed['rows'] as $r) {
+            if (!isset($symbolMap[$r['symbol']])) {
+                continue;
+            }
+            $companyId = (int) $symbolMap[$r['symbol']];
+            $factor = $factorFor ? (float) $factorFor($companyId) : 1.0;
+            if ($factor > 0 && abs($factor - 1.0) > 1e-9) {
+                foreach (['bid_price', 'ask_price', 'reference_price'] as $key) {
+                    $r[$key] = $r[$key] !== null ? $r[$key] / $factor : null;
+                }
+                foreach (['bid_qty', 'ask_qty'] as $key) {
+                    $r[$key] = $r[$key] !== null ? $r[$key] * $factor : null;
+                }
+            }
+            $row = $this->buildSnapshotRow($companyId, $date . ' ' . self::SNAPSHOT_TIME, 0, $r);
+            unset($row['bulletin_id']);
+            if ($statement === null) {
+                $columns = array_keys($row);
+                $updates = implode(', ', array_map(function ($c) { return "$c = VALUES($c)"; }, array_diff($columns, ['company_id', 'snapshot_datetime', 'source'])));
+                $statement = $this->crud->getPdo()->prepare(
+                    'INSERT INTO order_book_snapshots (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($columns), '?')) . ")
+                     ON DUPLICATE KEY UPDATE $updates"
+                );
+            }
+            $statement->execute(array_values($row));
+            $count++;
+        }
+        return $count;
+    }
+
+    /**
      * Extrait tous les bulletins qui ont un texte mais pas encore de carnet
      * (ou tous si $force) — le backfill et le rattrapage quotidien.
      */

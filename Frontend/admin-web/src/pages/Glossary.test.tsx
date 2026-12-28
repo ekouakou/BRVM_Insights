@@ -71,3 +71,12 @@ it('ouvre la fiche désignée par le lien, avec sa réponse « bas ou haut »', 
   expect(within(per).getByRole('link', { name: 'Tableau de bord entreprise' }).getAttribute('href')).toBe('/company')
   expect((document.getElementById('rsi') as HTMLDetailsElement).open).toBe(false)
 })
+
+it('retrouve un terme du bilan tapé au singulier, avec une apostrophe droite', () => {
+  show()
+  fireEvent.change(screen.getByLabelText('Chercher un terme'), { target: { value: "dette d'exploitation" } })
+  const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+  expect(titles).toContain('Dettes d’exploitation')
+  const entry = document.getElementById('dettes-exploitation') as HTMLDetailsElement
+  expect(within(entry).getByText(/pas encore payées/)).toBeTruthy()
+})

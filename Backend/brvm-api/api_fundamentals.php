@@ -288,6 +288,7 @@ class FundamentalsAPI {
                 c.symbol,
                 c.name,
                 c.sector_id,
+                c.shares_outstanding AS company_shares_outstanding,
                 s.name AS sector,
                 sq.close_price AS market_price
             FROM company_report_analyses cra
@@ -476,6 +477,22 @@ class FundamentalsAPI {
             : null;
 
         $netDebt = ($totalDebt !== null && $cashPosition !== null) ? $totalDebt - $cashPosition : null;
+        // Trésorerie passive et capacité d'autofinancement : extraites depuis
+        // fin 2026 seulement, donc absentes (null) des analyses plus anciennes.
+        $bankOverdrafts = $this->toFloatOrNull($financials['bank_overdrafts'] ?? null);
+        $netDebtWithOverdrafts = ($netDebt !== null && $bankOverdrafts !== null) ? $netDebt + $bankOverdrafts : null;
+        $cashFlowBeforeWorkingCapital = $this->toFloatOrNull($financials['cash_flow_before_working_capital'] ?? null);
+        $capex = $this->toFloatOrNull($financials['capex'] ?? null);
+        $freeCashFlowBeforeWorkingCapital = ($cashFlowBeforeWorkingCapital !== null && $capex !== null)
+            ? $cashFlowBeforeWorkingCapital - abs($capex)
+            : null;
+        $workingCapitalCashEffect = ($operatingCashFlow !== null && $cashFlowBeforeWorkingCapital !== null)
+            ? $operatingCashFlow - $cashFlowBeforeWorkingCapital
+            : null;
+        $interestExpense = $this->toFloatOrNull($financials['interest_expense'] ?? null);
+        $interestBase = ($interestExpense !== null && $interestExpense != 0) ? abs($interestExpense) : null;
+        $interestCoverageEbit = ($interestBase !== null && $operatingIncome !== null) ? round($operatingIncome / $interestBase, 2) : null;
+        $interestCoverageEbitda = ($interestBase !== null && $ebitda !== null) ? round($ebitda / $interestBase, 2) : null;
         $netDebtToEquity = ($netDebt !== null && $totalEquity !== null && $totalEquity != 0)
             ? round($netDebt / $totalEquity, 3)
             : null;
@@ -612,12 +629,22 @@ class FundamentalsAPI {
             'total_equity' => $totalEquity,
             'cash_position' => $cashPosition,
             'net_debt' => $netDebt,
+            'bank_overdrafts' => $bankOverdrafts,
+            'net_debt_with_overdrafts' => $netDebtWithOverdrafts,
+            'cash_flow_before_working_capital' => $cashFlowBeforeWorkingCapital,
+            'working_capital_cash_effect' => $workingCapitalCashEffect,
+            'free_cash_flow_before_working_capital' => $freeCashFlowBeforeWorkingCapital,
             'debt_to_equity' => $this->toFloatOrNull($financials['debt_to_equity'] ?? null),
             'net_debt_to_equity' => $netDebtToEquity,
             'debt_to_ebitda' => $this->toFloatOrNull($financials['debt_to_ebitda'] ?? null),
             'net_debt_to_ebitda' => $netDebtToEbitda,
             'interest_expense' => $this->toFloatOrNull($financials['interest_expense'] ?? null),
             'interest_coverage_ratio' => $this->toFloatOrNull($financials['interest_coverage_ratio'] ?? null),
+            // La valeur extraite ci-dessus ne dit pas sa base (« EBIT ou EBITDA ») :
+            // les deux lectures sont recalculées ici, pour qu'un résultat
+            // d'exploitation négatif ne soit pas masqué par un EBITDA positif.
+            'interest_coverage_ebit' => $interestCoverageEbit,
+            'interest_coverage_ebitda' => $interestCoverageEbitda,
 
             // Liquidité / BFR
             'current_assets' => $this->toFloatOrNull($financials['current_assets'] ?? null),
@@ -637,6 +664,10 @@ class FundamentalsAPI {
 
             // Par action
             'shares_outstanding' => $sharesOutstanding,
+            // Nombre de titres de la fiche société : repli d'affichage quand le
+            // rapport ne le donne pas. Jamais mêlé aux ratios ci-dessous, qui
+            // restent ceux de l'analyse.
+            'company_shares_outstanding' => $this->toFloatOrNull($row['company_shares_outstanding'] ?? null),
             'eps' => $this->toFloatOrNull($valuation['eps'] ?? null),
             'book_value_per_share' => $this->toFloatOrNull($valuation['book_value_per_share'] ?? null),
             'dividend_per_share' => $dividendPerShare,

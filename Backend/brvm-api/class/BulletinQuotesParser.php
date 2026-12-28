@@ -114,6 +114,8 @@ class BulletinQuotesParser {
             'dividend_date' => $dividendDate,
             'per' => $per,
             'traded' => $traded,
+            // « SP » à la place du cours : la BRVM a suspendu la cotation (à ne pas confondre avec NC, simple séance sans échange).
+            'suspended' => $m[2] === 'SP' || $m[3] === 'SP',
         ];
     }
 

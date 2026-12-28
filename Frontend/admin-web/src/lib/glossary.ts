@@ -8,10 +8,12 @@ export const GLOSSARY_CATEGORIES = [
   { id: 'valorisation', label: 'Valorisation', intro: 'L’action est-elle chère ou bon marché par rapport à ce que gagne et possède l’entreprise ?' },
   { id: 'dividende', label: 'Dividende', intro: 'Ce que l’action te verse en argent, et si l’entreprise peut continuer à le verser.' },
   { id: 'comptes', label: 'Comptes et rentabilité', intro: 'Ce que l’entreprise vend, gagne et doit : la matière première de toute analyse.' },
+  { id: 'bilan', label: 'Bilan et solidité', intro: 'La photo de ce que l’entreprise possède et de ce qu’elle doit : c’est là qu’on voit si elle peut tenir un coup dur.' },
   { id: 'performance', label: 'Performance et risque', intro: 'Ce que le titre a rapporté, et les secousses qu’il a fallu supporter pour l’obtenir.' },
   { id: 'technique', label: 'Analyse technique', intro: 'Ce que racontent le cours et les volumes eux-mêmes. Des repères de comportement, jamais des certitudes.' },
   { id: 'marche', label: 'Marché et liquidité', intro: 'Comment se forme le cours à la BRVM, et si tu pourras revendre facilement.' },
   { id: 'facteurs', label: 'Facteurs externes', intro: 'Ce qui se passe hors de la bourse et finit dans les cours.' },
+  { id: 'decision', label: 'Lire une analyse et décider', intro: 'Le vocabulaire des notes d’analyse : ce que veulent dire leurs conseils, leurs scénarios et leurs mises en garde.' },
   { id: 'outils', label: 'Outils de l’application', intro: 'Les calculs maison : à quoi ils servent et ce qu’ils ne prouvent pas.' },
 ] as const
 
@@ -48,6 +50,7 @@ const INSIGHTS = { label: 'Analyses BRVM', to: '/market-insights' }
 const SIGNALS = { label: 'Signaux techniques', to: '/quotes' }
 const RANKINGS = { label: 'Classements', to: '/volume-ranking' }
 const FACTORS = { label: 'Facteurs de marché', to: '/market-factors' }
+const STATEMENTS = { label: 'Tableau de bord entreprise (onglet Fondamentaux)', to: '/company' }
 const ACTIONS = { label: 'Opérations sur titres', to: '/corporate-actions' }
 
 export const GLOSSARY: GlossaryEntry[] = [
@@ -163,6 +166,49 @@ export const GLOSSARY: GlossaryEntry[] = [
     where: FUNDAMENTALS,
   },
 
+  {
+    id: 'gordon', term: 'Méthode de Gordon', aka: ['Actualisation des dividendes', 'DDM', 'Gordon-Shapiro'], category: 'valorisation',
+    definition: 'Une estimation de ce que vaut l’action à partir des dividendes qu’elle versera à l’avenir.',
+    formula: 'Dividende ÷ (rendement exigé − croissance attendue du dividende)',
+    read: [
+      'Plus tu exiges un rendement élevé, moins l’action vaut.',
+      'Plus tu crois à la croissance du dividende, plus elle vaut : le résultat change beaucoup pour un ou deux points de croissance.',
+      'Elle ne vaut que si le dividende est tenable. Un dividende supérieur au bénéfice fausse tout le calcul.',
+    ],
+    example: 'Dividende de 92 FCFA, rendement exigé de 8,55 % : sans croissance, 92 ÷ 0,0855 = 1 076 FCFA. Avec 4 % de croissance par an, 92 ÷ (0,0855 − 0,04) ≈ 2 020 FCFA (2 103 si l’on part du dividende de l’année suivante). Presque le double.',
+    trap: 'Choisir la croissance qui donne le prix qu’on espérait. Regarde toujours le résultat avec une croissance nulle.',
+  },
+  {
+    id: 'rendement-exige', term: 'Rendement exigé', aka: ['Taux d’actualisation', 'coût des fonds propres'], category: 'valorisation',
+    definition: 'Ce que tu demandes à une action de rapporter par an pour accepter son risque, plutôt que de prêter à l’État.',
+    formula: 'Taux sans risque + prime de risque (souvent ajustée par le bêta)',
+    read: [
+      'Il part de ce que rapporte une obligation d’État, auquel on ajoute un supplément pour le risque de l’action.',
+      'Plus la société est risquée, plus il doit être élevé, et plus la valeur calculée baisse.',
+    ],
+  },
+  {
+    id: 'benefice-normalise', term: 'Bénéfice normalisé', aka: ['Bénéfice récurrent', 'bénéfice moyen'], category: 'valorisation',
+    definition: 'Le bénéfice d’une année « normale », une fois retirés les éléments exceptionnels, ou la moyenne de plusieurs années.',
+    read: [
+      'Il sert à calculer un PER qui ait un sens quand la dernière année est anormalement bonne ou mauvaise.',
+      'Il repose sur un choix : quelles années garder, quoi retirer. Demande-toi toujours lequel a été fait.',
+    ],
+    example: 'SDSC a gagné 14 FCFA par action en 2025 mais 225 FCFA en moyenne de 2022 à 2025. Au PER de 13,8, cela donne 199 FCFA dans un cas, 3 108 FCFA dans l’autre.',
+    trap: 'Une moyenne qui inclut une année exceptionnelle (ici 2024, gonflée par des dividendes de filiales) embellit la valeur.',
+  },
+  {
+    id: 'valeur-comptable', term: 'Valeur par l’actif comptable', aka: ['Capitaux propres par action', 'actif net par action'], category: 'valorisation',
+    definition: 'Ce que vaudrait l’action si elle se payait exactement au montant des capitaux propres.',
+    formula: 'Capitaux propres ÷ nombre d’actions',
+    read: [
+      'C’est un plancher théorique : ce que l’entreprise possède en propre, d’après ses comptes.',
+      'Une société très rentable vaut normalement plus ; une société qui perd de l’argent peut valoir moins.',
+    ],
+    example: 'SDSC : 72,87 milliards de capitaux propres ÷ 54 435 300 actions = 1 339 FCFA par action, pour un cours de 2 565 FCFA (soit 1,9 fois).',
+    where: FUNDAMENTALS,
+  },
+
   // ------------------------------------------------------------------ Dividende
   {
     id: 'dividende-par-action', term: 'Dividende par action', aka: ['DPA'], category: 'dividende',
@@ -248,7 +294,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     where: FUNDAMENTALS,
   },
   {
-    id: 'ebitda', term: 'EBITDA', aka: ['Excédent brut d’exploitation', 'EBE'], category: 'comptes',
+    id: 'ebitda', term: 'EBITDA', aka: ['Excédent brut d’exploitation', 'EBE', 'excédent brut'], category: 'comptes',
     definition: 'Ce que l’activité dégage en argent avant amortissements, intérêts et impôt.',
     better: 'haut',
     read: ['Il approche la trésorerie produite par le métier.', 'Il permet de comparer des sociétés qui n’amortissent pas leurs équipements au même rythme.'],
@@ -307,7 +353,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     definition: 'Les dettes financières moins la trésorerie disponible, souvent rapportées aux capitaux propres.',
     formula: '(Dettes financières − trésorerie) ÷ capitaux propres × 100',
     better: 'bas', betterNote: 'Moins de dette, c’est plus de résistance en cas de coup dur ou de hausse des taux.',
-    read: ['Négatif : l’entreprise a plus de trésorerie que de dettes.', 'Sous 50 % : dette confortable.', 'Au-dessus de 100 % : la dette dépasse les fonds propres.', 'Ne se lit pas ainsi pour une banque.'],
+    read: ['Négatif : l’entreprise a plus de trésorerie que de dettes financières. Cela ne veut pas dire qu’elle ne doit rien : ses dettes d’exploitation (fournisseurs, État) n’y sont pas comptées.', 'Sous 50 % : dette confortable.', 'Au-dessus de 100 % : la dette dépasse les fonds propres.', 'Ne se lit pas ainsi pour une banque.'],
     where: FUNDAMENTALS,
   },
   {
@@ -318,11 +364,12 @@ export const GLOSSARY: GlossaryEntry[] = [
     where: FUNDAMENTALS,
   },
   {
-    id: 'flux-tresorerie-disponible', term: 'Flux de trésorerie disponible', aka: ['Free cash flow', 'FCF'], category: 'comptes',
+    id: 'flux-tresorerie-disponible', term: 'Flux de trésorerie disponible', aka: ['Free cash flow', 'FCF', 'flux libre'], category: 'comptes',
     definition: 'L’argent réellement encaissé par l’activité, une fois les investissements payés.',
     formula: 'Trésorerie d’exploitation − investissements',
     better: 'haut',
-    read: ['C’est avec lui que se paient les dividendes et que se rembourse la dette.', 'Un bénéfice élevé sans flux disponible mérite une explication.'],
+    read: ['C’est avec lui que se paient les dividendes et que se rembourse la dette.', 'Un bénéfice élevé sans flux disponible mérite une explication.', 'À l’inverse, un flux très élevé obtenu en retardant le paiement des factures ne se répétera pas : regarde d’où il vient.'],
+    example: 'SDSC en 2025 : flux libre de 55,5 milliards, mais il vient des dettes d’exploitation qui ont gonflé de 79 milliards. Sans cet effet, il serait négatif (−20 milliards).',
     where: FUNDAMENTALS,
   },
   {
@@ -331,6 +378,273 @@ export const GLOSSARY: GlossaryEntry[] = [
     formula: '(Valeur finale ÷ valeur initiale)^(1 ÷ nombre d’années) − 1',
     better: 'haut',
     read: ['Elle lisse les bonnes et les mauvaises années pour donner une tendance.', 'Elle dépend beaucoup des années de départ et d’arrivée choisies.'],
+    where: FUNDAMENTALS,
+  },
+
+  {
+    id: 'unites', term: 'Md, M, FCFA', aka: ['Milliard', 'million', 'unités'], category: 'comptes',
+    definition: 'Les abréviations des montants : M pour million, Md pour milliard de francs CFA.',
+    read: [
+      '1 Md = 1 000 M = 1 000 000 000 FCFA.',
+      'Les rapports publient souvent en millions ou en milliers de francs : vérifie l’unité en tête de tableau avant de comparer.',
+      'Une marge de 0,01 % au lieu de 0,85 % vient presque toujours d’un mélange d’unités.',
+    ],
+  },
+  {
+    id: 'compte-resultat', term: 'Compte de résultat', category: 'comptes',
+    definition: 'Le film de l’année : tout ce que l’entreprise a vendu, tout ce qu’elle a dépensé, et ce qui reste.',
+    read: [
+      'Il se lit de haut en bas : chiffre d’affaires, puis valeur ajoutée, excédent brut, résultat d’exploitation, résultat financier, impôt, résultat net.',
+      'Chaque ligne retire une famille de dépenses : on voit ainsi à quelle étape l’argent se perd.',
+      'Il couvre une période (un an, un semestre), alors que le bilan est une photo à une date.',
+    ],
+    example: 'SDSC 2025 : 92 milliards de ventes, 40,5 de valeur ajoutée, 4,3 d’excédent brut, −2,3 de résultat d’exploitation, +7,1 de résultat financier, 0,78 de résultat net.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'valeur-ajoutee', term: 'Valeur ajoutée', aka: ['Taux de valeur ajoutée'], category: 'comptes',
+    definition: 'La richesse créée par l’entreprise : ses ventes, moins ce qu’elle a acheté à l’extérieur pour les réaliser.',
+    formula: 'Chiffre d’affaires − achats et services extérieurs',
+    better: 'haut',
+    read: [
+      'Elle sert ensuite à payer les salariés, l’usure du matériel, les banques, l’État et enfin les actionnaires.',
+      'Le taux de valeur ajoutée (valeur ajoutée ÷ chiffre d’affaires) dit combien l’entreprise transforme elle-même.',
+    ],
+    example: 'SDSC 2025 : 40,47 milliards de valeur ajoutée pour 92 milliards de ventes, soit 44 %.',
+    trap: 'Ce taux est parfois appelé à tort « marge brute ». Ce n’est pas un bénéfice : les salaires ne sont pas encore payés.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'charges-personnel', term: 'Charges de personnel', aka: ['Masse salariale', 'charges de personnel / valeur ajoutée'], category: 'comptes',
+    definition: 'Les salaires et cotisations. Rapportées à la valeur ajoutée, elles disent quelle part de la richesse créée va aux salariés.',
+    formula: 'Charges de personnel ÷ valeur ajoutée × 100',
+    better: 'bas', betterNote: 'Plus cette part est basse, plus il reste pour investir, rembourser et rémunérer l’actionnaire.',
+    read: [
+      'Autour de 50 à 60 % : équilibre courant.',
+      'Au-dessus de 80 % : il ne reste presque rien une fois les salaires payés.',
+      'Normal qu’elle soit élevée dans les métiers de main-d’œuvre (manutention, services).',
+    ],
+    example: 'SDSC 2025 : 36,21 ÷ 40,47 = 89 %. Sur 100 FCFA de richesse créée, 89 vont aux salaires.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'amortissements', term: 'Amortissements et provisions', aka: ['Dotations'], category: 'comptes',
+    definition: 'L’usure des machines et des bâtiments, étalée sur leur durée de vie, plus l’argent mis de côté pour des pertes probables.',
+    read: [
+      'Ce ne sont pas des sorties d’argent dans l’année : l’argent est sorti le jour de l’achat.',
+      'Ils montent après de gros investissements, et pèsent sur le résultat pendant des années.',
+      'Une forte hausse des provisions signale des clients douteux ou des litiges.',
+    ],
+    example: 'SDSC : 6,41 milliards en 2024, 9,04 en 2025. Cette hausse suffit à faire passer le résultat d’exploitation sous zéro.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'resultat-financier', term: 'Résultat financier', aka: ['Produits financiers', 'dividendes de filiales'], category: 'comptes',
+    definition: 'Ce que rapportent les placements et les filiales, moins les intérêts payés sur les emprunts.',
+    read: [
+      'Il ne vient pas du métier : il dépend des dividendes que les filiales veulent bien verser et des taux.',
+      'Un bénéfice qui repose surtout sur lui est moins sûr qu’un bénéfice tiré de l’exploitation.',
+    ],
+    example: 'SDSC : 20,9 milliards en 2024, 7,1 en 2025. C’est cette baisse, et non celle des ventes, qui explique la chute du bénéfice.',
+    trap: 'Juger une entreprise sur son résultat net sans voir que le métier lui-même ne gagne rien.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'impot-resultat', term: 'Impôt sur le résultat', aka: ['Taux d’impôt apparent'], category: 'comptes',
+    definition: 'L’impôt payé sur le bénéfice. Le taux apparent le compare au bénéfice avant impôt.',
+    formula: 'Impôt ÷ résultat avant impôt × 100',
+    read: [
+      'Il tourne normalement autour du taux légal du pays (25 à 30 % environ).',
+      'Un taux très éloigné mérite une explication : redressement, impôt minimum, revenus exonérés (dividendes de filiales).',
+    ],
+    example: 'SDSC 2025 : 3,94 milliards d’impôt pour 4,73 de bénéfice avant impôt, soit 83 %. L’impôt a absorbé presque tout le gain.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'caf', term: 'Capacité d’autofinancement', aka: ['CAF', 'cash-flow'], category: 'comptes',
+    definition: 'L’argent que l’activité a réellement dégagé dans l’année, avant de payer les investissements et les dividendes.',
+    formula: 'Résultat net + amortissements et provisions (pour l’essentiel)',
+    better: 'haut',
+    read: [
+      'C’est ce qui permet d’investir et de verser un dividende sans emprunter.',
+      'Une trésorerie qui monte alors qu’elle baisse vient d’ailleurs : emprunt, ou factures non payées.',
+    ],
+    example: 'SDSC : 24,9 milliards en 2024, 7,5 en 2025, alors que la trésorerie a bondi. Le signe que cette hausse ne vient pas des gains.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'couverture-interets', term: 'Couverture des intérêts', category: 'comptes',
+    definition: 'Le nombre de fois où ce que gagne le métier couvre les intérêts de la dette.',
+    formula: 'Résultat d’exploitation ÷ charges d’intérêts',
+    better: 'haut', betterNote: 'Au-dessus de 3, les intérêts se paient sans peine.',
+    read: ['Au-dessus de 5 : très confortable.', 'Entre 1 et 3 : fragile.', 'Sous 1 ou négatif : le métier ne gagne pas de quoi payer ses intérêts.'],
+    example: 'SDSC 2025 : 5,43 si l’on part de l’excédent brut, mais −2,89 avec le résultat d’exploitation. Les intérêts sont payés grâce aux autres revenus et à la trésorerie.',
+    trap: 'Le même nom recouvre deux calculs. Celui qui part de l’excédent brut ignore l’usure du matériel et flatte le résultat.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'roic', term: 'Rentabilité des capitaux investis', aka: ['ROIC', 'ROCE'], category: 'comptes',
+    definition: 'Ce que le métier rapporte sur tout l’argent engagé dans l’activité, qu’il vienne des actionnaires ou des prêteurs.',
+    formula: 'Résultat d’exploitation après impôt ÷ (capitaux propres + dettes financières)',
+    better: 'haut', betterNote: 'Elle doit dépasser le coût de l’argent, sinon l’entreprise détruit de la valeur.',
+    read: ['Au-dessus de 10 % : bon.', 'Sous 5 % : le métier rapporte moins qu’un placement sûr.', 'Négative : l’exploitation perd de l’argent.'],
+    where: FUNDAMENTALS,
+  },
+  {
+    id: 'dupont', term: 'Décomposition DuPont', category: 'comptes',
+    definition: 'Le ROE découpé en trois questions : combien je garde sur chaque vente, combien je vends avec ce que je possède, combien je fonctionne avec l’argent des autres.',
+    formula: 'ROE = marge nette × rotation de l’actif × levier',
+    read: [
+      'Elle dit pourquoi le ROE monte ou baisse, pas seulement de combien.',
+      'Un ROE tiré par la marge est sain ; tiré par le levier, il est plus risqué.',
+    ],
+    example: 'SDSC 2025 : 0,85 % × 0,35 × 3,56 ≈ 1,08 %. En 2024 : 24,6 % × 0,46 × 2,44 ≈ 27,3 %. Toute la chute vient de la marge.',
+    where: FUNDAMENTALS,
+  },
+  {
+    id: 'rotation-actif', term: 'Rotation de l’actif', category: 'comptes',
+    definition: 'Les ventes réalisées pour chaque franc que l’entreprise possède.',
+    formula: 'Chiffre d’affaires ÷ total de l’actif',
+    better: 'haut',
+    read: ['Élevée (au-dessus de 1) : commerce, distribution.', 'Faible (sous 0,5) : métiers lourds en équipements, ou actif gonflé par de la trésorerie et des créances.'],
+    example: 'SDSC : 0,46 en 2024, 0,35 en 2025. L’actif a grossi de 71 milliards sans que les ventes suivent.',
+    where: FUNDAMENTALS,
+  },
+
+  // ------------------------------------------------------------------ Bilan et solidité
+  {
+    id: 'bilan', term: 'Bilan', aka: ['Actif', 'passif'], category: 'bilan',
+    definition: 'La photo de l’entreprise à une date : à gauche ce qu’elle possède ou attend (l’actif), à droite d’où vient l’argent (le passif).',
+    read: [
+      'Les deux totaux sont toujours égaux : chaque franc possédé a été financé par quelqu’un.',
+      'L’actif va du plus durable (bâtiments, machines) au plus disponible (trésorerie).',
+      'Le passif va de l’argent des actionnaires aux dettes à payer bientôt.',
+      'Un total qui gonfle n’est pas forcément une bonne nouvelle : regarde ce qui l’a fait gonfler.',
+    ],
+    example: 'SDSC : total de 188 milliards fin 2024, 259 fin 2025. La hausse vient surtout de la trésorerie à l’actif et des dettes d’exploitation au passif.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'immobilisations', term: 'Immobilisations', aka: ['Corporelles', 'incorporelles', 'financières', 'actif immobilisé'], category: 'bilan',
+    definition: 'Ce que l’entreprise garde pour travailler pendant des années.',
+    read: [
+      'Corporelles : terrains, bâtiments, engins, machines.',
+      'Incorporelles : logiciels, licences, marques, concessions.',
+      'Financières : parts dans des filiales, prêts et dépôts à long terme.',
+      'Une forte hausse signale des investissements : les amortissements suivront les années d’après.',
+    ],
+    example: 'SDSC : immobilisations corporelles passées de 40,8 à 54,7 milliards en 2025, soit environ 14 milliards d’équipements en plus.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'stocks', term: 'Stocks', category: 'bilan',
+    definition: 'Les marchandises, matières et produits que l’entreprise détient en attendant de les vendre ou de les utiliser.',
+    better: 'depend', betterNote: 'Assez pour ne pas manquer, pas trop pour ne pas immobiliser l’argent.',
+    read: ['Des stocks qui montent plus vite que les ventes signalent des invendus.', 'Presque nuls dans les services ; essentiels dans l’industrie et la distribution.'],
+    where: STATEMENTS,
+  },
+  {
+    id: 'creances', term: 'Créances', aka: ['Créances clients', 'délai de recouvrement'], category: 'bilan',
+    definition: 'L’argent que des clients ou d’autres doivent à l’entreprise : des ventes faites mais pas encore encaissées.',
+    formula: 'Délai en jours = créances ÷ chiffre d’affaires × 365',
+    better: 'bas', betterNote: 'Moins il y en a, plus vite les ventes deviennent de l’argent.',
+    read: [
+      '30 à 90 jours de ventes : délai courant.',
+      'Au-delà de 180 jours : l’encaissement traîne, ou le poste contient autre chose que des clients (avances à des sociétés du groupe, par exemple).',
+      'Une créance qui ne sera jamais payée devient une perte.',
+    ],
+    example: 'SDSC 2025 : 117 milliards de créances pour 92 milliards de ventes, soit environ 464 jours. Plus d’un an de ventes en attente : la composition de ce poste est à vérifier.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'tresorerie', term: 'Trésorerie', aka: ['Trésorerie active', 'trésorerie passive', 'disponibilités'], category: 'bilan',
+    definition: 'L’argent disponible tout de suite : comptes en banque, caisse, placements à court terme.',
+    better: 'haut',
+    read: [
+      'Trésorerie active : ce que l’entreprise a en banque (à l’actif).',
+      'Trésorerie passive : ses découverts et crédits à très court terme (au passif). Elle compte comme une dette.',
+      'Plus de trésorerie ne veut pas dire plus de richesse : regarde si elle vient des gains, d’un emprunt ou de factures non payées.',
+    ],
+    example: 'SDSC : 21,2 milliards fin 2024, 76,8 fin 2025. Dans le même temps les dettes d’exploitation ont pris 79 milliards : l’argent est en banque parce qu’il n’a pas encore été payé.',
+    trap: 'Si tu ne paies pas tes factures ce mois-ci, ton compte est plus rempli, mais tu n’es pas plus riche.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'situation-nette', term: 'Situation nette', aka: ['Autres capitaux propres'], category: 'bilan',
+    definition: 'Le cœur des capitaux propres : le capital apporté par les actionnaires, les réserves et le résultat de l’année.',
+    better: 'haut',
+    read: [
+      'Elle monte quand l’entreprise garde ses bénéfices, baisse quand elle perd ou distribue plus qu’elle ne gagne.',
+      'Les « autres capitaux propres » (subventions, provisions réglementées) s’y ajoutent pour former les capitaux propres.',
+    ],
+    example: 'SDSC : 77,1 milliards fin 2024, 72,9 fin 2025. Elle a baissé car le dividende versé a dépassé le bénéfice de l’année.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'dettes-financieres', term: 'Dettes financières', aka: ['Emprunts'], category: 'bilan',
+    definition: 'L’argent emprunté aux banques ou sur le marché, qui coûte des intérêts et se rembourse à date fixe.',
+    formula: 'Souvent rapportées aux capitaux propres : dettes financières ÷ capitaux propres',
+    better: 'bas',
+    read: [
+      'Sous 0,5 fois les capitaux propres : endettement faible.',
+      'Au-dessus de 1 : l’entreprise doit plus aux prêteurs qu’elle ne possède en propre.',
+      'Elles ne disent pas tout ce que l’entreprise doit : les dettes d’exploitation n’en font pas partie.',
+    ],
+    example: 'SDSC 2025 : 8,2 milliards pour 73 milliards de capitaux propres, soit 0,11. Très peu d’emprunts.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'dettes-exploitation', term: 'Dettes d’exploitation', aka: ['Dettes fournisseurs', 'dettes fiscales et sociales', 'passif circulant'], category: 'bilan',
+    definition: 'Les sommes dues dans le cours normal de l’activité et pas encore payées : fournisseurs, impôts, cotisations, avances reçues de clients.',
+    better: 'depend', betterNote: 'C’est un crédit gratuit tant qu’il reste régulier ; un gonflement brutal est un signal à comprendre.',
+    read: [
+      'Elles ne portent pas d’intérêts, mais elles devront être payées, souvent dans l’année.',
+      'Quand elles montent, la trésorerie monte d’autant : l’argent reste en banque en attendant le paiement.',
+      'À comparer aux créances et à la trésorerie : l’entreprise a-t-elle de quoi les régler ?',
+    ],
+    example: 'SDSC : 96,4 milliards fin 2024, 175,7 fin 2025 (+79 milliards). C’est presque deux années de ventes, et la vraie source de la hausse de trésorerie.',
+    trap: 'Conclure « pas de dette » parce que les dettes financières sont faibles. Ici l’entreprise doit 21 fois plus à ses fournisseurs et à l’État qu’à ses banques.',
+    where: STATEMENTS,
+  },
+  {
+    id: 'dette-nette-ebe', term: 'Dette nette / excédent brut', aka: ['Dette nette / EBITDA', 'levier d’endettement'], category: 'bilan',
+    definition: 'Le nombre d’années d’excédent d’exploitation qu’il faudrait pour rembourser la dette financière, trésorerie déduite.',
+    formula: '(Dettes financières + trésorerie passive − trésorerie) ÷ excédent brut d’exploitation',
+    better: 'bas',
+    read: ['Sous 2 : dette légère.', 'Entre 2 et 4 : à surveiller.', 'Au-dessus de 4 : lourde.', 'Négatif : la trésorerie dépasse la dette financière.'],
+    example: 'SDSC 2025 : (8,23 + 2,00 − 76,78) = −66,55 milliards de dette nette, soit −15,6 fois l’excédent brut. Oublier la trésorerie passive donnerait −68,55.',
+    where: FUNDAMENTALS,
+  },
+  {
+    id: 'liquidite-generale', term: 'Liquidité générale', aka: ['Ratio de liquidité', 'current ratio'], category: 'bilan',
+    definition: 'Ce que l’entreprise a de disponible ou à recevoir bientôt, comparé à ce qu’elle doit payer bientôt.',
+    formula: '(Stocks + créances + trésorerie) ÷ dettes à court terme',
+    better: 'haut', betterNote: 'Au-dessus de 1,5, elle peut payer ses échéances même si des clients tardent.',
+    read: ['Au-dessus de 1,5 : confortable.', 'Entre 1 et 1,2 : marge de sécurité mince.', 'Sous 1 : elle ne peut pas tout payer sans emprunter ou vendre.'],
+    example: 'SDSC : 1,33 en 2024, 1,10 en 2025. Elle a 110 FCFA disponibles ou à recevoir pour 100 FCFA à payer.',
+    trap: 'À ne pas confondre avec la liquidité du titre en bourse, qui mesure la facilité à revendre l’action.',
+    where: FUNDAMENTALS,
+  },
+  {
+    id: 'levier', term: 'Levier financier', aka: ['Actif / situation nette', 'effet de levier'], category: 'bilan',
+    definition: 'Le nombre de francs d’actif que l’entreprise fait tourner pour chaque franc qui lui appartient.',
+    formula: 'Total de l’actif ÷ capitaux propres',
+    better: 'bas', betterNote: 'Un levier bas laisse plus de marge en cas de mauvaise année.',
+    read: [
+      'Levier de 2 : la moitié de l’actif est financée par l’argent des autres.',
+      'Il amplifie le ROE quand tout va bien, et les pertes quand tout va mal.',
+      'Naturellement très élevé dans les banques.',
+    ],
+    example: 'SDSC : 2,44 en 2024, 3,56 en 2025. Le levier a monté parce que les dettes d’exploitation ont gonflé, pas parce que l’entreprise a emprunté.',
+    where: FUNDAMENTALS,
+  },
+  {
+    id: 'autonomie-financiere', term: 'Autonomie financière', aka: ['Capitaux propres / total du bilan'], category: 'bilan',
+    definition: 'La part de ce que l’entreprise possède qui est financée par son propre argent.',
+    formula: 'Capitaux propres ÷ total du bilan × 100',
+    better: 'haut',
+    read: ['Au-dessus de 40 % : solide.', 'Entre 20 et 30 % : dépendante de ses créanciers.', 'Sous 20 % : fragile (hors banques).'],
+    example: 'SDSC : 41 % fin 2024, 28 % fin 2025.',
     where: FUNDAMENTALS,
   },
 
@@ -359,7 +673,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     where: DASHBOARD,
   },
   {
-    id: 'drawdown', term: 'Baisse maximale', aka: ['Drawdown', 'perte maximale'], category: 'performance',
+    id: 'drawdown', term: 'Baisse maximale', aka: ['Drawdown', 'perte maximale', 'repli maximal'], category: 'performance',
     definition: 'La plus forte chute subie entre un sommet et le creux qui a suivi.',
     better: 'bas',
     read: ['Elle répond à la question : « combien aurais-je perdu en achetant au pire moment ? »', 'Une baisse de 50 % demande ensuite une hausse de 100 % pour revenir au point de départ.'],
@@ -399,6 +713,27 @@ export const GLOSSARY: GlossaryEntry[] = [
     definition: 'La place d’une valeur parmi toutes celles observées : au 90e percentile, elle dépasse 90 % des observations passées.',
     read: ['PER au 90e percentile de son historique : la société est chère par rapport à ses propres habitudes.', 'Rendement au 10e percentile : il est bas par rapport à ce qu’il a été.'],
     where: INSIGHTS,
+  },
+
+  {
+    id: 'correction-rallye', term: 'Correction et rallye', category: 'performance',
+    definition: 'Un rallye est une hausse forte et rapide du marché ; une correction est la baisse qui la suit, sans remettre en cause la tendance de fond.',
+    read: [
+      'On parle de correction pour une baisse d’environ 10 à 20 % depuis un sommet.',
+      'Au-delà de 20 %, on parle plutôt de marché baissier.',
+      'Dans une correction, presque tous les titres reculent : regarde si le tien baisse plus ou moins que l’indice.',
+    ],
+    example: 'Fin 2026, la BRVM Composite passe de 545 à 481 points (−12 %) tout en restant à +39 % sur l’année : une correction après un rallye.',
+    where: { label: 'Indices', to: '/indices' },
+  },
+  {
+    id: 'saisonnalite', term: 'Saisonnalité', aka: ['Pic saisonnier'], category: 'performance',
+    definition: 'La tendance d’un titre ou d’une activité à se répéter aux mêmes mois de l’année.',
+    read: [
+      'Les campagnes agricoles (cacao, anacarde), les périodes de dividendes et les fins d’année créent des habitudes.',
+      'C’est une moyenne sur le passé : une année donnée peut s’en écarter complètement.',
+    ],
+    where: DASHBOARD,
   },
 
   // ------------------------------------------------------------------ Analyse technique
@@ -479,6 +814,22 @@ export const GLOSSARY: GlossaryEntry[] = [
     where: SIGNALS,
   },
 
+  {
+    id: 'stochastique', term: 'Stochastique', aka: ['%K', '%D'], category: 'technique',
+    definition: 'Un indicateur de 0 à 100 qui situe le dernier cours entre le plus bas et le plus haut des dernières séances (14 en général).',
+    formula: '(Cours − plus bas) ÷ (plus haut − plus bas) × 100',
+    better: 'depend',
+    read: ['Au-dessus de 80 : le cours est en haut de sa fourchette récente (surachat).', 'Sous 20 : il est en bas (survente).', 'À 100 : il termine au plus haut de la période, une pause est possible.'],
+    trap: 'Plus nerveux que le RSI : il atteint ses extrêmes très souvent, surtout sur un titre peu échangé.',
+    where: SIGNALS,
+  },
+  {
+    id: 'surachat-survente', term: 'Surachat et survente', category: 'technique',
+    definition: 'Un titre est suracheté quand il a monté vite et fort, survendu quand il a baissé vite et fort.',
+    read: ['Surachat : une pause ou un repli devient plus probable, pas certain.', 'Survente : un rebond devient plus probable, pas certain.', 'Ces mots décrivent la vitesse du mouvement, pas la valeur de l’entreprise.'],
+    where: SIGNALS,
+  },
+
   // ------------------------------------------------------------------ Marché et liquidité
   {
     id: 'cloture', term: 'Cours de clôture', category: 'marche',
@@ -553,6 +904,33 @@ export const GLOSSARY: GlossaryEntry[] = [
     where: RANKINGS,
   },
 
+  {
+    id: 'sgi', term: 'SGI', aka: ['Société de gestion et d’intermédiation', 'courtier'], category: 'marche',
+    definition: 'La société agréée qui tient ton compte-titres et passe tes ordres à la BRVM. On ne peut pas acheter en bourse sans elle.',
+    read: ['Elle prélève des frais à chaque ordre et pour la tenue du compte.', 'Elle peut conseiller, mais la décision reste la tienne.'],
+  },
+  {
+    id: 'frais', term: 'Frais de courtage', aka: ['Commission', 'frais d’ordre'], category: 'marche',
+    definition: 'Ce que tu paies à chaque achat et à chaque vente : commission de la SGI, part de la bourse et du dépositaire, taxes.',
+    better: 'bas',
+    read: [
+      'Ils se paient deux fois : à l’achat et à la vente.',
+      'À 1,2 % par ordre, un aller-retour coûte environ 2,4 % : le titre doit monter d’autant avant que tu ne gagnes quoi que ce soit.',
+      'Ils pèsent surtout sur les opérations courtes et les petits montants.',
+    ],
+    where: { label: 'Mon Équipe BRVM', to: '/my-team' },
+  },
+  {
+    id: 'obligation-etat', term: 'Obligation d’État', aka: ['Coupon', 'emprunt d’État'], category: 'marche',
+    definition: 'Un prêt à un État, qui verse chaque année un intérêt fixe (le coupon) et rembourse à l’échéance.',
+    read: [
+      'C’est le point de comparaison de tout placement : moins risqué qu’une action, mais pas sans risque.',
+      'Si une obligation rapporte plus que le dividende d’une action, l’action doit offrir autre chose : de la croissance.',
+    ],
+    example: 'Fin 2026, les obligations de l’État ivoirien servent environ 5,65 à 6 % ; le dividende de SDSC rapporte 3,6 %.',
+    where: { label: 'Marché obligataire', to: '/bond-market' },
+  },
+
   // ------------------------------------------------------------------ Facteurs externes
   {
     id: 'taux-directeur', term: 'Taux directeur de la BCEAO', category: 'facteurs',
@@ -580,6 +958,64 @@ export const GLOSSARY: GlossaryEntry[] = [
     definition: 'La lecture que fait l’application du mouvement récent d’un facteur pour une société ou un secteur.',
     read: ['Vent porteur : le facteur a bougé depuis trois mois dans le sens qui aide la société.', 'Vent contraire : dans le sens qui la pénalise.', 'À surveiller : mouvement net, mais d’effet incertain.', 'C’est une lecture économique générale : la colonne « Observé sur le cours » dit si le titre a réellement suivi.'],
     where: FACTORS,
+  },
+
+  // ------------------------------------------------------------------ Lire une analyse et décider
+  {
+    id: 'recommandation', term: 'Acheter, conserver, alléger, vendre', aka: ['Recommandation', 'renforcer'], category: 'decision',
+    definition: 'Les mots par lesquels une analyse résume son avis sur un titre.',
+    read: [
+      'Acheter ou renforcer : le prix est jugé intéressant.',
+      'Conserver : ne rien faire, ni acheter ni vendre.',
+      'Alléger : vendre une partie de ses titres, pas tout.',
+      'Vendre : sortir complètement.',
+      'Ne pas acheter : attendre un meilleur prix ou de meilleurs résultats.',
+    ],
+    trap: 'Un avis vaut pour un prix et une date. « Alléger à 2 565 FCFA » ne dit rien à 1 800 FCFA.',
+  },
+  {
+    id: 'scenarios', term: 'Scénarios et valeur pondérée', aka: ['Cours visé', 'objectif de cours', 'probabilité'], category: 'decision',
+    definition: 'Plusieurs futurs possibles (mauvais, moyen, bon), chacun avec un prix et une chance d’arriver. La valeur pondérée en fait la moyenne.',
+    formula: 'Somme de (cours visé × probabilité) de chaque scénario',
+    read: [
+      'Comme une météo : elle ne dit pas ce qui arrivera, elle pèse les possibilités.',
+      'Compare la valeur pondérée au cours actuel : en dessous, le risque l’emporte sur l’espoir de gain.',
+      'Les probabilités sont un jugement de l’auteur, pas une mesure.',
+    ],
+    example: '1 500 × 35 % + 2 300 × 45 % + 3 100 × 20 % = 2 180 FCFA, soit 15 % sous un cours de 2 565 FCFA.',
+    trap: 'Ne retenir que le scénario favorable. Regarde d’abord ce que tu perds dans le mauvais.',
+  },
+  {
+    id: 'catalyseur', term: 'Catalyseur', category: 'decision',
+    definition: 'Un événement attendu qui peut faire bouger le cours : résultats, dividende, contrat, décision publique, campagne agricole.',
+    read: ['Favorable ou défavorable : une analyse sérieuse liste les deux.', 'Un catalyseur connu de tous est souvent déjà dans le prix.', 'Plus de ventes ne veut pas toujours dire plus de bénéfice.'],
+    where: { label: 'Tableau de bord entreprise (onglet Facteurs de marché)', to: '/company' },
+  },
+  {
+    id: 'prise-benefices', term: 'Prise de bénéfices', category: 'decision',
+    definition: 'Vendre après une hausse pour encaisser son gain. Quand beaucoup le font en même temps, le cours recule.',
+    read: ['Elle explique bien des baisses qui suivent une forte hausse, sans mauvaise nouvelle.', 'Fréquente en fin d’année et après un détachement de dividende.'],
+  },
+  {
+    id: 'speculation', term: 'Spéculation et seuil de sortie', aka: ['Stop', 'objectif', 'court terme'], category: 'decision',
+    definition: 'Parier sur un mouvement rapide du cours, en fixant à l’avance le prix où l’on prend son gain et celui où l’on accepte sa perte.',
+    read: [
+      'L’objectif est le prix où tu vends pour encaisser ; le seuil de sortie, celui où tu vends pour limiter la perte.',
+      'Un seuil n’est pas une garantie : une séance peut ouvrir bien plus bas, ou le titre rester bloqué à la baisse faute d’acheteurs.',
+      'N’y mets que de l’argent que tu peux perdre.',
+    ],
+    example: 'Achat entre 2 050 et 2 150 FCFA, objectif 2 380, sortie sous 2 000 : tu vises environ +13 % en acceptant environ −5 %, avant frais.',
+  },
+  {
+    id: 'limites-analyse', term: 'Limites et vérification des calculs', aka: ['Angle mort', 'points à vérifier'], category: 'decision',
+    definition: 'La partie d’une analyse qui dit ce qu’on ne sait pas et ce qui a été recalculé.',
+    read: [
+      'Elle compte autant que le verdict : sans comptes récents, on juge sur le bulletin de l’an dernier.',
+      'Un ratio dépend du cours utilisé : un PER calculé à 2 400 FCFA n’est plus le même à 2 565.',
+      'Des chiffres relevés automatiquement dans des PDF sont à confirmer sur l’original.',
+      'Peu de séances étudiées rendent les signaux techniques peu fiables.',
+    ],
+    where: { label: 'Fiabilité des données', to: '/data-reliability' },
   },
 
   // ------------------------------------------------------------------ Outils de l'application

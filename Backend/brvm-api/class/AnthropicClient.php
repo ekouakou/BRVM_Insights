@@ -129,6 +129,7 @@ class AnthropicClient implements AiClientInterface, AiChatClientInterface {
             'operating_cash_flow', 'capex', 'free_cash_flow',
             'total_debt', 'total_equity', 'debt_to_equity', 'interest_expense', 'interest_coverage_ratio', 'debt_to_ebitda',
             'current_assets', 'current_liabilities', 'current_ratio', 'quick_ratio', 'working_capital', 'cash_position',
+            'bank_overdrafts', 'cash_flow_before_working_capital',
             'receivable_days', 'payable_days', 'inventory_days',
             'dividend_per_share', 'roe_percent', 'roa_percent',
         ];

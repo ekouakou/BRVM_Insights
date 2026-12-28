@@ -9,6 +9,7 @@ class DataReliabilityRules {
         'revenue', 'revenue_prior_year', 'gross_profit', 'operating_income', 'ebitda', 'net_income',
         'net_income_prior_year', 'operating_cash_flow', 'capex', 'free_cash_flow', 'total_debt', 'total_equity',
         'total_assets', 'interest_expense', 'current_assets', 'current_liabilities', 'working_capital', 'cash_position',
+        'bank_overdrafts', 'cash_flow_before_working_capital',
     ];
 
     const LABELS = [
@@ -20,6 +21,7 @@ class DataReliabilityRules {
         'free_cash_flow' => 'Free cash flow', 'total_debt' => 'Dette totale', 'total_equity' => 'Capitaux propres',
         'total_assets' => 'Total actif', 'interest_expense' => "Charges d'intérêt", 'current_assets' => 'Actifs courants',
         'current_liabilities' => 'Passifs courants', 'working_capital' => 'BFR', 'cash_position' => 'Trésorerie',
+        'bank_overdrafts' => 'Trésorerie passive', 'cash_flow_before_working_capital' => 'Capacité d\'autofinancement',
         'debt_to_equity' => 'Dette / capitaux propres', 'debt_to_ebitda' => 'Dette / EBITDA', 'current_ratio' => 'Ratio de liquidité',
         'roe_percent' => 'ROE (%)', 'roa_percent' => 'ROA (%)', 'dividend_per_share' => 'Dividende par action',
         'shares_outstanding' => "Nombre d'actions", 'eps' => 'Bénéfice par action',

@@ -14,9 +14,11 @@ function normalize(text: string) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase()
 }
 
+/** Chaque mot cherché doit apparaître : « dette exploitation » trouve « Dettes d’exploitation ». */
 function matches(entry: GlossaryEntry, needle: string) {
   if (needle === '') return true
-  return normalize([entry.term, ...(entry.aka ?? []), entry.definition].join(' ')).includes(needle)
+  const haystack = normalize([entry.term, ...(entry.aka ?? []), entry.definition].join(' '))
+  return needle.split(/\s+/).every((word) => haystack.includes(word))
 }
 
 function Entry({ entry, open, onToggle }: { entry: GlossaryEntry; open: boolean; onToggle: (open: boolean) => void }) {
@@ -130,7 +132,7 @@ export function Glossary() {
       <div>
         <h2 className="text-xl font-semibold">Dictionnaire de l’investisseur</h2>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-          {GLOSSARY.length} indicateurs de l’application expliqués simplement : ce que c’est, comment on le calcule, s’il vaut mieux qu’il soit bas ou
+          {GLOSSARY.length} termes de la bourse et des comptes d’entreprise expliqués simplement : ce que c’est, comment on le calcule, s’il vaut mieux qu’il soit bas ou
           haut, et le piège à éviter.
         </p>
       </div>
@@ -149,7 +151,7 @@ export function Glossary() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Chercher un terme : PER, rendement, RSI, liquidité…"
+          placeholder="Chercher un terme : PER, dette d’exploitation, créances, RSI…"
           aria-label="Chercher un terme"
         />
         <div className="flex flex-wrap gap-2">
