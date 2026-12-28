@@ -632,3 +632,77 @@
 [2026-11-12 16:35:12][INFO] Anciens logs supprimés
 [2026-11-12 16:35:12][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
 [2026-11-12 16:35:12][INFO] Lock supprimé
+[2026-12-28 13:16:16][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-12-28 13:16:16][INFO] Lock créé
+[2026-12-28 13:16:16][INFO] Relevé des facteurs de marché et de l'actualité...
+[2026-12-28 13:17:17][INFO] Facteurs de marché, dollar : 64 cours du dollar à jour
+[2026-12-28 13:17:17][INFO] Facteurs de marché, matieres_premieres : 609 prix mensuels à jour
+[2026-12-28 13:17:17][INFO] Facteurs de marché, taux_bceao : Taux minimum 3 %, guichet marginal 5 %, en vigueur depuis le 2026-03-16
+[2026-12-28 13:17:17][INFO] Facteurs de marché, sika_finance : 10 titres lus, 0 nouveaux retenus
+[2026-12-28 13:17:17][INFO] Facteurs de marché, financial_afrik : 15 titres lus, 0 nouveaux retenus
+[2026-12-28 13:17:17][INFO] Facteurs de marché, pages_societes : 0 nouveaux articles
+[2026-12-28 13:17:17][INFO] Synchronisation des cotations...
+[2026-12-28 13:17:19][INFO] Cotations: Traités=48, Insérés=0, Mis à jour=48, Échoués=0
+[2026-12-28 13:17:19][INFO] Indicateurs techniques recalculés pour 48 entreprise(s)
+[2026-12-28 13:17:19][INFO] Synchronisation des indices...
+[2026-12-28 13:17:20][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-12-28 13:17:20][INFO] Temps d'exécution total: 63.75s
+[2026-12-28 13:17:20][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-12-28 13:17:20][INFO] Nettoyage des données antérieures à 2016-12-30
+[2026-12-28 13:17:20][INFO] Anciennes cotations supprimées
+[2026-12-28 13:17:20][INFO] Anciens logs supprimés
+[2026-12-28 13:17:20][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-12-28 13:17:20][INFO] Lock supprimé
+[2026-12-28 13:17:25][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-12-28 13:17:25][INFO] Lock créé
+[2026-12-28 13:17:25][INFO] Synchronisation des cotations...
+[2026-12-28 13:17:28][INFO] Cotations: Traités=48, Insérés=0, Mis à jour=48, Échoués=0
+[2026-12-28 13:17:28][INFO] Indicateurs techniques recalculés pour 48 entreprise(s)
+[2026-12-28 13:17:28][INFO] Synchronisation des indices...
+[2026-12-28 13:17:29][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-12-28 13:17:29][INFO] Temps d'exécution total: 3.96s
+[2026-12-28 13:17:29][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-12-28 13:17:29][INFO] Nettoyage des données antérieures à 2016-12-30
+[2026-12-28 13:17:29][INFO] Anciennes cotations supprimées
+[2026-12-28 13:17:29][INFO] Anciens logs supprimés
+[2026-12-28 13:17:29][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-12-28 13:17:29][INFO] Lock supprimé
+[2026-12-28 15:00:01][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-12-28 15:00:01][INFO] Lock créé
+[2026-12-28 15:00:02][INFO] Actualité, sika_finance : 10 titres lus, 0 nouveaux retenus
+[2026-12-28 15:00:02][INFO] Actualité, financial_afrik : 15 titres lus, 0 nouveaux retenus
+[2026-12-28 15:00:02][INFO] Synchronisation des cotations...
+[2026-12-28 15:00:04][INFO] Cotations: Traités=48, Insérés=0, Mis à jour=48, Échoués=0
+[2026-12-28 15:00:04][INFO] Indicateurs techniques recalculés pour 48 entreprise(s)
+[2026-12-28 15:00:04][INFO] Synchronisation des indices...
+[2026-12-28 15:00:05][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-12-28 15:00:05][INFO] Temps d'exécution total: 3.67s
+[2026-12-28 15:00:06][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-12-28 15:00:06][INFO] Nettoyage des données antérieures à 2016-12-30
+[2026-12-28 15:00:06][INFO] Anciennes cotations supprimées
+[2026-12-28 15:00:06][INFO] Anciens logs supprimés
+[2026-12-28 15:00:06][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-12-28 15:00:06][INFO] Lock supprimé
+[2026-12-28 15:00:11][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-12-28 15:00:11][INFO] Lock créé
+[2026-12-28 15:00:11][INFO] Synchronisation des cotations...
+[2026-12-28 15:00:12][INFO] Cotations: Traités=48, Insérés=0, Mis à jour=48, Échoués=0
+[2026-12-28 15:00:12][INFO] Indicateurs techniques recalculés pour 48 entreprise(s)
+[2026-12-28 15:00:12][INFO] Synchronisation des indices...
+[2026-12-28 15:00:13][INFO] Indices: Traités=12, Insérés=0, Mis à jour=12, Échoués=0
+[2026-12-28 15:00:13][INFO] Temps d'exécution total: 2.77s
+[2026-12-28 15:00:13][WARNING] Notification push non envoyée: Request is malformed: Failed to parse app_id from request
+[2026-12-28 15:00:13][INFO] Nettoyage des données antérieures à 2016-12-30
+[2026-12-28 15:00:13][INFO] Anciennes cotations supprimées
+[2026-12-28 15:00:13][INFO] Anciens logs supprimés
+[2026-12-28 15:00:13][INFO] ========== SYNCHRONISATION TERMINÉE AVEC SUCCÈS ==========
+[2026-12-28 15:00:13][INFO] Lock supprimé
+[2026-12-28 19:49:25][INFO] ========== DÉBUT SYNCHRONISATION CRON ==========
+[2026-12-28 19:49:25][INFO] Lock créé
+[2026-12-28 19:49:26][INFO] Actualité, sika_finance : 10 titres lus, 1 nouveaux retenus
+[2026-12-28 19:49:26][INFO] Actualité, financial_afrik : 15 titres lus, 1 nouveaux retenus
+[2026-12-28 19:49:39][INFO] Actualité, texte des articles : 2 textes enregistrés (dont 1 extraits d'articles réservés aux abonnés), 0 illisibles, 0 rattachements ajoutés, 0 encore en attente
+[2026-12-28 19:49:39][INFO] Étiquettes d'entreprise : 0 posée(s), 0 retirée(s), 0 mise(s) à jour
+[2026-12-28 19:49:44][INFO] Analyses de rapports complétées : 2 ; unité non reconnue : 0 ; sans texte : 0 ; échecs : 1 ; restent 127
+[2026-12-28 19:49:44][INFO] Marché fermé, pas de synchronisation nécessaire
+[2026-12-28 19:49:44][INFO] Lock supprimé

@@ -321,6 +321,31 @@ it('fondamentaux : chiffres par action recalculés et marqués, couverture des i
   expect(section).not.toContain('Historique par rapport publié')
 })
 
+it('comptes comparés : toutes les lignes, valeurs exactes, une table par fin de période', () => {
+  const value = (period_end_date: string, v: number, source = 'rapport') => ({ period_end_date, value: v, source, source_report_id: source === 'rapport' ? 9 : null })
+  const accounts = {
+    periods: ['2025-09-30', '2025-12-31', '2026-09-30'],
+    lines: [
+      { id: 1, label: 'Total Bilan', section: 'bilan', value_kind: 'montant', sort_order: 2, values: [value('2025-09-30', 2026276000000), value('2025-12-31', 2054491000000), value('2026-09-30', 2094557000000)] },
+      { id: 2, label: 'Résultat Net', section: 'resultat', value_kind: 'montant', sort_order: 1, values: [value('2025-09-30', 44437000000, 'manuel'), value('2026-09-30', 38954000000)] },
+      { id: 3, label: 'Rendement des capitaux propres', section: 'ratios', value_kind: 'pourcentage', sort_order: 3, values: [value('2025-09-30', 29.7), value('2026-09-30', 24.9)] },
+    ],
+  }
+  const md = companyDossierToMarkdown(buildCompanyDossier(company, '2026-01-01', '2026-02-28', { ...data, accounts }))
+  const section = md.slice(md.search(/## \d+\. Comptes comparés N \/ N-1/))
+  expect(section).toContain('### À fin septembre (2025, 2026)')
+  expect(section).toContain('| Rubrique | Ligne | Unité | 2025 | 2026 | Évolution | Origine |')
+  expect(section).toContain('| Compte de résultat | Résultat Net | M FCFA | 44 437 | 38 954 | −12,3 % | saisie et rapport |')
+  expect(section).toContain('| Bilan | Total Bilan | M FCFA | 2 026 276 | 2 094 557 | +3,4 % | rapport |')
+  expect(section).toContain('| Ratios | Rendement des capitaux propres | % | 29,7 | 24,9 | −4,8 pt | rapport |')
+  expect(section).toContain('### À fin décembre (2025)')
+  expect(section).toContain('| Bilan | Total Bilan | M FCFA | 2 054 491 | — | rapport |')
+  // Sans aucune ligne, la rubrique disparaît et le dossier le dit.
+  const empty = companyDossierToMarkdown(buildCompanyDossier(company, '2026-01-01', '2026-02-28', { ...data, accounts: { lines: [], periods: [] } }))
+  expect(empty).not.toMatch(/## \d+\. Comptes comparés/)
+  expect(empty).toContain('Comptes comparés N / N-1 : aucune ligne comptable enregistrée')
+})
+
 it('le prompt d’analyse est dans le dossier, avant les limites, et prévoit le cas où l’assistant ne peut pas créer de fichiers', () => {
   const md = companyDossierToMarkdown(buildCompanyDossier(company, '2026-01-01', '2026-02-28', data))
   expect(md).toMatch(/## \d+\. Consigne d’analyse \(prompt\)\n[^]*## \d+\. Limites de ce dossier/)

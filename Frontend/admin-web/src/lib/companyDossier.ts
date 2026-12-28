@@ -32,7 +32,7 @@ import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, perce
 import { companyPrompt } from './companyPrompt'
 import { STUDY_GUIDES, TAG_FAMILIES } from './companyGuides'
 import { assignedTags } from './useCompanyTags'
-import { ACCOUNT_LINES_ENDPOINT, ACCOUNT_SECTIONS, change, formatChange, formatValue, periodGroups, safeHistory, yearSeries } from './accountLines'
+import { ACCOUNT_LINES_ENDPOINT, ACCOUNT_SECTIONS, change, formatChange, periodGroups, safeHistory, yearSeries } from './accountLines'
 import type { CompanyDossier, DossierBlock, DossierSection } from './dossierModel'
 import {
   backtestSection,
@@ -319,17 +319,27 @@ function emptySources(data: DossierData, extras: ExtrasData): string[] {
   if (extras.reportAnalyses && extras.reportAnalyses.length === 0) empty.push('Analyses de rapports : aucune analyse enregistrée pour cette entreprise.')
   if (extras.executionFlow?.intervals?.length === 0 && extras.snapshots?.snapshots?.length === 0) empty.push('Carnet d’ordres : aucun relevé ni flux d’exécution sur la période.')
   if (data.aiAnalyses && data.aiAnalyses.length === 0) empty.push('Analyses IA du tableau de bord : aucune enregistrée.')
+  if (data.accounts !== undefined && safeHistory(data.accounts).lines.length === 0) empty.push('Comptes comparés N / N-1 : aucune ligne comptable enregistrée pour cette entreprise.')
   return empty
 }
 
 /** Les étiquettes de la société et, pour chacune, son guide d'étude en entier : le dossier doit se suffire. */
-/** Toutes les lignes comptables enregistrées, une table par fin de période (septembre avec septembre, décembre avec décembre). */
+/**
+ * Toutes les lignes comptables enregistrées dans l'onglet « Comptes comparés », une table par fin de période
+ * (septembre avec septembre, décembre avec décembre). Valeurs exactes, sans arrondi d'affichage : le dossier sert à recalculer.
+ */
 function accountsSection(raw: unknown): DossierSection | null {
   const history = safeHistory(raw)
   if (history.lines.length === 0) return null
+  const exact = (value: number | undefined, kind: string): string => {
+    if (value === undefined) return '—'
+    const shown = kind === 'montant' ? value / 1_000_000 : value
+    return shown.toLocaleString('fr-FR', { maximumFractionDigits: 6 }).replace(/[\u00a0\u202f]/g, ' ')
+  }
+  const units: Record<string, string> = { montant: 'M FCFA', pourcentage: '%', nombre: 'nombre' }
   const blocks: DossierBlock[] = [
     paragraph(
-      'Lignes publiées dans les rapports de la société pour la période N et la même période N-1, sous le libellé que la société leur donne. Montants en milliards (Md), millions (M) ou milliers (k) de FCFA. L’évolution compare les deux dernières années ; pour un ratio elle est en points (pt).',
+      'Lignes publiées dans les rapports de la société pour la période N et la même période N-1, gardées année après année sous le libellé que la société leur donne. Les montants sont en millions de FCFA (M FCFA), les ratios en %. L’évolution compare les deux dernières années connues quand elles se suivent : en % pour un montant, en points (pt) pour un ratio. Origine : « rapport » = lu dans un rapport puis validé à l’écran, « saisie » = saisi ou corrigé à la main.',
     ),
   ]
   for (const group of periodGroups(history.periods)) {
@@ -339,16 +349,19 @@ function accountsSection(raw: unknown): DossierSection | null {
         const series = yearSeries(line, group.monthDay)
         if (series.length === 0) continue
         const byYear = new Map(series.map((point) => [point.year, point.value]))
+        const sources = new Set(series.map((point) => (point.source === 'rapport' ? 'rapport' : 'saisie')))
         rows.push([
           section.label,
           line.label,
-          ...group.years.map((year) => formatValue(line.value_kind, byYear.get(year))),
-          formatChange(line.value_kind, change(line.value_kind, series[series.length - 2], series[series.length - 1])),
+          units[line.value_kind] ?? '',
+          ...group.years.map((year) => exact(byYear.get(year), line.value_kind)),
+          formatChange(line.value_kind, change(line.value_kind, series[series.length - 2], series[series.length - 1])).replace(/[\u00a0\u202f]/g, ' '),
+          [...sources].join(' et '),
         ])
       }
     }
     if (rows.length === 0) continue
-    blocks.push(subtitle(group.label), table(['Rubrique', 'Ligne', ...group.years.map(String), 'Évolution'], rows))
+    blocks.push(subtitle(`${group.label} (${group.years.join(', ')})`), table(['Rubrique', 'Ligne', 'Unité', ...group.years.map(String), 'Évolution', 'Origine'], rows))
   }
   return { title: 'Comptes comparés N / N-1', blocks }
 }

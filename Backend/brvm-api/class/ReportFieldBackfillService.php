@@ -79,7 +79,8 @@ class ReportFieldBackfillService {
                 $details = self::mark($details, 'sans_texte');
             } else {
                 $client = $this->client ?: ($this->client = new GeminiClient());
-                $answer = $client->generateContent(self::prompt($text), self::MODEL);
+                $answer = // Les rapports annuels complets dépassent la minute accordée par défaut.
+                $answer = $client->generateContent(self::prompt($text), self::MODEL, null, ['timeout_seconds' => 240]);
                 if (empty($answer['success']) || !is_array($answer['data'] ?? null)) {
                     $stats['failed']++;
                     if ($log) {
