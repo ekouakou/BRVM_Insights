@@ -26,13 +26,13 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
-from . import db, ocr
+from . import bulletins, content_markdown, db, ocr
 
 app = FastAPI(
     title="BRVM Insights — API OCR",
@@ -520,4 +520,230 @@ def extract_report(report_id: int, background: BackgroundTasks,
         "report_id": report_id,
         "total_pages": pages,
         "suivi": f"/jobs/{job_id}",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Bulletins Officiels de la Cote (voir app/bulletins.py) — pendant de
+# api_bulletins.php sans exec()/processus détaché : la restructuration
+# markdown (~2 min, appel Gemini) tourne en tâche de fond dans CE processus
+# (FastAPI BackgroundTasks), là où le PHP doit spawn un second processus CLI
+# — c'est précisément ce second point qui échoue sur hébergement mutualisé.
+# ---------------------------------------------------------------------------
+
+@app.post("/bulletins/discover")
+def bulletins_discover() -> dict:
+    """Scrape brvm.org et enregistre les bulletins pas encore connus (~10-11 derniers jours de bourse)."""
+    try:
+        return bulletins.discover_new_bulletins()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300])
+
+
+@app.post("/bulletins/register-local")
+def bulletins_register_local() -> dict:
+    """Enregistre en base les PDF déjà présents dans storage/bulletins/ (archives plus anciennes que la page brvm.org)."""
+    try:
+        return bulletins.register_local_files()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300])
+
+
+@app.get("/bulletins/candidates")
+def bulletins_candidates(limit: int = 100) -> dict:
+    """Bulletins sans markdown formaté (jamais tenté, ou en échec) — ceux que sync-batch reprendra."""
+    try:
+        rows = db.list_bulletin_candidates(limit=limit)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300])
+    for row in rows:
+        row["fichier_present"] = bool(row.get("local_path") and Path(row["local_path"]).exists())
+    return {"count": len(rows), "bulletins": rows}
+
+
+def _run_bulletin_sync_job(job_id: str, bulletin_id: int, model: str | None) -> None:
+    _update_job(job_id, status="en_cours")
+    try:
+        def on_progress(step: str) -> None:
+            _update_job(job_id, progress={"etape": step})
+
+        result = bulletins.sync_bulletin(bulletin_id, model=model, on_progress=on_progress)
+        _update_job(job_id, status="termine", result=result, finished_at=time.time())
+    except Exception as exc:
+        _update_job(job_id, status="echec", error=str(exc)[:500], finished_at=time.time())
+
+
+@app.post("/bulletins/{bulletin_id}/sync")
+def bulletin_sync(bulletin_id: int, background: BackgroundTasks, model: str | None = Form(None)) -> dict:
+    """
+    Télécharge si besoin, extrait si besoin, restructure en markdown (Gemini)
+    et écrit le résultat en base + en fichier .md — toujours en tâche de
+    fond : l'appel IA prend couramment ~2 minutes, suivre via /jobs/{id}.
+    """
+    job_id = _new_job("bulletin", f"Bulletin #{bulletin_id}")
+    background.add_task(_run_bulletin_sync_job, job_id, bulletin_id, model)
+    return {"mode": "asynchrone", "job_id": job_id, "bulletin_id": bulletin_id, "suivi": f"/jobs/{job_id}"}
+
+
+def _run_bulletin_batch_job(job_id: str, bulletin_ids: list[int], model: str | None) -> None:
+    _update_job(job_id, status="en_cours")
+    done: list[dict] = []
+
+    for index, bulletin_id in enumerate(bulletin_ids, start=1):
+        if _is_cancelled(job_id):
+            break
+
+        _update_job(job_id, progress={"bulletin_index": index, "bulletin_total": len(bulletin_ids),
+                                      "bulletin_id": bulletin_id, "etape": "demarrage"})
+        try:
+            def on_progress(step: str, _idx=index, _bid=bulletin_id) -> None:
+                if _is_cancelled(job_id):
+                    raise JobCancelled()
+                _update_job(job_id, progress={"bulletin_index": _idx, "bulletin_total": len(bulletin_ids),
+                                              "bulletin_id": _bid, "etape": step})
+
+            result = bulletins.sync_bulletin(bulletin_id, model=model, on_progress=on_progress)
+            done.append({"id": bulletin_id, "status": "ok", **result})
+        except JobCancelled:
+            break
+        except Exception as exc:
+            done.append({"id": bulletin_id, "status": "echec", "error": str(exc)[:300]})
+
+        _update_job(job_id, result={"bulletins": done, "processed": len(done), "requested": len(bulletin_ids)})
+
+    cancelled = _is_cancelled(job_id)
+    _update_job(
+        job_id,
+        status="annule" if cancelled else "termine",
+        result={
+            "bulletins": done,
+            "processed": len(done),
+            "requested": len(bulletin_ids),
+            "succeeded": sum(1 for b in done if b["status"] == "ok"),
+            "failed": sum(1 for b in done if b["status"] != "ok"),
+        },
+        finished_at=time.time(),
+    )
+
+
+@app.post("/bulletins/sync-batch")
+def bulletins_sync_batch(background: BackgroundTasks, limit: int = Form(10), model: str | None = Form(None)) -> dict:
+    """
+    Reprend les bulletins candidats (voir /bulletins/candidates) et les
+    traite l'un après l'autre en tâche de fond — séquentiel pour ne pas
+    cogner le quota Gemini avec des appels concurrents.
+    """
+    try:
+        candidates = db.list_bulletin_candidates(limit=max(1, min(100, limit)))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300])
+
+    bulletin_ids = [int(c["id"]) for c in candidates]
+    if not bulletin_ids:
+        return {"mode": "rien_a_faire", "count": 0, "message": "Aucun bulletin en attente de markdown."}
+
+    job_id = _new_job("bulletin_batch", f"{len(bulletin_ids)} bulletin(s) en attente")
+    background.add_task(_run_bulletin_batch_job, job_id, bulletin_ids, model)
+    return {
+        "mode": "asynchrone",
+        "job_id": job_id,
+        "count": len(bulletin_ids),
+        "suivi": f"/jobs/{job_id}",
+        "message": f"{len(bulletin_ids)} bulletin(s) seront traités l'un après l'autre.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Formatage markdown IA : rapports, annonces émetteurs, documents d'entreprise
+# (voir app/content_markdown.py). Bouton dédié côté admin, distinct du
+# "Formater en markdown" existant (PHP) : ces routes ne touchent pas
+# api_reports.php / api_issuer_announcements.php / api_company_documents.php.
+# ---------------------------------------------------------------------------
+
+ContentTypeName = Literal["reports", "announcements", "documents"]
+
+
+def _run_content_markdown_job(job_id: str, content_type: str, item_id: int, model: str | None) -> None:
+    _update_job(job_id, status="en_cours")
+    try:
+        formatter, _ = content_markdown.FORMATTERS[content_type]
+        result = formatter(item_id, model)
+        _update_job(job_id, status="termine", result=result, finished_at=time.time())
+    except Exception as exc:
+        _update_job(job_id, status="echec", error=str(exc)[:500], finished_at=time.time())
+
+
+@app.post("/content/{content_type}/{item_id}/format-markdown")
+def content_format_markdown(content_type: ContentTypeName, item_id: int, background: BackgroundTasks,
+                            model: str | None = Form(None)) -> dict:
+    """
+    Restructure en markdown via Gemini un rapport/une annonce/un document
+    dont le texte est déjà extrait. Toujours en tâche de fond (l'appel IA
+    prend de quelques secondes à ~1 minute selon la longueur) — suivre via
+    /jobs/{id}, exactement comme pour un bulletin.
+    """
+    job_id = _new_job("content_markdown", f"{content_type} #{item_id}")
+    background.add_task(_run_content_markdown_job, job_id, content_type, item_id, model)
+    return {"mode": "asynchrone", "job_id": job_id, "id": item_id, "suivi": f"/jobs/{job_id}"}
+
+
+@app.get("/content/{content_type}/markdown-candidates")
+def content_markdown_candidates(content_type: ContentTypeName, limit: int = 50) -> dict:
+    """Items dont le texte est extrait mais le markdown jamais généré, ou en échec."""
+    _, list_candidates = content_markdown.FORMATTERS[content_type]
+    rows = list_candidates(limit=limit)
+    return {"count": len(rows), "items": rows}
+
+
+def _run_content_markdown_batch_job(job_id: str, content_type: str, ids: list[int],
+                                    model: str | None, max_workers: int) -> None:
+    _update_job(job_id, status="en_cours", progress={"done": 0, "total": len(ids)})
+
+    def on_progress(done: int, total: int) -> None:
+        _update_job(job_id, progress={"done": done, "total": total})
+
+    results = content_markdown.run_batch(content_type, ids, model, max_workers=max_workers, on_item_done=on_progress)
+    _update_job(
+        job_id,
+        status="termine",
+        result={
+            "items": results,
+            "processed": len(results),
+            "succeeded": sum(1 for r in results if r["status"] == "ok"),
+            "failed": sum(1 for r in results if r["status"] != "ok"),
+        },
+        finished_at=time.time(),
+    )
+
+
+@app.post("/content/{content_type}/format-markdown-batch")
+def content_format_markdown_batch(content_type: ContentTypeName, background: BackgroundTasks,
+                                  limit: int = Form(20), max_workers: int = Form(4),
+                                  model: str | None = Form(None)) -> dict:
+    """
+    Reprend les candidats (voir /content/{content_type}/markdown-candidates)
+    et les traite EN PARALLÈLE, quelques-uns à la fois (max_workers, 4 par
+    défaut, borné à 8) — plus rapide qu'un lot séquentiel, au prix d'un
+    risque de quota si max_workers est poussé trop haut. Non annulable en
+    cours de route (contrairement au lot séquentiel des bulletins) : les
+    items déjà distribués aux threads vont jusqu'au bout.
+    """
+    _, list_candidates = content_markdown.FORMATTERS[content_type]
+    try:
+        candidates = list_candidates(limit=max(1, min(200, limit)))
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300])
+
+    ids = [int(c["id"]) for c in candidates]
+    if not ids:
+        return {"mode": "rien_a_faire", "count": 0, "message": "Rien en attente de markdown."}
+
+    job_id = _new_job("content_markdown_batch", f"{len(ids)} {content_type}")
+    background.add_task(_run_content_markdown_batch_job, job_id, content_type, ids, model, max(1, min(8, max_workers)))
+    return {
+        "mode": "asynchrone",
+        "job_id": job_id,
+        "count": len(ids),
+        "suivi": f"/jobs/{job_id}",
+        "message": f"{len(ids)} item(s) seront traités en parallèle (jusqu'à {max(1, min(8, max_workers))} à la fois).",
     }

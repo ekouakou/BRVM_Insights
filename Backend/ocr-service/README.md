@@ -162,6 +162,52 @@ Une page est rasterisée puis supprimée aussitôt lue — un rapport de 80 page
 représenterait sinon plusieurs gigaoctets d'images simultanées sur le
 disque.
 
+## Synchronisation des Bulletins Officiels de la Cote (BOC) en markdown
+
+Pendant de `api_bulletins.php` (voir `app/bulletins.py`), mais sans le
+mécanisme PHP de processus détaché (`exec() ... &`) utilisé pour la
+restructuration IA — c'est précisément ce mécanisme qui échoue sur un
+hébergement mutualisé (`exec()`/`proc_open()` souvent désactivés). Ici, la
+tâche longue (~1-2 min, appel Gemini) tourne en tâche de fond dans le même
+processus FastAPI, suivie comme n'importe quel autre job via `/jobs/{id}`.
+
+Mêmes tables que le PHP (`market_bulletins` / `market_bulletin_contents`) :
+un bulletin traité ici est immédiatement visible dans l'admin existant. En
+plus de la base, le markdown généré est aussi écrit en fichier dans
+`storage/bulletins_markdown/{date}_{id}.md`.
+
+### `POST /bulletins/discover` — bulletins récents sur brvm.org
+
+Scrape `brvm.org/fr/bulletins-officiels-de-la-cote` (les ~10-11 derniers
+jours de bourse seulement) et enregistre ceux pas encore connus.
+
+### `POST /bulletins/register-local` — archives déjà sur le disque
+
+Enregistre en base les PDF déjà présents dans `Backend/brvm-api/storage/bulletins/`
+mais absents de la base (bulletins plus anciens que la fenêtre de
+`/discover`, téléchargés lors d'une session précédente).
+
+### `GET /bulletins/candidates` — bulletins sans markdown
+
+Liste ceux dont le markdown n'a jamais été généré, ou a échoué.
+
+### `POST /bulletins/{id}/sync` — un bulletin, de bout en bout
+
+Télécharge si besoin (vers `storage/bulletins/`, même dossier que le PHP),
+extrait le texte si besoin (couche texte native — un BOC est né numérique,
+l'OCR n'est qu'un repli), puis restructure en markdown via Gemini. Toujours
+asynchrone (suivre via `/jobs/{id}`), l'appel IA prenant ~1-2 minutes.
+
+```bash
+curl -X POST http://127.0.0.1:8077/bulletins/31/sync
+curl http://127.0.0.1:8077/jobs/<job_id>
+```
+
+### `POST /bulletins/sync-batch` — tous les candidats, l'un après l'autre
+
+Reprend `/bulletins/candidates` et les traite séquentiellement (évite de
+cogner le quota Gemini). Paramètre `limit` (10 par défaut).
+
 ## Limites assumées
 
 - La qualité dépend entièrement du scan : un document penché, taché ou en

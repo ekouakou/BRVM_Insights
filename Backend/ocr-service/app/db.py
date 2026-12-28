@@ -12,8 +12,7 @@ plutôt que d'échouer avec une erreur d'import.
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
+from . import envfile
 
 try:
     import mysql.connector  # type: ignore
@@ -25,30 +24,9 @@ except Exception as exc:  # pragma: no cover - dépend de l'installation
     DRIVER_ERROR = str(exc)
 
 
-def _env_file_values() -> dict:
-    """
-    Lit le .env du backend PHP pour partager exactement les mêmes
-    identifiants : pas de configuration à maintenir en double, et aucun mot
-    de passe en dur dans ce dépôt.
-    """
-    values: dict[str, str] = {}
-    env_path = Path(__file__).resolve().parents[2] / "brvm-api" / ".env"
-    if not env_path.exists():
-        return values
-    for raw in env_path.read_text(encoding="utf-8", errors="ignore").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        values[key.strip()] = value.strip().strip('"').strip("'")
-    return values
-
-
 def config() -> dict:
-    env = _env_file_values()
-
     def pick(name: str, default: str) -> str:
-        return os.environ.get(name) or env.get(name) or default
+        return envfile.get_env(name, default)
 
     return {
         "host": pick("DB_HOST", "localhost"),
@@ -169,6 +147,351 @@ def save_extraction(report_id: int, text: str, markdown: str | None) -> None:
         WHERE id = %s
         """,
         (report_id,),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Bulletins Officiels de la Cote (market_bulletins / market_bulletin_contents)
+#
+# Même tables que api_bulletins.php : un bulletin inséré ou mis à jour ici
+# est immédiatement visible dans l'admin PHP existant, sans rien à
+# synchroniser en plus.
+# ---------------------------------------------------------------------------
+
+def register_bulletin(publish_date: str, title: str, file_url: str) -> int:
+    """
+    Enregistre un bulletin (découverte web ou ré-inscription d'un PDF déjà
+    présent sur le disque) — idempotent sur publish_date : un bulletin déjà
+    connu n'est pas dupliqué, son id existant est renvoyé tel quel.
+    """
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO market_bulletins (publish_date, title, file_url)
+        VALUES (%s, %s, %s)
+        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)
+        """,
+        (publish_date, title, file_url),
+    )
+    bulletin_id = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return int(bulletin_id)
+
+
+def set_bulletin_local_file(bulletin_id: int, local_path: str, file_size: int, file_hash: str) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        UPDATE market_bulletins
+        SET local_path = %s, file_size = %s, file_hash = %s, downloaded_at = NOW()
+        WHERE id = %s
+        """,
+        (local_path, file_size, file_hash, bulletin_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def get_bulletin(bulletin_id: int) -> dict | None:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT b.id, b.publish_date, b.title, b.file_url, b.local_path,
+               b.text_extracted, b.extraction_method,
+               c.extracted_text, c.formatted_markdown, c.markdown_status
+        FROM market_bulletins b
+        LEFT JOIN market_bulletin_contents c ON c.bulletin_id = b.id
+        WHERE b.id = %s
+        """,
+        (bulletin_id,),
+    )
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    return row
+
+
+def list_known_bulletin_urls() -> set:
+    """Pour la découverte : éviter de ré-insérer un bulletin déjà connu."""
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute("SELECT file_url FROM market_bulletins")
+    urls = {row[0] for row in cur.fetchall()}
+    cur.close()
+    conn.close()
+    return urls
+
+
+def list_bulletin_candidates(limit: int = 100) -> list[dict]:
+    """
+    Bulletins dont le markdown formaté n'existe pas encore (jamais tenté, ou
+    en échec) — ce sont eux que /bulletins/sync-batch reprendra.
+    """
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT b.id, b.publish_date, b.title, b.file_url, b.local_path,
+               b.text_extracted, c.markdown_status
+        FROM market_bulletins b
+        LEFT JOIN market_bulletin_contents c ON c.bulletin_id = b.id
+        WHERE c.bulletin_id IS NULL OR c.markdown_status IS NULL OR c.markdown_status = 'failed'
+        ORDER BY b.publish_date DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
+
+
+def save_bulletin_extraction(bulletin_id: int, text: str, method: str) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO market_bulletin_contents (bulletin_id, extracted_text, char_count)
+        VALUES (%s, %s, %s)
+        ON DUPLICATE KEY UPDATE extracted_text = VALUES(extracted_text), char_count = VALUES(char_count)
+        """,
+        (bulletin_id, text, len(text)),
+    )
+    cur.execute(
+        "UPDATE market_bulletins SET text_extracted = 1, extraction_method = %s, extraction_error = NULL WHERE id = %s",
+        (method, bulletin_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def save_bulletin_extraction_error(bulletin_id: int, error: str) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE market_bulletins SET extraction_error = %s WHERE id = %s",
+        (error[:1000], bulletin_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def save_bulletin_markdown(bulletin_id: int, markdown: str | None, provider: str, model: str,
+                           status: str, error: str | None) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO market_bulletin_contents
+            (bulletin_id, formatted_markdown, markdown_status, markdown_error, markdown_provider, markdown_model, markdown_updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s, NOW())
+        ON DUPLICATE KEY UPDATE
+            formatted_markdown = VALUES(formatted_markdown),
+            markdown_status = VALUES(markdown_status),
+            markdown_error = VALUES(markdown_error),
+            markdown_provider = VALUES(markdown_provider),
+            markdown_model = VALUES(markdown_model),
+            markdown_updated_at = VALUES(markdown_updated_at)
+        """,
+        (bulletin_id, markdown, status, error, provider, model),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Formatage markdown IA : rapports, annonces émetteurs, documents d'entreprise
+# (voir app/content_markdown.py). Même principe que les bulletins ci-dessus,
+# mais le texte est déjà extrait — ces 3 pipelines n'ont ni téléchargement ni
+# OCR à faire, juste relire extracted_text et réécrire formatted_markdown.
+# ---------------------------------------------------------------------------
+
+def get_report_content(report_id: int) -> dict | None:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT r.id, r.report_type, r.publish_date, co.symbol, co.name,
+               c.extracted_text, c.markdown_status
+        FROM company_reports r
+        LEFT JOIN companies co ON co.id = r.company_id
+        LEFT JOIN company_report_contents c ON c.report_id = r.id
+        WHERE r.id = %s
+        """,
+        (report_id,),
+    )
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    return row
+
+
+def list_report_markdown_candidates(limit: int = 50) -> list[dict]:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT r.id, r.report_type, r.publish_date, co.symbol, co.name,
+               c.char_count, c.markdown_status
+        FROM company_reports r
+        JOIN company_report_contents c ON c.report_id = r.id
+        LEFT JOIN companies co ON co.id = r.company_id
+        WHERE c.extracted_text IS NOT NULL AND c.extracted_text != ''
+          AND (c.markdown_status IS NULL OR c.markdown_status = 'failed')
+        ORDER BY r.publish_date DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
+
+
+def save_report_markdown(report_id: int, markdown: str | None, provider: str, model: str,
+                         status: str, error: str | None) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        UPDATE company_report_contents
+        SET formatted_markdown = %s, markdown_status = %s, markdown_error = %s,
+            markdown_provider = %s, markdown_model = %s, markdown_updated_at = NOW()
+        WHERE report_id = %s
+        """,
+        (markdown, status, error, provider, model, report_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def get_announcement_content(announcement_id: int) -> dict | None:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT a.id, a.title, a.announcement_type, a.publish_date,
+               c.extracted_text, c.markdown_status
+        FROM issuer_announcements a
+        LEFT JOIN issuer_announcement_contents c ON c.announcement_id = a.id
+        WHERE a.id = %s
+        """,
+        (announcement_id,),
+    )
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    return row
+
+
+def list_announcement_markdown_candidates(limit: int = 50) -> list[dict]:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT a.id, a.title, a.announcement_type, a.publish_date, c.char_count, c.markdown_status
+        FROM issuer_announcements a
+        JOIN issuer_announcement_contents c ON c.announcement_id = a.id
+        WHERE c.extracted_text IS NOT NULL AND c.extracted_text != ''
+          AND (c.markdown_status IS NULL OR c.markdown_status = 'failed')
+        ORDER BY a.publish_date DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
+
+
+def save_announcement_markdown(announcement_id: int, markdown: str | None, provider: str, model: str,
+                               status: str, error: str | None) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        UPDATE issuer_announcement_contents
+        SET formatted_markdown = %s, markdown_status = %s, markdown_error = %s,
+            markdown_provider = %s, markdown_model = %s, markdown_updated_at = NOW()
+        WHERE announcement_id = %s
+        """,
+        (markdown, status, error, provider, model, announcement_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def get_document_content(document_id: int) -> dict | None:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT d.id, d.title, co.symbol, co.name,
+               c.extracted_text, c.markdown_status
+        FROM company_documents d
+        LEFT JOIN companies co ON co.id = d.company_id
+        LEFT JOIN company_document_contents c ON c.document_id = d.id
+        WHERE d.id = %s
+        """,
+        (document_id,),
+    )
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    return row
+
+
+def list_document_markdown_candidates(limit: int = 50) -> list[dict]:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT d.id, d.title, co.symbol, co.name, c.char_count, c.markdown_status
+        FROM company_documents d
+        JOIN company_document_contents c ON c.document_id = d.id
+        LEFT JOIN companies co ON co.id = d.company_id
+        WHERE c.extracted_text IS NOT NULL AND c.extracted_text != ''
+          AND (c.markdown_status IS NULL OR c.markdown_status = 'failed')
+        ORDER BY d.id DESC
+        LIMIT %s
+        """,
+        (limit,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
+
+
+def save_document_markdown(document_id: int, markdown: str | None, provider: str, model: str,
+                           status: str, error: str | None) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        UPDATE company_document_contents
+        SET formatted_markdown = %s, markdown_status = %s, markdown_error = %s,
+            markdown_provider = %s, markdown_model = %s, markdown_updated_at = NOW()
+        WHERE document_id = %s
+        """,
+        (markdown, status, error, provider, model, document_id),
     )
     conn.commit()
     cur.close()
