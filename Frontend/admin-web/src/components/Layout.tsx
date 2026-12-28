@@ -46,7 +46,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
     section: 'Marché',
     items: [
       { to: '/', label: 'Vue d’ensemble', end: true },
-      { to: '/quotes', label: 'Cotations' },
+      { to: '/quotes', label: 'Signaux techniques' },
       { to: '/indices', label: 'Indices' },
       { to: '/market-health', label: 'Santé & secteurs' },
       { to: '/bond-market', label: 'Marché obligataire' },

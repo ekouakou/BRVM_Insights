@@ -46,8 +46,7 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
       <InfoPanel>
         <p>
           Cours de clôture, moyennes mobiles, volume, variation intrajournalière et indicateurs techniques
-          avancés de l'entreprise sélectionnée, sur la période choisie en haut de page — mêmes graphes que la
-          page Cotations. Les points{' '}
+          avancés de l'entreprise sélectionnée, sur la période choisie en haut de page. Les points{' '}
           <span className="text-emerald-600 dark:text-emerald-400">verts</span>/
           <span className="text-red-600 dark:text-red-400">rouges</span> marquent un croisement de moyennes
           mobiles (golden/death cross) ou une divergence cours/RSI selon le graphe — signaux techniques
