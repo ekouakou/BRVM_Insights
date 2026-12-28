@@ -35,6 +35,7 @@ import type {
   MarketIndex,
   OhlcPoint,
   PerformanceRankingRow,
+  ScreenerRow,
   SectorPerformanceSeries,
   CompanySignal,
   VolumeRankingRow,
@@ -224,6 +225,17 @@ export function CompanyReport() {
     enabled: periodEnabled,
   })
 
+  // Même source que l'onglet « Classement » du Tableau de bord entreprise
+  // (api_screener.php, action 'screen') — calcule le rang secteur côté
+  // serveur. Avant, ce rapport le recalculait côté client à partir de
+  // performance_ranking, une méthode différente qui pouvait afficher un
+  // chiffre différent du Tableau de bord pour « le même » rang.
+  const screenerQuery = useQuery({
+    queryKey: ['company-report-screener', startDate, endDate],
+    queryFn: () => callApi<ScreenerRow[]>('api_screener.php', 'screen', { start_date: startDate, end_date: endDate }),
+    enabled: periodEnabled,
+  })
+
   const benchmarkHistoryQuery = useQuery({
     queryKey: ['company-report-index-history', benchmarkCode, startDate, endDate],
     queryFn: () => callApi<IndexHistoryPoint[]>('api_market.php', 'indices', { sub_action: 'history', code: benchmarkCode, start_date: startDate, end_date: endDate }),
@@ -261,17 +273,13 @@ export function CompanyReport() {
     [fundamentalsQuery.data, companyId],
   )
 
-  // Rang de l'entreprise dans son propre secteur par performance de cours
-  // sur la période — recalculé côté front à partir du classement marché
-  // entier déjà chargé ci-dessus (même principe que api_screener.php,
-  // action 'screen', mais pas de endpoint dédié à un seul company_id).
-  const sectorRank = useMemo(() => {
-    if (!perfRow?.sector || !performanceRankingQuery.data) return null
-    const peers = performanceRankingQuery.data.filter((r) => r.sector === perfRow.sector && r.variation_percent !== null)
-    const sorted = [...peers].sort((a, b) => b.variation_percent! - a.variation_percent!)
-    const rank = sorted.findIndex((r) => r.company_id === companyId)
-    return rank === -1 ? null : { rank: rank + 1, total: sorted.length }
-  }, [performanceRankingQuery.data, perfRow, companyId])
+  const screenerRow = useMemo(
+    () => screenerQuery.data?.find((r) => r.company_id === companyId) ?? null,
+    [screenerQuery.data, companyId],
+  )
+  const sectorRank = screenerRow?.sector_rank !== null && screenerRow?.sector_rank !== undefined
+    ? { rank: screenerRow.sector_rank, total: screenerRow.sector_size ?? 0 }
+    : null
 
   const sectorSeries = useMemo(
     () => sectorPerformanceQuery.data?.find((s) => s.sector_name === perfRow?.sector) ?? null,

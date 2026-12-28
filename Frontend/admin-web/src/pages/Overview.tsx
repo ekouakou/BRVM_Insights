@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { callApi } from '../lib/apiClient'
 import type { CompanyQuoteRow, MarketOverview } from '../lib/types'
-import { Card, ErrorState, LoadingState, StatTile, Table } from '../components/ui'
+import { Card, ErrorState, LoadingState, StatTile } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { fmt } from '../lib/format'
 
@@ -12,11 +13,52 @@ function VariationBadge({ value }: { value: string | number }) {
   return <span className={tone}>{num > 0 ? '+' : ''}{fmt(num)}%</span>
 }
 
-// Une entreprise peut apparaître dans plusieurs des 3 tableaux à la fois
+// Une entreprise peut apparaître dans plusieurs des 3 listes à la fois
 // (ex: forte hausse ET fort volume) — sélection partagée par symbole,
 // dédoublonnée naturellement par ce choix de clé.
 function toggleSymbol(prev: string[], symbol: string): string[] {
   return prev.includes(symbol) ? prev.filter((s) => s !== symbol) : [...prev, symbol]
+}
+
+/**
+ * Aperçu compact (top 5, pas de tri/filtre) d'un des 3 classements du jour
+ * — le classement complet, sur n'importe quelle période, vit dans
+ * Classements (VolumeRanking.tsx) : ne pas réafficher les mêmes tableaux
+ * en double ici, juste un coup d'œil + un lien vers le détail.
+ */
+function TopList({
+  title,
+  rows,
+  valueLabel,
+  valueOf,
+  selectedSymbols,
+  onToggle,
+}: {
+  title: string
+  rows: CompanyQuoteRow[]
+  valueLabel: string
+  valueOf: (r: CompanyQuoteRow) => string
+  selectedSymbols: string[]
+  onToggle: (symbol: string) => void
+}) {
+  return (
+    <Card title={title}>
+      <div className="flex flex-col gap-1.5">
+        {rows.slice(0, 5).map((r) => (
+          <label key={r.symbol} className="flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-900">
+            <input type="checkbox" checked={selectedSymbols.includes(r.symbol)} onChange={() => onToggle(r.symbol)} />
+            <span className="font-medium">{r.symbol}</span>
+            <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">{valueLabel} {valueOf(r)}</span>
+            <VariationBadge value={r.variation_percent} />
+          </label>
+        ))}
+        {rows.length === 0 && <p className="text-xs text-gray-400 dark:text-gray-500">Aucune donnée.</p>}
+      </div>
+      <Link to="/volume-ranking" className="mt-3 block text-xs text-gray-500 underline-offset-2 hover:text-gray-700 hover:underline dark:text-gray-400 dark:hover:text-gray-200">
+        Voir le classement complet (toute période) →
+      </Link>
+    </Card>
+  )
 }
 
 export function Overview() {
@@ -54,68 +96,36 @@ export function Overview() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card title="Plus fortes hausses">
-          <Table headers={['', 'Symbole', 'Cours', 'Var.']}>
-            {data.top_gainers.map((r) => (
-              <tr key={r.symbol}>
-                <td className="px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedSymbols.includes(r.symbol)}
-                    onChange={() => setSelectedSymbols((prev) => toggleSymbol(prev, r.symbol))}
-                  />
-                </td>
-                <td className="px-3 py-2 font-medium">{r.symbol}</td>
-                <td className="px-3 py-2">{fmt(r.close_price)}</td>
-                <td className="px-3 py-2"><VariationBadge value={r.variation_percent} /></td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
-
-        <Card title="Plus fortes baisses">
-          <Table headers={['', 'Symbole', 'Cours', 'Var.']}>
-            {data.top_losers.map((r) => (
-              <tr key={r.symbol}>
-                <td className="px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedSymbols.includes(r.symbol)}
-                    onChange={() => setSelectedSymbols((prev) => toggleSymbol(prev, r.symbol))}
-                  />
-                </td>
-                <td className="px-3 py-2 font-medium">{r.symbol}</td>
-                <td className="px-3 py-2">{fmt(r.close_price)}</td>
-                <td className="px-3 py-2"><VariationBadge value={r.variation_percent} /></td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
-
-        <Card title="Volumes les plus élevés">
-          <Table headers={['', 'Symbole', 'Volume', 'Var.']}>
-            {data.volume_leaders.map((r) => (
-              <tr key={r.symbol}>
-                <td className="px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedSymbols.includes(r.symbol)}
-                    onChange={() => setSelectedSymbols((prev) => toggleSymbol(prev, r.symbol))}
-                  />
-                </td>
-                <td className="px-3 py-2 font-medium">{r.symbol}</td>
-                <td className="px-3 py-2">{fmt(r.volume, 0)}</td>
-                <td className="px-3 py-2"><VariationBadge value={r.variation_percent} /></td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
+        <TopList
+          title="Plus fortes hausses (top 5)"
+          rows={data.top_gainers}
+          valueLabel=""
+          valueOf={(r) => fmt(r.close_price)}
+          selectedSymbols={selectedSymbols}
+          onToggle={(symbol) => setSelectedSymbols((prev) => toggleSymbol(prev, symbol))}
+        />
+        <TopList
+          title="Plus fortes baisses (top 5)"
+          rows={data.top_losers}
+          valueLabel=""
+          valueOf={(r) => fmt(r.close_price)}
+          selectedSymbols={selectedSymbols}
+          onToggle={(symbol) => setSelectedSymbols((prev) => toggleSymbol(prev, symbol))}
+        />
+        <TopList
+          title="Volumes les plus élevés (top 5)"
+          rows={data.volume_leaders}
+          valueLabel="vol."
+          valueOf={(r) => fmt(r.volume, 0)}
+          selectedSymbols={selectedSymbols}
+          onToggle={(symbol) => setSelectedSymbols((prev) => toggleSymbol(prev, symbol))}
+        />
       </div>
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
         {selectedSymbols.length > 0
-          ? `${selectedSymbols.length} entreprise(s) cochée(s) dans les tableaux ci-dessus — l'analyse IA portera sur ce sous-ensemble (statistiques globales toujours incluses).`
-          : "Coche des lignes dans les tableaux ci-dessus pour restreindre l'analyse IA à un sous-ensemble (par défaut : résumé de toute la séance)."}
+          ? `${selectedSymbols.length} entreprise(s) cochée(s) ci-dessus — l'analyse IA portera sur ce sous-ensemble (statistiques globales toujours incluses).`
+          : "Coche des entreprises ci-dessus pour restreindre l'analyse IA à un sous-ensemble (par défaut : résumé de toute la séance)."}
         {selectedSymbols.length > 0 && (
           <button type="button" onClick={() => setSelectedSymbols([])} className="ml-2 text-gray-700 underline-offset-2 underline hover:text-black dark:text-gray-200">
             Tout décocher

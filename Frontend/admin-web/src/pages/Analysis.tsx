@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { callApi } from '../lib/apiClient'
-import type { Company, ReportAnalysis, ReportSummary } from '../lib/types'
+import { useCompanies } from '../lib/useCompanies'
+import type { ReportAnalysis, ReportSummary } from '../lib/types'
 import { Button, Card, ErrorState, Input, Select, StarRating } from '../components/ui'
 import { AnalysisHistoryList } from '../components/AnalysisHistoryList'
 import { IconButton, TrashIcon } from '../components/icons'
@@ -94,7 +95,12 @@ function AnalysisResultView({
       )}
 
       {result.analysis.valuation_assessment && (
-        <Card title="Valorisation">
+        <Card title={`Valorisation (rapport du ${result.report.publish_date})`}>
+          <p className="mb-2 text-xs text-gray-400 dark:text-gray-500">
+            PER/BPA/Price-to-book/rendement ci-dessous proviennent de CE rapport précis — un chiffre différent sur
+            la page Fondamentaux n'est pas une erreur, il reflète le dernier rapport analysé avec succès, qui peut
+            être plus récent que celui-ci.
+          </p>
           <div className="mb-2 inline-block rounded-full bg-gray-200 px-3 py-1 text-xs font-semibold text-gray-800 dark:bg-gray-800 dark:text-gray-200">
             {result.analysis.valuation_assessment.verdict}
           </div>
@@ -190,10 +196,7 @@ export function Analysis() {
   const modelListId = useId()
   const appliedParamsRef = useRef(false)
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   const selectedCompany = companiesQuery.data?.find((c) => c.company_id === companyId)
 

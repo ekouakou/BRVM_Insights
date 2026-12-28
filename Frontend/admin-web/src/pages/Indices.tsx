@@ -115,7 +115,7 @@ export function Indices() {
         <p>
           <strong>BRVM-COMPOSITE vs indices sectoriels internes.</strong> Ces indices sont ceux publiés
           officiellement par la BRVM elle-même — à ne pas confondre avec les indices sectoriels équipondérés
-          recalculés en interne par l'application (page Statistiques, onglet « Performance sectorielle »), qui ne
+          recalculés en interne par l'application (page Santé &amp; secteurs, onglet « Performance par secteur »), qui ne
           pondèrent pas par capitalisation et pèsent chaque entreprise du secteur de façon égale.
         </p>
       </InfoPanel>

@@ -871,6 +871,14 @@ export function Statistics() {
               entreprises cochées ci-dessus, dans leurs couleurs. Rappel important : la volatilité décrit le
               <strong> passé</strong>, elle ne prédit pas le prochain mouvement.
             </p>
+            <p>
+              <strong>Même nom, calcul indépendant.</strong> « Volatilité annualisée » et « Pire recul depuis un
+              sommet » (Max Drawdown) reprennent les mêmes notions que les colonnes « Vol. ann. » et « Max DD » de
+              l'onglet « Métriques de risque avancées » — mais sont recalculées ici par un endpoint séparé
+              (classement marché entier plutôt que sélection précise). Les deux devraient converger, un écart
+              notable pour une même entreprise et une même période vaut la peine d'être vérifié sur l'onglet
+              « Métriques de risque avancées », plus détaillé et à privilégier en cas de doute.
+            </p>
           </InfoPanel>
           <VolatilityCharts
             companies={companies}
