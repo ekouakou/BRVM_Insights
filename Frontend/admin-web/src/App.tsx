@@ -13,7 +13,6 @@ import { Login } from './pages/Login'
 // l'utilisateur n'a pas cliqué sur l'écran correspondant.
 const Overview = lazy(() => import('./pages/Overview').then((m) => ({ default: m.Overview })))
 const CompanyDashboard = lazy(() => import('./pages/CompanyDashboard').then((m) => ({ default: m.CompanyDashboard })))
-const CompanyReport = lazy(() => import('./pages/CompanyReport').then((m) => ({ default: m.CompanyReport })))
 const Quotes = lazy(() => import('./pages/Quotes').then((m) => ({ default: m.Quotes })))
 const Sync = lazy(() => import('./pages/Sync').then((m) => ({ default: m.Sync })))
 const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.Reports })))
@@ -28,11 +27,13 @@ const VolumeRanking = lazy(() => import('./pages/VolumeRanking').then((m) => ({ 
 const Screener = lazy(() => import('./pages/Screener').then((m) => ({ default: m.Screener })))
 const Fundamentals = lazy(() => import('./pages/Fundamentals').then((m) => ({ default: m.Fundamentals })))
 const Backtest = lazy(() => import('./pages/Backtest').then((m) => ({ default: m.Backtest })))
+const MarketInsights = lazy(() => import('./pages/MarketInsights').then((m) => ({ default: m.MarketInsights })))
 const CorporateActions = lazy(() => import('./pages/CorporateActions').then((m) => ({ default: m.CorporateActions })))
 const BondMarket = lazy(() => import('./pages/BondMarket').then((m) => ({ default: m.BondMarket })))
 const Indices = lazy(() => import('./pages/Indices').then((m) => ({ default: m.Indices })))
 const PortfolioTeam = lazy(() => import('./pages/PortfolioTeam').then((m) => ({ default: m.PortfolioTeam })))
 const OcrReports = lazy(() => import('./pages/OcrReports').then((m) => ({ default: m.OcrReports })))
+const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 
 function Protected({ children }: { children: ReactNode }) {
   const location = useLocation()
@@ -57,7 +58,6 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<Protected><Overview /></Protected>} />
         <Route path="/company" element={<Protected><CompanyDashboard /></Protected>} />
-        <Route path="/company-report" element={<Protected><CompanyReport /></Protected>} />
         <Route path="/quotes" element={<Protected><Quotes /></Protected>} />
         <Route path="/volume-ranking" element={<Protected><VolumeRanking /></Protected>} />
         <Route path="/sync" element={<Protected><Sync /></Protected>} />
@@ -72,11 +72,13 @@ export default function App() {
         <Route path="/screener" element={<Protected><Screener /></Protected>} />
         <Route path="/fundamentals" element={<Protected><Fundamentals /></Protected>} />
         <Route path="/backtest" element={<Protected><Backtest /></Protected>} />
+        <Route path="/market-insights" element={<Protected><MarketInsights /></Protected>} />
         <Route path="/corporate-actions" element={<Protected><CorporateActions /></Protected>} />
         <Route path="/bond-market" element={<Protected><BondMarket /></Protected>} />
         <Route path="/indices" element={<Protected><Indices /></Protected>} />
         <Route path="/my-team" element={<Protected><PortfolioTeam /></Protected>} />
         <Route path="/ocr" element={<Protected><OcrReports /></Protected>} />
+        <Route path="*" element={<Protected><NotFound /></Protected>} />
       </Routes>
     </AuthProvider>
   )

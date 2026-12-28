@@ -36,7 +36,7 @@ function ThemeToggle() {
 }
 
 /**
- * Regroupé par section plutôt qu'en liste à plat (21 écrans) — chaque
+ * Regroupé par section plutôt qu'en liste à plat (22 écrans) — chaque
  * section correspond à un périmètre de données distinct, voir l'audit de
  * redondance : aucun écran n'a été fusionné, seule leur présentation dans
  * le menu a été réorganisée.
@@ -56,7 +56,6 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
     section: 'Entreprises',
     items: [
       { to: '/company', label: 'Tableau de bord entreprise' },
-      { to: '/company-report', label: 'Bulletin & analyse entreprise' },
       { to: '/fundamentals', label: 'Fondamentaux', highlight: true },
       { to: '/volume-ranking', label: 'Classements' },
       { to: '/screener', label: 'Screener' },
@@ -70,6 +69,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
       { to: '/comparison', label: 'Comparaison' },
       { to: '/combined', label: 'Analyse combinée' },
       { to: '/statistics', label: 'Statistiques' },
+      { to: '/market-insights', label: 'Analyses BRVM' },
       { to: '/backtest', label: 'Backtesting' },
     ],
   },
