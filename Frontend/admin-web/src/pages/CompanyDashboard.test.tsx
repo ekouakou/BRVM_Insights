@@ -93,6 +93,26 @@ describe('requêtes par onglet', () => {
   })
 })
 
+it('backtesting : suit le filtre de dates de la page, réglages complets conservés en changeant d’entreprise', async () => {
+  const runs = () => vi.mocked(callApi).mock.calls.filter((c) => c[0] === 'api_backtest.php').map((c) => c[2] as Record<string, unknown>)
+  const defaultPeriod = RESPONSES['api_quotes.php:recent_trading_dates'] as { start_date: string; end_date: string }
+  renderAt('/company?symbol=ABJC&tab=backtest')
+  expect(await screen.findByText('Dividendes reçus')).toBeTruthy()
+  const first = runs().at(-1)!
+  expect(first).toMatchObject({
+    company_id: 1, capital: 1_000_000, fee_percent: 1.2, participation_percent: 20,
+    start_date: defaultPeriod.start_date, end_date: defaultPeriod.end_date,
+  })
+
+  const fee = screen.getByLabelText('Frais par ordre (%)')
+  fireEvent.change(fee, { target: { value: '0.8' } })
+  fireEvent.blur(fee)
+  fireEvent.click(screen.getByRole('button', { name: '2 ans' }))
+  fireEvent.click(screen.getByRole('button', { name: /^SNTS/ }))
+  await waitFor(() => expect(runs().at(-1)).toMatchObject({ company_id: 2, fee_percent: 0.8 }))
+  expect((Date.parse(String(runs().at(-1)!.end_date)) - Date.parse(String(runs().at(-1)!.start_date))) / 86_400_000).toBe(730)
+})
+
 describe('URL', () => {
   it('onglet et entreprise vont dans l’URL et suivent le bouton Précédent', async () => {
     const { router } = renderAt('/company?symbol=ABJC&tab=risque')

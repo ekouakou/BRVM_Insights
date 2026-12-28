@@ -16,7 +16,9 @@ export interface DashboardContext {
   selectedCompany: Company | null
   companies: Company[]
   startDate: string
+  setStartDate: (v: string) => void
   endDate: string
+  setEndDate: (v: string) => void
   activeTab: TabId
 }
 
@@ -34,7 +36,9 @@ export function useCompanyDashboard() {
     selectedCompany: selection.selectedCompany,
     companies: selection.companies,
     startDate: period.startDate,
+    setStartDate: period.setStartDate,
     endDate: period.endDate,
+    setEndDate: period.setEndDate,
     activeTab: selection.activeTab,
   }
 
