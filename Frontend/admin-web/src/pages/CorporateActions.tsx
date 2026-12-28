@@ -130,7 +130,7 @@ export function CorporateActions() {
   const [pressureEndDate, setPressureEndDate] = useState(todayIso())
   // Onglet « Comparaison entreprises » : sélection MULTIPLE (contrairement
   // au sélecteur unique partagé par les autres onglets ci-dessus), même
-  // pattern que Comparison.tsx/Statistics.tsx (chips groupées par secteur,
+  // pattern que Comparison.tsx (chips groupées par secteur,
   // sélection persistée, couleur stable par entreprise).
   const [comparisonSelected, setComparisonSelected] = usePersistedSelection('brvm_corporate_actions_comparison_selection')
   const { colorFor: comparisonColorFor } = useCompanyColors()
@@ -155,7 +155,7 @@ export function CorporateActions() {
   }, [companiesQuery.data])
 
   // Groupement par secteur pour les chips de sélection multiple de l'onglet
-  // Comparaison — même utilitaire que Comparison.tsx/Statistics.tsx.
+  // Comparaison — même utilitaire que Comparison.tsx.
   const { sectors: comparisonSectors, unclassified: comparisonUnclassified } = useMemo(
     () => groupCompaniesBySector(companyOptions),
     [companyOptions],
@@ -439,8 +439,8 @@ export function CorporateActions() {
 
   // Indice & performance : `relative_strength` accepte déjà un tableau de
   // company_ids — même endpoint que l'onglet Indices ci-dessus, juste avec
-  // la sélection multiple au lieu d'un seul id (voir Statistics.tsx pour le
-  // même usage multi-entreprises de cet endpoint).
+  // la sélection multiple au lieu d'un seul id (voir Comparison.tsx, onglet
+  // Statistiques, pour le même usage multi-entreprises de cet endpoint).
   const comparisonRelativeStrengthQuery = useQuery({
     queryKey: ['corporate-actions-comparison-relative-strength', comparisonSelected, comparisonStartDate, comparisonEndDate],
     queryFn: () =>

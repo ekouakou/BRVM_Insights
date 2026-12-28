@@ -33,7 +33,7 @@ export function RiskTab({ companyId, startDate, endDate, risk }: TabProps & Pick
     <div className="flex flex-col gap-4">
       <InfoPanel>
         <p>
-          Regroupe les mesures de performance et de risque de la page Statistiques, appliquées à cette seule
+          Regroupe les mesures de performance et de risque de la page Comparaison & statistiques, appliquées à cette seule
           entreprise : <strong>variation totale</strong> (agitation intrajournalière cumulée),{' '}
           <strong>ratio rendement-risque</strong> (un ratio élevé signifie un bon rendement pour le niveau de
           risque pris, pas nécessairement un rendement élevé en absolu — le rendement net et la volatilité de
@@ -52,7 +52,7 @@ export function RiskTab({ companyId, startDate, endDate, risk }: TabProps & Pick
         <Card title="Variation totale cumulée par jour (agitation)">
           <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
             Somme des variations absolues intrajournalières — mesure combien le titre "bouge" réellement dans
-            la journée, indépendamment de là où il termine (voir la page Statistiques pour le détail).
+            la journée, indépendamment de là où il termine (voir la page Comparaison & statistiques pour le détail).
           </p>
           <ResponsiveContainer width="100%" height={180}>
             <LineChart data={totalVariation}>
@@ -158,8 +158,8 @@ export function RiskTab({ companyId, startDate, endDate, risk }: TabProps & Pick
         </p>
       )}
 
-      <Link to="/statistics" className="text-sm text-gray-700 underline-offset-2 hover:underline dark:text-gray-200">
-        Comparer avec d'autres entreprises sur la page Statistiques →
+      <Link to="/comparison" className="text-sm text-gray-700 underline-offset-2 hover:underline dark:text-gray-200">
+        Comparer avec d'autres entreprises sur la page Comparaison & statistiques →
       </Link>
     </div>
   )

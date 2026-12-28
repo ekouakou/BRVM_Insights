@@ -66,8 +66,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
     section: 'Analyse & IA',
     items: [
       { to: '/analysis', label: 'Analyse IA' },
-      { to: '/comparison', label: 'Comparaison' },
-      { to: '/statistics', label: 'Statistiques' },
+      { to: '/comparison', label: 'Comparaison & statistiques' },
       { to: '/market-insights', label: 'Analyses BRVM' },
       { to: '/backtest', label: 'Backtest marché' },
     ],

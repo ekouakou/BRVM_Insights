@@ -20,7 +20,6 @@ const Bulletins = lazy(() => import('./pages/Bulletins').then((m) => ({ default:
 const Analysis = lazy(() => import('./pages/Analysis').then((m) => ({ default: m.Analysis })))
 const Comparison = lazy(() => import('./pages/Comparison').then((m) => ({ default: m.Comparison })))
 const MarketHealth = lazy(() => import('./pages/MarketHealth').then((m) => ({ default: m.MarketHealth })))
-const Statistics = lazy(() => import('./pages/Statistics').then((m) => ({ default: m.Statistics })))
 const PriceAlerts = lazy(() => import('./pages/PriceAlerts').then((m) => ({ default: m.PriceAlerts })))
 const VolumeRanking = lazy(() => import('./pages/VolumeRanking').then((m) => ({ default: m.VolumeRanking })))
 const Screener = lazy(() => import('./pages/Screener').then((m) => ({ default: m.Screener })))
@@ -65,7 +64,6 @@ export default function App() {
         <Route path="/analysis" element={<Protected><Analysis /></Protected>} />
         <Route path="/comparison" element={<Protected><Comparison /></Protected>} />
         <Route path="/market-health" element={<Protected><MarketHealth /></Protected>} />
-        <Route path="/statistics" element={<Protected><Statistics /></Protected>} />
         <Route path="/price-alerts" element={<Protected><PriceAlerts /></Protected>} />
         <Route path="/screener" element={<Protected><Screener /></Protected>} />
         <Route path="/fundamentals" element={<Protected><Fundamentals /></Protected>} />
