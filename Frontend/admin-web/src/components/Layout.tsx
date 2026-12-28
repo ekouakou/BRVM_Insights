@@ -69,7 +69,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
       { to: '/comparison', label: 'Comparaison' },
       { to: '/statistics', label: 'Statistiques' },
       { to: '/market-insights', label: 'Analyses BRVM' },
-      { to: '/backtest', label: 'Backtesting' },
+      { to: '/backtest', label: 'Backtest marché' },
     ],
   },
   {
