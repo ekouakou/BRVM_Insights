@@ -27,6 +27,7 @@ const BY_TAB: Record<string, string[]> = {
   cours: ['api_quotes.php:compare', 'api_quotes.php:ohlc', 'api_signals.php:crossovers', 'api_signals.php:divergence', 'api_technical_indicators.php:get_indicators'],
   operations: ['api_bulletin_corporate_actions.php:list'],
   rapports: ['api_company_documents.php:list', 'api_report_analysis.php:stats', 'api_reports.php:list'],
+  combinee: ['api_bulletins.php:list', 'api_reports.php:list'],
   backtest: ['api_backtest.php:run'],
   risque: ['api_quotes.php:relative_strength', 'api_quotes.php:total_variation', 'api_risk_metrics.php:compute'],
   classement: [

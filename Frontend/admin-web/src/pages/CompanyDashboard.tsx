@@ -6,6 +6,7 @@ import { AnnouncementsTab } from '../components/company/tabs/AnnouncementsTab'
 import { BacktestTab } from '../components/company/tabs/BacktestTab'
 import { BulletinTab } from '../components/company/tabs/BulletinTab'
 import { ChatTab } from '../components/company/tabs/ChatTab'
+import { CombinedAnalysisTab } from '../components/company/tabs/CombinedAnalysisTab'
 import { EventsTab } from '../components/company/tabs/EventsTab'
 import { FlowTab } from '../components/company/tabs/FlowTab'
 import { GlobalAnalysisTab } from '../components/company/tabs/GlobalAnalysisTab'
@@ -49,6 +50,8 @@ function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: 
       return <OperationsTab {...common} global={data.global} />
     case 'rapports':
       return <ReportsTab {...common} reports={data.reports} global={data.global} />
+    case 'combinee':
+      return <CombinedAnalysisTab {...common} combinedAnalysis={data.combinedAnalysis} />
     case 'backtest':
       return <BacktestTab {...common} backtest={data.backtest} />
     case 'risque':

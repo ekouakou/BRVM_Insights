@@ -21,8 +21,8 @@ const PROVIDER_STYLE: Record<string, string> = {
  * Historique des analyses IA — remplace l'ancienne liste de simples liens
  * texte par des cartes (provider/modèle, date, statut, aperçu, étoiles)
  * réutilisées sur les 4 systèmes d'analyse du projet (ChartAiAnalysis,
- * Analysis.tsx, Comparison.tsx, Combined.tsx) plutôt que de dupliquer ce
- * rendu 4 fois avec de petites variations.
+ * Analysis.tsx, Comparison.tsx, CombinedAnalysisTab) plutôt que de
+ * dupliquer ce rendu 4 fois avec de petites variations.
  */
 export function AnalysisHistoryList<T extends AnalysisHistoryItem>({
   items,

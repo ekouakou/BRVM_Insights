@@ -19,7 +19,6 @@ const Reports = lazy(() => import('./pages/Reports').then((m) => ({ default: m.R
 const Bulletins = lazy(() => import('./pages/Bulletins').then((m) => ({ default: m.Bulletins })))
 const Analysis = lazy(() => import('./pages/Analysis').then((m) => ({ default: m.Analysis })))
 const Comparison = lazy(() => import('./pages/Comparison').then((m) => ({ default: m.Comparison })))
-const Combined = lazy(() => import('./pages/Combined').then((m) => ({ default: m.Combined })))
 const MarketHealth = lazy(() => import('./pages/MarketHealth').then((m) => ({ default: m.MarketHealth })))
 const Statistics = lazy(() => import('./pages/Statistics').then((m) => ({ default: m.Statistics })))
 const PriceAlerts = lazy(() => import('./pages/PriceAlerts').then((m) => ({ default: m.PriceAlerts })))
@@ -65,7 +64,6 @@ export default function App() {
         <Route path="/bulletins" element={<Protected><Bulletins /></Protected>} />
         <Route path="/analysis" element={<Protected><Analysis /></Protected>} />
         <Route path="/comparison" element={<Protected><Comparison /></Protected>} />
-        <Route path="/combined" element={<Protected><Combined /></Protected>} />
         <Route path="/market-health" element={<Protected><MarketHealth /></Protected>} />
         <Route path="/statistics" element={<Protected><Statistics /></Protected>} />
         <Route path="/price-alerts" element={<Protected><PriceAlerts /></Protected>} />

@@ -3,6 +3,7 @@ import type { TabId } from '../dashboardTabs'
 import { useBacktestData } from './useBacktestData'
 import { useBannerData } from './useBannerData'
 import { useBulletinData } from './useBulletinData'
+import { useCombinedAnalysisData } from './useCombinedAnalysisData'
 import { useDashboardPeriod } from './useDashboardPeriod'
 import { useDashboardSelection } from './useDashboardSelection'
 import { useGlobalAnalysisData } from './useGlobalAnalysisData'
@@ -50,8 +51,9 @@ export function useCompanyDashboard() {
   const market = useMarketData(context)
   const global = useGlobalAnalysisData(context, { banner, quotes, reports, backtest, risk, market })
   const bulletin = useBulletinData(context)
+  const combinedAnalysis = useCombinedAnalysisData(context, reports.allReports)
 
-  return { selection, period, banner, quotes, reports, backtest, risk, market, global, bulletin }
+  return { selection, period, banner, quotes, reports, backtest, risk, market, global, bulletin, combinedAnalysis }
 }
 
 export type CompanyDashboardData = ReturnType<typeof useCompanyDashboard>

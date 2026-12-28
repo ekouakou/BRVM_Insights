@@ -26,7 +26,7 @@ export function useReportsData({ companyId, selectedCompany, activeTab }: Dashbo
   const reportsQuery = useQuery({
     queryKey: ['dashboard-reports', selectedCompany?.symbol],
     queryFn: () => callApi<ReportSummary[]>('api_reports.php', 'list', { symbol: selectedCompany?.symbol }),
-    enabled: !!selectedCompany && (activeTab === 'rapports' || activeTab === 'globale'),
+    enabled: !!selectedCompany && (activeTab === 'rapports' || activeTab === 'globale' || activeTab === 'combinee'),
   })
 
   // Recalculé côté backend à chaque appel à partir des analyses déjà en
