@@ -367,5 +367,64 @@ check('complément : unités contradictoires, pas de décision', null, ReportFie
 check('complément : analyse sans chiffres, rien à faire', false, ReportFieldBackfillService::needsBackfill(['key_financials' => null]));
 
 
+// --- Lecture des tableaux « N / N-1 » des rapports -------------------------
+require_once __DIR__ . '/../class/AccountTableExtractor.php';
+check('période : mois et année', '2026-09-30', AccountTableExtractor::parsePeriod('Sep 2026'));
+check('période : mois abrégé et année sur deux chiffres', '2025-12-31', AccountTableExtractor::parsePeriod('déc-25'));
+check('période : date complète', '2026-06-30', AccountTableExtractor::parsePeriod('30 Juin 2026'));
+check('période : jj/mm/aaaa', '2024-12-31', AccountTableExtractor::parsePeriod('31/12/2024'));
+check('période : semestre', '2026-06-30', AccountTableExtractor::parsePeriod('1er semestre 2026 (1)'));
+check('période : trimestre', '2025-09-30', AccountTableExtractor::parsePeriod('T3 2025'));
+check('période : année seule, selon le rapport', '2025-06-30', AccountTableExtractor::parsePeriod('2025', '06-30'));
+check('période : « Exercice » vaut toujours le 31/12', '2025-12-31', AccountTableExtractor::parsePeriod('Exercice 2025', '06-30'));
+check('période : année coupée par la mise en page', '2025-12-31', AccountTableExtractor::parsePeriod('Déc 202 5'));
+check('période : colonne des variations écartée', null, AccountTableExtractor::parsePeriod('Sep 2026 / Sep 2025'));
+check('période : un libellé n\'en est pas une', null, AccountTableExtractor::parsePeriod('Produit Net Bancaire'));
+check('nombre : milliers séparés par des espaces', [2026276.0, false], AccountTableExtractor::parseNumber('2 026 276'));
+check('nombre : négatif entre parenthèses', [-4366.0, false], AccountTableExtractor::parseNumber('(4 366 )'));
+check('nombre : pourcentage à virgule', [-16.3, true], AccountTableExtractor::parseNumber('-16,3%'));
+check('nombre : points des milliers', [1234567.0, false], AccountTableExtractor::parseNumber('1.234.567'));
+check('nombre : tiret seul = pas de valeur', null, AccountTableExtractor::parseNumber('-'));
+check('nombre : colonnes collées refusées', null, AccountTableExtractor::parseNumber('6 803 323 412 271 126'));
+check('fin de période par défaut', ['09-30', '06-30', '03-31', '12-31'], [
+    AccountTableExtractor::defaultMonthDay("Rapport d'activités - 3e trimestre 2026", 'trimestriel'),
+    AccountTableExtractor::defaultMonthDay("Rapport d'activités - 1er semestre 2026", 'semestriel'),
+    AccountTableExtractor::defaultMonthDay("Rapport d'activités - 1er trimestre 2026", 'trimestriel'),
+    AccountTableExtractor::defaultMonthDay('Etats financiers - Exercice 2025', 'etats_financiers'),
+]);
+check('clé de ligne : accents, casse et ponctuation ignorés', 'cout du risque', AccountTableExtractor::key('Coût  du Risque :'));
+$accountText = implode("\n", [
+    '                                                                        Variation',
+    '                                                                   Sep 2026 / Sep 2025',
+    '(en millions de FCFA)                   Sep 2025       Sep 2026             (%)     Valeur        déc-25',
+    'COMPTE DE RESULTAT',
+    'Produit Net Bancaire                       96 447        98 229            1,8%      1 782',
+    "Charges d'exploitation                    -43 110     -    46 083           6,9%     -2 973",
+    'BILAN',
+    'Total Bilan                             2 026 276     2 094 557         3,4%        68 281     2 054 491',
+    'Prêt et avances nets à',
+    '                                          938 199       924 487        -1,5%       -13 712     1 050 803',
+    'la clientèle',
+    'RATIOS',
+    "Coefficient d'exploitation                44,70%          46,9%",
+    '',
+    ' Avertissement : Les chiffres du présent communiqué ne sont pas audités.',
+    "\f",
+    '                                        Sep 2025       Sep 2026',
+    'Produit Net Bancaire                       96 447        99 000',
+    'Résultat Net                               44 437        38 954',
+]);
+$accounts = AccountTableExtractor::extract($accountText, '09-30');
+$byLabel = [];
+foreach ($accounts['rows'] as $row) { $byLabel[$row['label']] = $row; }
+check('tableau : périodes et unité', [['2025-09-30', '2025-12-31', '2026-09-30'], 1000000], [$accounts['periods'], $accounts['unit_multiplier']]);
+check('tableau : les colonnes « % » et « Valeur » ne sont pas prises pour des périodes', ['2025-09-30' => 96447.0, '2026-09-30' => 98229.0], $byLabel['Produit Net Bancaire']['values']);
+check('tableau : signe détaché du nombre', -46083.0, $byLabel["Charges d'exploitation"]['values']['2026-09-30']);
+check('tableau : libellé sur deux lignes, troisième période', ['bilan', 1050803.0], [$byLabel['Prêt et avances nets à la clientèle']['section'], $byLabel['Prêt et avances nets à la clientèle']['values']['2025-12-31']]);
+check('tableau : ratio en pourcentage', ['ratios', 'pourcentage', 44.7], [$byLabel["Coefficient d'exploitation"]['section'], $byLabel["Coefficient d'exploitation"]['value_kind'], $byLabel["Coefficient d'exploitation"]['values']['2025-09-30']]);
+check('tableau : même ligne redonnée avec une autre valeur = conflit signalé, première valeur gardée', [1, 6], [$accounts['conflicts'], count($accounts['rows'])]);
+check('texte sans tableau : rien', [], AccountTableExtractor::extract("Le résultat net 2026 progresse par rapport à 2025.\nIl atteint 38 954 millions.")['rows']);
+
+
 echo $failures ? "$failures échec(s) sur $count\n" : "$count tests réussis\n";
 exit($failures ? 1 : 0);

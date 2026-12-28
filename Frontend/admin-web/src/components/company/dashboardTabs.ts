@@ -5,6 +5,7 @@ export const TABS = [
   { id: 'etude', label: 'Étude' },
   { id: 'fondamentaux', label: 'Fondamentaux', highlight: true },
   { id: 'etats-financiers', label: 'États financiers' },
+  { id: 'comptes-compares', label: 'Comptes comparés N / N-1' },
   { id: 'flux', label: 'Flux & pression' },
   { id: 'carnet', label: 'Carnet & liquidité' },
   { id: 'evenements', label: 'Événements' },

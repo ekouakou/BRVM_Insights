@@ -32,6 +32,7 @@ import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, perce
 import { companyPrompt } from './companyPrompt'
 import { STUDY_GUIDES, TAG_FAMILIES } from './companyGuides'
 import { assignedTags } from './useCompanyTags'
+import { ACCOUNT_LINES_ENDPOINT, ACCOUNT_SECTIONS, change, formatChange, formatValue, periodGroups, safeHistory, yearSeries } from './accountLines'
 import type { CompanyDossier, DossierBlock, DossierSection } from './dossierModel'
 import {
   backtestSection,
@@ -129,6 +130,7 @@ interface DossierData {
   actions?: CorporateActionsListResult
   cyclicality?: CompanyCyclicalityProfile | null
   tags?: CompanyTagsOverview
+  accounts?: unknown
   seasonality?: { months: CompanySeasonalityMonth[] }
   pricing?: { history: CompanyInternationalPricingEntry[] }
   positions?: { positions: CompanyMarketPositionEntry[] }
@@ -156,6 +158,7 @@ const REQUEST_LABELS: Record<keyof DossierData, string> = {
   actions: 'Opérations sur titres',
   cyclicality: 'Profil de cyclicité',
   tags: 'Étiquettes et guides d’étude',
+  accounts: 'Comptes comparés N / N-1',
   seasonality: 'Saisonnalité',
   pricing: 'Prix fixés à l’international',
   positions: 'Position de marché',
@@ -186,6 +189,7 @@ export async function loadCompanyDossier(company: Company, startDate: string, en
     actions: () => callApi('api_bulletin_corporate_actions.php', 'list', { company_id: id }),
     cyclicality: () => callApi('api_company_cyclicality_profile.php', 'get', { company_id: id }),
     tags: () => callApi('api_company_tags.php', 'overview', {}),
+    accounts: () => callApi(ACCOUNT_LINES_ENDPOINT, 'history', { company_id: id }),
     seasonality: () => callApi('api_company_seasonality_calendar.php', 'list', { company_id: id }),
     pricing: () => callApi('api_company_international_pricing.php', 'list', { company_id: id }),
     positions: () => callApi('api_company_market_position.php', 'list', { company_id: id }),
@@ -243,6 +247,7 @@ export function buildCompanyDossier(company: Company, startDate: string, endDate
     fundamentalsMarketSection(id, extras),
     valuationModelSection(extras.valuationModel),
     statementsSection(extras.statements),
+    accountsSection(data.accounts),
     dividendsSection(data.dividends),
     actionsSection(data.actions),
     ownershipSection(data),
@@ -318,6 +323,36 @@ function emptySources(data: DossierData, extras: ExtrasData): string[] {
 }
 
 /** Les étiquettes de la société et, pour chacune, son guide d'étude en entier : le dossier doit se suffire. */
+/** Toutes les lignes comptables enregistrées, une table par fin de période (septembre avec septembre, décembre avec décembre). */
+function accountsSection(raw: unknown): DossierSection | null {
+  const history = safeHistory(raw)
+  if (history.lines.length === 0) return null
+  const blocks: DossierBlock[] = [
+    paragraph(
+      'Lignes publiées dans les rapports de la société pour la période N et la même période N-1, sous le libellé que la société leur donne. Montants en milliards (Md), millions (M) ou milliers (k) de FCFA. L’évolution compare les deux dernières années ; pour un ratio elle est en points (pt).',
+    ),
+  ]
+  for (const group of periodGroups(history.periods)) {
+    const rows: string[][] = []
+    for (const section of ACCOUNT_SECTIONS) {
+      for (const line of history.lines.filter((l) => l.section === section.id)) {
+        const series = yearSeries(line, group.monthDay)
+        if (series.length === 0) continue
+        const byYear = new Map(series.map((point) => [point.year, point.value]))
+        rows.push([
+          section.label,
+          line.label,
+          ...group.years.map((year) => formatValue(line.value_kind, byYear.get(year))),
+          formatChange(line.value_kind, change(line.value_kind, series[series.length - 2], series[series.length - 1])),
+        ])
+      }
+    }
+    if (rows.length === 0) continue
+    blocks.push(subtitle(group.label), table(['Rubrique', 'Ligne', ...group.years.map(String), 'Évolution'], rows))
+  }
+  return { title: 'Comptes comparés N / N-1', blocks }
+}
+
 function tagsSection(companyId: number, overview: CompanyTagsOverview | undefined): DossierSection | null {
   if (!overview || !Array.isArray(overview.tags) || !Array.isArray(overview.links)) return null
   const assigned = assignedTags(overview, companyId)
