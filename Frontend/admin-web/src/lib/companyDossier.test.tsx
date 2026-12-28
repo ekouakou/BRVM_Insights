@@ -46,7 +46,7 @@ it('le dossier réunit les rubriques disponibles et dit ce qui manque', () => {
   const titles = dossier.sections.map((s) => s.title)
   expect(titles).toEqual([
     'Identité et activité', 'Synthèse de la période', 'Place dans le marché — Screener et classements', 'Cours et volumes', 'Analyse technique', 'Performance et risque',
-    'Facteurs externes (matières premières, dollar)', 'Actualité, événements et annonces', 'Annexe — cotations séance par séance', 'Limites de ce dossier',
+    'Facteurs externes (matières premières, dollar)', 'Actualité, événements et annonces', 'Annexe — cotations séance par séance', 'Consigne d’analyse (prompt)', 'Limites de ce dossier',
   ])
   expect(dossier.closes).toHaveLength(3)
   expect(dossierFileName(dossier, 'pdf')).toBe('dossier_SPHC_2026-01-01_2026-02-28.pdf')
@@ -287,4 +287,53 @@ it('presse : le texte gardé en copie est repris, les articles sans copie et les
   expect(md).not.toContain('### 2026-01-10 — Article retiré du site')
   expect(md).toContain('1 article(s) sur 3 sans copie du texte')
   expect(md).toContain('1 article(s) réservé(s) aux abonnés')
+})
+
+// Cas réel (SDSC, exercice 2025) : rapport sans nombre de titres, analysé deux fois dont une en milliers.
+const fundamentalRow = {
+  company_id: 41, symbol: 'SPHC', name: 'SAPH', source_report_id: 2758, source_analysis_id: 304, source_report_type: 'etats_financiers', source_report_title: 'Etats financiers 2025',
+  source_publish_date: '2026-08-03', market_context_date: '2026-01-05', market_price: 7400,
+  revenue: 92004268000, operating_income: -2271029000, ebitda: 4264164000, net_income: 784970000, net_income_prior_year: 21068973000, net_income_growth_percent: -96.27,
+  total_equity: 72872106000, total_debt: 8230970000, cash_position: 76781848000, net_debt: -68550878000, interest_expense: 784932000,
+  interest_coverage_ratio: 5.4325, interest_coverage_ebit: -2.89, interest_coverage_ebitda: 5.43, operating_cash_flow: 83198367000, capex: 27727744000, free_cash_flow: 55470623000, receivable_days: 464.31,
+  shares_outstanding: null, company_shares_outstanding: 54435300, eps: null, book_value_per_share: null, market_cap: null, enterprise_value: null, pe_ratio: null, price_to_book: null, price_to_sales: null,
+  ev_to_ebitda: null, fcf_yield_percent: null, sector_median_pe_ratio: null, valuation_verdict: null, revenue_cagr: null, net_income_cagr: null, dividend_cagr: null,
+}
+
+it('fondamentaux : chiffres par action recalculés et marqués, couverture des intérêts sur les deux bases, points à vérifier', () => {
+  const inThousands = { ...fundamentalRow, source_analysis_id: 273, revenue: 92004268, net_income: 784970 }
+  const md = companyDossierToMarkdown(buildCompanyDossier(company, '2026-01-01', '2026-02-28', { ...data, fundamentals: [fundamentalRow, inThousands] } as never))
+  const section = md.slice(md.search(/## \d+\. Fondamentaux/), md.search(/## \d+\. Facteurs externes/))
+
+  expect(section).toContain('| Nombre de titres | 54 435 300 * |')
+  expect(section).toContain('| Bénéfice par action | 14,42 FCFA * |')
+  expect(section).toContain('| PER au cours retenu (7 400 FCFA) | 513,17 * |')
+  expect(section).toContain('| PER au dernier cours de clôture (8 000 FCFA, 2026-02-02) | 554,78 * |')
+  expect(section).toContain('avec le nombre de titres de la fiche société (54 435 300)')
+  expect(section).toContain('| Couverture des intérêts par le résultat d’exploitation | -2,89 |')
+  expect(section).toContain('| Couverture des intérêts par l’EBITDA | 5,43 |')
+  expect(section).not.toContain('base non précisée')
+  expect(section).toContain('| Dette nette (hors trésorerie passive) |')
+  expect(section).toContain('dépasse largement l’EBITDA')
+  expect(section).toContain('Délai clients de 464 jours')
+  expect(section).toContain('1 analyse(s) plus ancienne(s)')
+  // L'analyse en milliers, remplacée, ne revient pas dans l'historique.
+  expect(section).not.toContain('Historique par rapport publié')
+})
+
+it('le prompt d’analyse est dans le dossier, avant les limites, et prévoit le cas où l’assistant ne peut pas créer de fichiers', () => {
+  const md = companyDossierToMarkdown(buildCompanyDossier(company, '2026-01-01', '2026-02-28', data))
+  expect(md).toMatch(/## \d+\. Consigne d’analyse \(prompt\)\n[^]*## \d+\. Limites de ce dossier/)
+  expect(md).toContain("- Entreprise / code : SAPH COTE D'IVOIRE / SPHC")
+  expect(md).toContain('3. Recalcule toi-même')
+  expect(md).toContain('Si tu ne peux pas créer de fichiers')
+})
+
+it('le bouton copie le prompt de l’entreprise', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.assign(navigator, { clipboard: { writeText } })
+  render(<CompanyDossierExport company={company as never} startDate="2026-01-01" endDate="2026-02-28" />)
+  fireEvent.click(screen.getByRole('button', { name: "Copier le prompt d'analyse" }))
+  expect(await screen.findByText(/Prompt copié/)).toBeTruthy()
+  expect(writeText.mock.calls[0][0]).toContain('SPHC')
 })

@@ -6,8 +6,9 @@ const NAVY_LIGHT: [number, number, number] = [235, 240, 249]
 const GRAY: [number, number, number] = [107, 114, 128]
 const TEXT: [number, number, number] = [31, 41, 55]
 const MARGIN = 14
-const WIDTH = 182
-const BOTTOM = 280
+/** Largeur utile et bas de la zone de texte, selon l'orientation de la page A4. */
+const PORTRAIT = { page: 210, width: 182, bottom: 280, footer: 290 }
+const LANDSCAPE = { page: 297, width: 269, bottom: 194, footer: 203 }
 
 /**
  * Les polices standard de jsPDF (WinAnsi) n'ont ni espaces fines ni flèches :
@@ -33,11 +34,11 @@ function finalY(doc: jsPDF): number {
 }
 
 /** Courbe des clôtures, tracée directement dans le PDF : pas de capture d'écran, donc nette à l'impression. */
-function drawPriceChart(doc: jsPDF, closes: CompanyDossier['closes'], y: number): number {
+function drawPriceChart(doc: jsPDF, closes: CompanyDossier['closes'], y: number, pageWidth: number, title: string): number {
   if (closes.length < 2) return y
   const height = 50
   const left = MARGIN + 16
-  const width = WIDTH - 16
+  const width = pageWidth - 16
   const values = closes.map((p) => p.close)
   const min = Math.min(...values)
   const max = Math.max(...values)
@@ -46,7 +47,7 @@ function drawPriceChart(doc: jsPDF, closes: CompanyDossier['closes'], y: number)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
   doc.setTextColor(...NAVY)
-  doc.text('Cours de clôture sur la période (FCFA)', MARGIN, y)
+  doc.text(safe(title), MARGIN, y)
   y += 4
 
   doc.setFont('helvetica', 'normal')
@@ -79,7 +80,8 @@ const BLOCKS_PER_SLICE = 40
 /** @param onProgress appelé avec l'avancement de la mise en page, de 0 à 1 */
 export async function companyDossierToPdf(dossier: CompanyDossier, onProgress?: (ratio: number) => void): Promise<Blob> {
   const [{ default: JsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
-  const doc = new JsPDF({ unit: 'mm', format: 'a4', compress: true })
+  const { page: PAGE, width: WIDTH, bottom: BOTTOM, footer: FOOTER } = dossier.landscape ? LANDSCAPE : PORTRAIT
+  const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: dossier.landscape ? 'landscape' : 'portrait', compress: true })
   doc.setProperties({ title: `Dossier ${dossier.symbol} du ${dossier.startDate} au ${dossier.endDate}`, author: 'BRVM Insights' })
   let y = 0
 
@@ -103,7 +105,7 @@ export async function companyDossierToPdf(dossier: CompanyDossier, onProgress?: 
 
   // Bandeau de titre.
   doc.setFillColor(...NAVY)
-  doc.rect(0, 0, 210, 30, 'F')
+  doc.rect(0, 0, PAGE, 30, 'F')
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(18)
   doc.setTextColor(255, 255, 255)
@@ -115,7 +117,7 @@ export async function companyDossierToPdf(dossier: CompanyDossier, onProgress?: 
   for (const line of dossier.meta) writeText(line, 9, 'normal', GRAY)
   y += 4
 
-  y = drawPriceChart(doc, dossier.closes, y)
+  y = drawPriceChart(doc, dossier.closes, y, WIDTH, dossier.closesTitle ?? 'Cours de clôture sur la période (FCFA)')
 
   writeText('Sommaire', 12, 'bold', NAVY)
   y += 1
@@ -147,6 +149,8 @@ export async function companyDossierToPdf(dossier: CompanyDossier, onProgress?: 
         y += 2.5
       } else if (block.type === 'subtitle') {
         y += 1.5
+        // Haut de page demandé, sauf si l'on y est déjà.
+        if (block.newPage && y > 20) ensureSpace(BOTTOM)
         ensureSpace(14)
         writeText(block.text, 10.5, 'bold', NAVY)
         y += 1.5
@@ -174,7 +178,7 @@ export async function companyDossierToPdf(dossier: CompanyDossier, onProgress?: 
           head: [block.headers.map(safe)],
           body: rows.map((row) => row.map((cell) => (isLink(cell) ? 'Ouvrir' : safe(cell)))),
           theme: 'striped',
-          styles: { fontSize: wide ? 7 : 8.5, cellPadding: wide ? 1.4 : 2, textColor: TEXT, overflow: 'linebreak' },
+          styles: { fontSize: block.dense ? 6.5 : wide ? 7 : 8.5, cellPadding: block.dense ? { vertical: 0.33, horizontal: 0.9 } : wide ? 1.4 : 2, textColor: TEXT, overflow: 'linebreak' },
           headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold' },
           alternateRowStyles: { fillColor: NAVY_LIGHT },
           columnStyles,
@@ -202,8 +206,8 @@ export async function companyDossierToPdf(dossier: CompanyDossier, onProgress?: 
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(...GRAY)
-    doc.text(safe(`${dossier.symbol} — dossier du ${dossier.startDate} au ${dossier.endDate} — BRVM Insights, ${dossier.generatedOn}`), MARGIN, 290)
-    doc.text(`${page} / ${pages}`, MARGIN + WIDTH, 290, { align: 'right' })
+    doc.text(safe(`${dossier.symbol} — dossier du ${dossier.startDate} au ${dossier.endDate} — BRVM Insights, ${dossier.generatedOn}`), MARGIN, FOOTER)
+    doc.text(`${page} / ${pages}`, MARGIN + WIDTH, FOOTER, { align: 'right' })
   }
   return doc.output('blob')
 }

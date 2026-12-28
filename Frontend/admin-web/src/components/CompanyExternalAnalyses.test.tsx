@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { callApi, uploadFile } from '../lib/apiClient'
 import { createQueryClient } from '../lib/queryClient'
 import type { ExternalAnalysis } from '../lib/types'
-import { CompanyExternalAnalyses } from './CompanyExternalAnalyses'
+import { CompanyExternalAnalyses, RankingsExternalAnalyses } from './CompanyExternalAnalyses'
 
 vi.mock('../lib/apiClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/apiClient')>()),
@@ -13,7 +13,7 @@ vi.mock('../lib/apiClient', async (importOriginal) => ({
 }))
 
 const stored: ExternalAnalysis = {
-  id: 7, company_id: 48, title: 'Analyse après le T3', analysis_date: '2026-12-20', source: 'Claude', period_start: '2026-10-29', period_end: '2026-12-20',
+  id: 7, company_id: 48, scope: 'entreprise', title: 'Analyse après le T3', analysis_date: '2026-12-20', source: 'Claude', period_start: '2026-10-29', period_end: '2026-12-20',
   summary: 'Valorisation tendue.', has_html: true, html_size: 40, has_markdown: true, markdown_size: 2048, has_pdf: true, pdf_original_name: 'analyse.pdf', pdf_size: 3 * 1024 * 1024,
   created_at: '2026-12-20 10:00:00', updated_at: '2026-12-20 10:00:00', html_content: '<h1>Page collée</h1><script>alert(1)</script>', markdown_content: '# Analyse\n\n| Poste | Valeur |\n|---|---|\n| PNB | 59,3 |',
 }
@@ -99,4 +99,22 @@ it('suppression : demandée après confirmation seulement', async () => {
   await waitFor(() => expect(screen.queryByText('Analyse après le T3')).toBeNull())
   expect(vi.mocked(callApi).mock.calls.find((c) => c[1] === 'delete')?.[2]).toEqual({ id: 7 })
   confirm.mockRestore()
+})
+
+it('écran Classements : la fiche est enregistrée pour toute la cote, sans entreprise', async () => {
+  list = []
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RankingsExternalAnalyses startDate="2026-10-29" endDate="2026-12-28" />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer une analyse' }))
+  fireEvent.change(screen.getByLabelText('Titre'), { target: { value: 'Quoi négocier' } })
+  fireEvent.change(screen.getByLabelText(/Markdown de l'analyse/), { target: { value: '# Avis' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer dans l’historique' }))
+  await waitFor(() => expect(vi.mocked(callApi).mock.calls.some((c) => c[1] === 'save')).toBe(true))
+  expect(vi.mocked(callApi).mock.calls.find((c) => c[1] === 'list')?.[2]).toEqual({ scope: 'classements' })
+  const saved = vi.mocked(callApi).mock.calls.find((c) => c[1] === 'save')?.[2]
+  expect(saved).toMatchObject({ scope: 'classements', title: 'Quoi négocier' })
+  expect(saved).not.toHaveProperty('company_id')
 })

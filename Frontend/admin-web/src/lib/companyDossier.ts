@@ -28,7 +28,8 @@ import type {
   VolumeRankingRow,
 } from './types'
 
-import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, percent, subtitle, table, text } from './dossierModel'
+import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, percent, promptBlocks, subtitle, table, text } from './dossierModel'
+import { companyPrompt } from './companyPrompt'
 import { STUDY_GUIDES, TAG_FAMILIES } from './companyGuides'
 import { assignedTags } from './useCompanyTags'
 import type { CompanyDossier, DossierBlock, DossierSection } from './dossierModel'
@@ -228,7 +229,7 @@ export function buildCompanyDossier(company: Company, startDate: string, endDate
   const sections = [
     identitySection(company, data),
     tagsSection(id, data.tags),
-    summarySection(lastQuote, screenerRow, volumeRow, riskRow, data.signal),
+    summarySection(lastQuote, ohlc[ohlc.length - 2], screenerRow, volumeRow, riskRow, data.signal),
     rankingsSection(id, extras, data),
     compositeSection(id, extras),
     marketContextSection(company, market, priceReturn),
@@ -238,7 +239,7 @@ export function buildCompanyDossier(company: Company, startDate: string, endDate
     riskSection(riskRow),
     statisticsSection(company, extras),
     insightsSection(id, extras),
-    fundamentalsSection(fundamentals),
+    fundamentalsSection(fundamentals, lastQuote),
     fundamentalsMarketSection(id, extras),
     valuationModelSection(extras.valuationModel),
     statementsSection(extras.statements),
@@ -264,6 +265,8 @@ export function buildCompanyDossier(company: Company, startDate: string, endDate
     alertsSection(id, market),
     dailyQuotesSection(ohlc),
     texts,
+    // En fin de dossier : les rubriques gardent leur numéro, et un assistant lit la consigne juste après les données.
+    { title: 'Consigne d’analyse (prompt)', blocks: [paragraph('À donner tel quel à l’assistant qui analysera ce document (le bouton « Copier le prompt d’analyse » de l’application donne le même texte). Les lignes entre crochets sont à adapter.'), ...promptBlocks(companyPrompt(company.symbol, company.name, startDate, endDate))] },
   ].filter((section): section is DossierSection => section !== null && section.blocks.length > 0)
 
   sections.push({
@@ -383,6 +386,7 @@ function identitySection(company: Company, data: DossierData): DossierSection {
 
 function summarySection(
   lastQuote: OhlcPoint | undefined,
+  previousQuote: OhlcPoint | undefined,
   screenerRow: ScreenerRow | undefined,
   volumeRow: VolumeRankingRow | undefined,
   riskRow: RiskMetricsRow | undefined,
@@ -394,6 +398,7 @@ function summarySection(
     blocks: [
       keyValues([
         ['Dernier cours de clôture', lastQuote ? `${fcfa(lastQuote.close)} (${lastQuote.date})` : '—'],
+        ['Clôture de la séance précédente', previousQuote ? `${fcfa(previousQuote.close)} (${previousQuote.date})` : '—'],
         ['Performance du cours sur la période', pctText(screenerRow?.period_performance_percent ?? riskRow?.net_return_percent)],
         ['Performance dividendes inclus', pctText(riskRow?.total_return_percent)],
         ['Performance de l’indice de référence', pctText(riskRow?.benchmark_return_percent)],
@@ -406,6 +411,10 @@ function summarySection(
         ['Valeur échangée sur la période', fcfa(volumeRow?.total_turnover)],
         ['Part du capital échangée', percent(volumeRow?.turnover_percent)],
       ]),
+      // Un export fait en séance reprend le dernier cours traité, pas la clôture : on le dit plutôt que de laisser deux cours se contredire.
+      ...(lastQuote && lastQuote.date === todayIso()
+        ? [paragraph(`Le dernier cours est celui du jour de l’export (${lastQuote.date}). Si le dossier a été produit avant la fin de la séance (vers 15 h), ce cours est provisoire : la clôture officielle peut différer, et avec elle la performance et les ratios calculés dessus.`)]
+        : []),
     ],
   }
 }
@@ -544,9 +553,108 @@ function riskSection(row: RiskMetricsRow | undefined): DossierSection | null {
   return { title: 'Performance et risque', blocks }
 }
 
-function fundamentalsSection(rows: FundamentalsRow[]): DossierSection | null {
+/** Une seule analyse par rapport : la plus récente. Une analyse refaite ne doit pas laisser l'ancienne dans l'historique. */
+function latestPerReport(rows: FundamentalsRow[]): FundamentalsRow[] {
+  const best = new Map<number, FundamentalsRow>()
+  for (const row of rows) {
+    const kept = best.get(row.source_report_id)
+    if (!kept || (row.source_analysis_id ?? 0) > (kept.source_analysis_id ?? 0)) best.set(row.source_report_id, row)
+  }
+  return rows.filter((row) => best.get(row.source_report_id) === row)
+}
+
+const ratio = (a: number | null | undefined, b: number | null | undefined): number | null => (a != null && b != null && b !== 0 ? a / b : null)
+const billions = (v: number): string => `${num(v / 1e9)} Md FCFA`
+
+/**
+ * Chiffres par action. Quand le rapport ne donne pas le nombre de titres, on prend
+ * celui de la fiche société et on recalcule : chaque valeur recalculée est marquée,
+ * pour qu'elle ne passe pas pour un chiffre du rapport.
+ */
+function perShare(latest: FundamentalsRow, lastClose: number | null) {
+  const fromReport = latest.shares_outstanding
+  const shares = fromReport ?? latest.company_shares_outstanding ?? null
+  const price = latest.market_price
+  let computed = fromReport === null && shares !== null
+  const pick = (reported: number | null, fallback: number | null): number | null => {
+    if (reported !== null) return reported
+    if (fallback !== null) computed = true
+    return fallback
+  }
+  const eps = pick(latest.eps, ratio(latest.net_income, shares))
+  const bookValue = pick(latest.book_value_per_share, ratio(latest.total_equity, shares))
+  const marketCap = pick(latest.market_cap, shares !== null && price !== null ? shares * price : null)
+  const enterpriseValue = pick(latest.enterprise_value, marketCap !== null && latest.total_debt !== null && latest.cash_position !== null ? marketCap + latest.total_debt - latest.cash_position : null)
+  // Un PER n'a de sens qu'avec un bénéfice positif.
+  const positiveEps = eps !== null && eps > 0 ? eps : null
+  return {
+    shares,
+    computed: () => computed,
+    eps,
+    bookValue,
+    marketCap,
+    enterpriseValue,
+    pe: pick(latest.pe_ratio, ratio(price, positiveEps)),
+    priceToBook: pick(latest.price_to_book, ratio(price, bookValue !== null && bookValue > 0 ? bookValue : null)),
+    priceToSales: pick(latest.price_to_sales, ratio(marketCap, latest.revenue)),
+    evToEbitda: pick(latest.ev_to_ebitda, ratio(enterpriseValue, latest.ebitda !== null && latest.ebitda > 0 ? latest.ebitda : null)),
+    fcfYield: pick(latest.fcf_yield_percent, marketCap !== null && latest.free_cash_flow !== null && marketCap !== 0 ? (latest.free_cash_flow / marketCap) * 100 : null),
+    peAtLastClose: lastClose !== null && lastClose !== price ? ratio(lastClose, positiveEps) : null,
+    priceToBookAtLastClose: lastClose !== null && lastClose !== price ? ratio(lastClose, bookValue !== null && bookValue > 0 ? bookValue : null) : null,
+  }
+}
+
+/** Ce qu'un lecteur doit contrôler avant de se fier aux chiffres : les pièges que l'application sait reconnaître. */
+function fundamentalsChecks(latest: FundamentalsRow, superseded: number): string[] {
+  const checks: string[] = []
+  if (latest.net_debt !== null && latest.bank_overdrafts == null) {
+    checks.push('Dette nette : calculée comme dette financière moins trésorerie active. La trésorerie passive (découverts, concours bancaires) n’est pas extraite des rapports : si le bilan en porte, la dette nette réelle est plus élevée d’autant. À reprendre dans le bilan en annexe.')
+  }
+  if (latest.operating_cash_flow !== null && latest.ebitda !== null && latest.operating_cash_flow > 0 && latest.operating_cash_flow > 2 * Math.max(latest.ebitda, 0)) {
+    checks.push(
+      `Flux de trésorerie : le flux d’exploitation (${billions(latest.operating_cash_flow)}) dépasse largement l’EBITDA (${billions(latest.ebitda)}). L’écart vient en général de la variation du besoin en fonds de roulement (dettes fournisseurs, avances reçues), qui ne se répète pas d’une année à l’autre. Le flux de trésorerie disponible affiché en profite : ${latest.free_cash_flow_before_working_capital != null ? `hors cette variation, il est de ${billions(latest.free_cash_flow_before_working_capital)}` : 'le recalculer hors variation du besoin en fonds de roulement avec le tableau de flux en annexe'}.`,
+    )
+  }
+  if (latest.operating_income !== null && latest.net_income !== null && latest.operating_income < 0 && latest.net_income > 0) {
+    checks.push('Résultat d’exploitation négatif mais résultat net positif : le bénéfice vient du résultat financier ou d’éléments hors exploitation, pas du métier.')
+  }
+  if (latest.interest_coverage_ebit != null && latest.interest_coverage_ebitda != null && latest.interest_coverage_ebit < 1 && latest.interest_coverage_ebitda >= 1) {
+    checks.push('Couverture des intérêts : suffisante avec l’EBITDA, insuffisante avec le résultat d’exploitation. C’est la seconde qui dit si l’activité paie ses intérêts une fois l’usure des équipements comptée.')
+  }
+  if (latest.receivable_days !== null && latest.receivable_days > 365) {
+    checks.push(`Délai clients de ${num(latest.receivable_days, 0)} jours, soit plus d’un an : le poste retenu inclut probablement d’autres créances que les clients. À vérifier dans le bilan.`)
+  }
+  if (latest.net_income_growth_percent !== null && Math.abs(latest.net_income_growth_percent) >= 80) {
+    checks.push(`Résultat net en variation de ${pctText(latest.net_income_growth_percent)} sur un an : chercher l’élément exceptionnel (cession, produit financier, provision) dans l’un des deux exercices avant de raisonner sur un PER.`)
+  }
+  if (superseded > 0) {
+    checks.push(`${superseded} analyse(s) plus ancienne(s) d’un même rapport ont été écartées de cette rubrique : seule la plus récente de chaque rapport est gardée.`)
+  }
+  return checks
+}
+
+function fundamentalsSection(allRows: FundamentalsRow[], lastQuote?: OhlcPoint): DossierSection | null {
+  const rows = latestPerReport(allRows)
   const latest = rows[0]
   if (!latest) return null
+  const closeValue = Number(lastQuote?.close)
+  const lastClose = lastQuote && Number.isFinite(closeValue) ? closeValue : null
+  const share = perShare(latest, lastClose)
+  // L'astérisque marque ce que l'application a calculé à la place du rapport.
+  const star = (reported: number | null, shown: string): string => (reported === null && shown !== '—' ? `${shown} *` : shown)
+  // La valeur extraite ne dit pas sa base : on ne la garde que si elle ne correspond à aucune des deux recalculées.
+  const extracted = latest.interest_coverage_ratio
+  const sameAs = (v: number | null | undefined): boolean => extracted !== null && v != null && Math.abs(extracted - v) < 0.05
+  const knownBase = sameAs(latest.interest_coverage_ebit) || sameAs(latest.interest_coverage_ebitda)
+  const coverage: [string, string][] =
+    latest.interest_coverage_ebit != null || latest.interest_coverage_ebitda != null
+      ? [
+          ['Charge d’intérêts', fcfa(latest.interest_expense)],
+          ['Couverture des intérêts par le résultat d’exploitation', num(latest.interest_coverage_ebit)],
+          ['Couverture des intérêts par l’EBITDA', num(latest.interest_coverage_ebitda)],
+          ...(extracted !== null && !knownBase ? [['Couverture des intérêts lue dans le rapport (base non précisée)', num(extracted)] as [string, string]] : []),
+        ]
+      : [['Couverture des intérêts (base non précisée : résultat d’exploitation ou EBITDA)', num(extracted)]]
   const blocks: DossierBlock[] = [
     paragraph(
       `Source : ${latest.source_report_title} (${latest.source_report_type}, publié le ${dateOnly(latest.source_publish_date)}). Cours retenu pour les ratios : ${fcfa(latest.market_price)} au ${dateOnly(latest.market_context_date)}.`,
@@ -572,11 +680,16 @@ function fundamentalsSection(rows: FundamentalsRow[]): DossierSection | null {
     keyValues([
       ['Capitaux propres', fcfa(latest.total_equity)],
       ['Dette financière', fcfa(latest.total_debt)],
-      ['Trésorerie', fcfa(latest.cash_position)],
-      ['Dette nette', fcfa(latest.net_debt)],
+      ['Trésorerie active', fcfa(latest.cash_position)],
+      ...(latest.bank_overdrafts != null
+        ? ([
+            ['Trésorerie passive (découverts, concours bancaires)', fcfa(latest.bank_overdrafts)],
+            ['Dette nette (trésorerie passive comprise)', fcfa(latest.net_debt_with_overdrafts)],
+          ] as [string, string][])
+        : ([['Dette nette (hors trésorerie passive)', fcfa(latest.net_debt)]] as [string, string][])),
       ['Dette / capitaux propres', num(latest.debt_to_equity)],
       ['Dette nette / EBITDA', num(latest.net_debt_to_ebitda)],
-      ['Couverture des intérêts', num(latest.interest_coverage_ratio)],
+      ...coverage,
       ['Liquidité générale', num(latest.current_ratio)],
       ['Liquidité réduite', num(latest.quick_ratio)],
       ['Fonds de roulement', fcfa(latest.working_capital)],
@@ -585,24 +698,33 @@ function fundamentalsSection(rows: FundamentalsRow[]): DossierSection | null {
       ['Rotation des stocks (jours)', num(latest.inventory_days, 0)],
       ['Flux de trésorerie d’exploitation', fcfa(latest.operating_cash_flow)],
       ['Investissements', fcfa(latest.capex)],
-      ['Flux de trésorerie disponible', fcfa(latest.free_cash_flow)],
+      ['Flux de trésorerie disponible (variation du besoin en fonds de roulement incluse)', fcfa(latest.free_cash_flow)],
+      ...(latest.cash_flow_before_working_capital != null
+        ? ([
+            ['Capacité d’autofinancement (flux d’exploitation avant variation du besoin en fonds de roulement)', fcfa(latest.cash_flow_before_working_capital)],
+            ['Apport de la variation du besoin en fonds de roulement', fcfa(latest.working_capital_cash_effect)],
+            ['Flux de trésorerie disponible hors variation du besoin en fonds de roulement', fcfa(latest.free_cash_flow_before_working_capital)],
+          ] as [string, string][])
+        : []),
     ]),
     { type: 'subtitle', text: 'Par action et valorisation' },
     keyValues([
-      ['Nombre de titres', num(latest.shares_outstanding, 0)],
+      ['Nombre de titres', star(latest.shares_outstanding, num(share.shares, 0))],
       ['Flottant', percent(latest.free_float_percent)],
-      ['Capitalisation', fcfa(latest.market_cap)],
-      ['Valeur d’entreprise', fcfa(latest.enterprise_value)],
-      ['Bénéfice par action', fcfa(latest.eps, 2)],
-      ['Actif net par action', fcfa(latest.book_value_per_share, 2)],
+      ['Capitalisation', star(latest.market_cap, fcfa(share.marketCap))],
+      ['Valeur d’entreprise', star(latest.enterprise_value, fcfa(share.enterpriseValue))],
+      ['Bénéfice par action', star(latest.eps, fcfa(share.eps, 2))],
+      ['Actif net par action', star(latest.book_value_per_share, fcfa(share.bookValue, 2))],
       // Figé au cours du jour de l'analyse : le PER officiel du jour est dans la rubrique de valorisation BRVM.
-      ['PER à la date du rapport', num(latest.pe_ratio)],
+      [`PER au cours retenu (${fcfa(latest.market_price)})`, star(latest.pe_ratio, num(share.pe))],
+      ...(share.peAtLastClose !== null && lastQuote ? [[`PER au dernier cours de clôture (${fcfa(lastClose)}, ${lastQuote.date})`, `${num(share.peAtLastClose)} *`] as [string, string]] : []),
       ['PER médian du secteur (rapports)', latest.sector_median_pe_ratio !== null ? `${num(latest.sector_median_pe_ratio)} (écart ${pctText(latest.pe_ratio_vs_sector_percent, 0)}, ${latest.sector_peer_count} sociétés)` : '—'],
-      ['Cours / actif net', num(latest.price_to_book)],
-      ['Cours / chiffre d’affaires', num(latest.price_to_sales)],
-      ['VE / EBITDA', num(latest.ev_to_ebitda)],
+      ['Cours / actif net', star(latest.price_to_book, num(share.priceToBook))],
+      ...(share.priceToBookAtLastClose !== null ? [['Cours / actif net au dernier cours de clôture', `${num(share.priceToBookAtLastClose)} *`] as [string, string]] : []),
+      ['Cours / chiffre d’affaires', star(latest.price_to_sales, num(share.priceToSales))],
+      ['VE / EBITDA', star(latest.ev_to_ebitda, num(share.evToEbitda))],
       ['PEG', num(latest.peg_ratio)],
-      ['Rendement du flux de trésorerie disponible', percent(latest.fcf_yield_percent)],
+      ['Rendement du flux de trésorerie disponible', star(latest.fcf_yield_percent, percent(share.fcfYield))],
       ['Dividende par action', fcfa(latest.dividend_per_share, 2)],
       ['Rendement du dividende à la date du rapport', percent(latest.dividend_yield_percent)],
       ['Rendement médian du secteur (rapports)', percent(latest.sector_median_dividend_yield_percent)],
@@ -610,9 +732,18 @@ function fundamentalsSection(rows: FundamentalsRow[]): DossierSection | null {
       ['Couverture du dividende', num(latest.dividend_coverage)],
     ]),
   ]
-  if (latest.valuation_verdict) {
-    blocks.push(paragraph(`Verdict de valorisation : ${latest.valuation_verdict}.${latest.valuation_rationale ? ` ${latest.valuation_rationale}` : ''}`))
+  if (share.computed()) {
+    blocks.push(
+      paragraph(
+        `* Calculé par l’application, et non lu dans le rapport${latest.shares_outstanding === null && share.shares !== null ? `, avec le nombre de titres de la fiche société (${num(share.shares, 0)}). Ce nombre est celui d’aujourd’hui : après un fractionnement ou une augmentation de capital postérieurs à la clôture des comptes, les chiffres par action sont à corriger` : ''}.`,
+      ),
+    )
   }
+  if (latest.valuation_verdict) {
+    blocks.push(paragraph(`Verdict de valorisation tiré du rapport seul : ${latest.valuation_verdict}.${latest.valuation_rationale ? ` ${latest.valuation_rationale}` : ''}`))
+  }
+  const checks = fundamentalsChecks(latest, allRows.length - rows.length)
+  if (checks.length > 0) blocks.push({ type: 'subtitle', text: 'Points à vérifier avant d’utiliser ces chiffres' }, { type: 'list', items: checks })
   const growth: [string, FundamentalsRow['revenue_cagr']][] = [
     ['Chiffre d’affaires', latest.revenue_cagr],
     ['Résultat net', latest.net_income_cagr],

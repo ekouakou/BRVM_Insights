@@ -55,12 +55,15 @@ function sizeText(bytes: number | null): string {
 }
 
 /** Nom de fichier sans caractères gênants, pour les téléchargements. */
-function fileBase(symbol: string, analysis: { analysis_date: string; title: string }): string {
+function fileBase(label: string, analysis: { analysis_date: string; title: string }): string {
   const slug = analysis.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60)
-  return `analyse_${symbol}_${analysis.analysis_date}${slug ? `_${slug}` : ''}`
+  return `analyse_${label}_${analysis.analysis_date}${slug ? `_${slug}` : ''}`
 }
 
 const pdfPath = (id: number): string => `${ENDPOINT}?action=download&id=${id}`
+
+/** À qui appartient l'historique : une entreprise, ou l'écran Classements (toute la cote). */
+type Owner = { company_id: number } | { scope: 'classements' }
 
 /**
  * Historique des analyses faites HORS de l'application (par exemple par un
@@ -70,15 +73,35 @@ const pdfPath = (id: number): string => `${ENDPOINT}?action=download&id=${id}`
  * Voir api_company_external_analyses.php (migration 041).
  */
 export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate }: { companyId: number; symbol: string; startDate: string; endDate: string }) {
+  return (
+    <ExternalAnalysesHistory owner={{ company_id: companyId }} label={symbol} fileLabel={symbol} startDate={startDate} endDate={endDate}>
+      Exporte le <strong>dossier complet</strong> de l'entreprise (boutons en haut de page), fais-le analyser où tu veux,
+      puis range ici le résultat :
+    </ExternalAnalysesHistory>
+  )
+}
+
+/** Le même historique pour l'écran Classements : l'analyse porte sur toute la cote (migration 046). */
+export function RankingsExternalAnalyses({ startDate, endDate }: { startDate: string; endDate: string }) {
+  return (
+    <ExternalAnalysesHistory owner={{ scope: 'classements' }} label="Classements" fileLabel="classements" startDate={startDate} endDate={endDate}>
+      Exporte les <strong>classements jour par jour</strong> (boutons en haut de page), fais-les analyser où tu veux,
+      puis range ici le résultat :
+    </ExternalAnalysesHistory>
+  )
+}
+
+/** children : début de la phrase d'aide, propre à l'écran. */
+function ExternalAnalysesHistory({ owner, label, fileLabel, startDate, endDate, children }: { owner: Owner; label: string; fileLabel: string; startDate: string; endDate: string; children: React.ReactNode }) {
   const queryClient = useQueryClient()
   const [form, setForm] = useState<FormState | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const listKey = ['external-analyses', companyId]
+  const listKey = ['external-analyses', owner]
   const listQuery = useQuery({
     queryKey: listKey,
-    queryFn: () => callApi<ExternalAnalysisSummary[]>(ENDPOINT, 'list', { company_id: companyId }),
+    queryFn: () => callApi<ExternalAnalysisSummary[]>(ENDPOINT, 'list', owner),
   })
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: listKey })
@@ -88,7 +111,7 @@ export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate 
   const saveMutation = useMutation({
     mutationFn: async (state: FormState) => {
       const saved = await callApi<ExternalAnalysis>(ENDPOINT, 'save', {
-        ...(state.id !== null ? { id: state.id } : { company_id: companyId }),
+        ...(state.id !== null ? { id: state.id } : owner),
         title: state.title.trim(),
         analysis_date: state.analysisDate,
         source: state.source.trim(),
@@ -124,7 +147,9 @@ export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate 
     mutationFn: (id: number) => callApi(ENDPOINT, 'delete', { id }),
     onSuccess: (_, id) => {
       if (openId === id) setOpenId(null)
-      invalidate()
+      // La liste seule : relire la fiche qu'on vient de supprimer donnerait une erreur.
+      queryClient.removeQueries({ queryKey: ['external-analysis', id] })
+      void queryClient.invalidateQueries({ queryKey: listKey })
     },
     onError: reportActionError,
   })
@@ -176,11 +201,11 @@ export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate 
 
   return (
     <div className="flex flex-col gap-4">
-      <Card title={`Historique des analyses — ${symbol}`}>
+      <Card title={`Historique des analyses — ${label}`}>
         <InfoPanel title="À quoi sert cet historique ?">
           <p>
-            Exporte le <strong>dossier complet</strong> de l'entreprise (boutons en haut de page), fais-le analyser où tu veux,
-            puis range ici le résultat : <strong>colle le code HTML</strong> de l'analyse, <strong>colle son Markdown</strong> et{' '}
+            {children}{' '}
+            <strong>colle le code HTML</strong> de l'analyse, <strong>colle son Markdown</strong> et{' '}
             <strong>joins son PDF</strong>. Chaque analyse est datée et gardée avec la période de données sur laquelle elle
             porte : tu peux relire plus tard ce qui avait été conclu, et le comparer à ce qui s'est passé depuis.
           </p>
@@ -266,7 +291,7 @@ export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate 
           {listQuery.isLoading && <LoadingState label="Chargement de l'historique…" />}
           {listQuery.isError && <ErrorState message={errorMessage(listQuery.error)} />}
           {listQuery.data && analyses.length === 0 && !form && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">Aucune analyse enregistrée pour {symbol}. La première apparaîtra ici.</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Aucune analyse enregistrée pour {label}. La première apparaîtra ici.</p>
           )}
           {analyses.length > 0 && (
             <div className="overflow-x-auto">
@@ -311,7 +336,7 @@ export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate 
         </div>
       </Card>
 
-      {openId !== null && <AnalysisViewer key={openId} id={openId} symbol={symbol} />}
+      {openId !== null && <AnalysisViewer key={openId} id={openId} fileLabel={fileLabel} />}
     </div>
   )
 }
@@ -319,7 +344,7 @@ export function CompanyExternalAnalyses({ companyId, symbol, startDate, endDate 
 type View = 'html' | 'markdown' | 'code'
 
 /** Consultation d'une analyse : rendu HTML isolé, Markdown mis en forme, ou code source. */
-function AnalysisViewer({ id, symbol }: { id: number; symbol: string }) {
+function AnalysisViewer({ id, fileLabel }: { id: number; fileLabel: string }) {
   const query = useQuery({ queryKey: ['external-analysis', id], queryFn: () => callApi<ExternalAnalysis>(ENDPOINT, 'get', { id }) })
   const [view, setView] = useState<View | null>(null)
   const [scripts, setScripts] = useState(false)
@@ -330,7 +355,7 @@ function AnalysisViewer({ id, symbol }: { id: number; symbol: string }) {
   const html = analysis.html_content ?? ''
   const markdown = analysis.markdown_content ?? ''
   const current: View = view ?? (html ? 'html' : 'markdown')
-  const base = fileBase(symbol, analysis)
+  const base = fileBase(fileLabel, analysis)
   const tabClass = (active: boolean) => `rounded-md px-3 py-1.5 text-sm font-medium ${active ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'}`
 
   return (

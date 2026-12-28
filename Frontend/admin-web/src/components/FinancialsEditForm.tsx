@@ -70,6 +70,8 @@ const KEY_FINANCIALS_GROUPS: FieldGroup[] = [
       { key: 'quick_ratio', label: 'Quick Ratio', type: 'number' },
       { key: 'working_capital', label: 'BFR', type: 'number' },
       { key: 'cash_position', label: 'Trésorerie', type: 'number' },
+      { key: 'bank_overdrafts', label: 'Trésorerie passive (découverts)', type: 'number' },
+      { key: 'cash_flow_before_working_capital', label: 'Capacité d’autofinancement (avant BFR)', type: 'number' },
       { key: 'receivable_days', label: 'Délai clients', type: 'number', suffix: 'j' },
       { key: 'payable_days', label: 'Délai fournisseurs', type: 'number', suffix: 'j' },
       { key: 'inventory_days', label: 'Délai stocks', type: 'number', suffix: 'j' },

@@ -6,6 +6,8 @@ import type { PerformanceRankingRow, VolumeRankingRow } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { LiquidityRankingPanel } from '../components/LiquidityRanking'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
+import { RankingsExternalAnalyses } from '../components/CompanyExternalAnalyses'
+import { RankingsExport } from '../components/RankingsExport'
 import { fmt as fmtDecimal, todayIso } from '../lib/format'
 import { usePeriod } from '../lib/usePeriod'
 
@@ -15,6 +17,7 @@ function fmt(n: string | number | null | undefined, digits = 0): string {
   return fmtDecimal(n, digits)
 }
 
+type RankingTab = 'volume' | 'performance' | 'liquidite' | 'analyses'
 type PerfDisplayMode = 'both' | 'gainers' | 'losers'
 
 /**
@@ -62,7 +65,7 @@ function SelectionHeader({
 }
 
 export function VolumeRanking() {
-  const [activeTab, setActiveTab] = useState<'volume' | 'performance' | 'liquidite'>('volume')
+  const [activeTab, setActiveTab] = useState<RankingTab>('volume')
   const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
   const [volumeSelected, setVolumeSelected] = useState<number[]>([])
   const [perfSelected, setPerfSelected] = useState<number[]>([])
@@ -127,6 +130,9 @@ export function VolumeRanking() {
             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
             <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
           </label>
+          <div className="sm:ml-auto">
+            <RankingsExport startDate={startDate} endDate={endDate} />
+          </div>
         </div>
         {startDate > endDate && (
           <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
@@ -138,10 +144,13 @@ export function VolumeRanking() {
           { id: 'volume', label: 'Par volume' },
           { id: 'performance', label: 'Par performance' },
           { id: 'liquidite', label: 'Liquidité & pression' },
+          { id: 'analyses', label: 'Analyses externes' },
         ]}
         active={activeTab}
-        onChange={(id) => setActiveTab(id as 'volume' | 'performance' | 'liquidite')}
+        onChange={(id) => setActiveTab(id as RankingTab)}
       />
+
+      {activeTab === 'analyses' && <RankingsExternalAnalyses startDate={startDate} endDate={endDate} />}
 
       {activeTab === 'liquidite' && (
         <>

@@ -8,10 +8,12 @@
 export type DossierBlock =
   /** markdownOnly : trop long pour le PDF, présent seulement dans le Markdown. */
   | { type: 'paragraph'; text: string; markdownOnly?: boolean }
-  | { type: 'subtitle'; text: string; markdownOnly?: boolean }
+  /** newPage : dans le PDF, commence en haut d'une page (une séance par page dans l'export des classements). */
+  | { type: 'subtitle'; text: string; markdownOnly?: boolean; newPage?: boolean }
   | { type: 'list'; items: string[] }
   /** pdfMaxRows : le PDF s'arrête à ce nombre de lignes et renvoie au Markdown, qui garde tout. */
-  | { type: 'table'; headers: string[]; rows: string[][]; pdfMaxRows?: number }
+  /** dense : lignes serrées dans le PDF, pour tenir toute la cote sur une page. */
+  | { type: 'table'; headers: string[]; rows: string[][]; pdfMaxRows?: number; dense?: boolean }
 
 export interface DossierSection {
   title: string
@@ -28,6 +30,10 @@ export interface CompanyDossier {
   sections: DossierSection[]
   /** Cours de clôture de la période, pour la courbe du PDF. */
   closes: { date: string; close: number }[]
+  /** Titre de cette courbe, quand ce n'est pas un cours en FCFA (indice). */
+  closesTitle?: string
+  /** PDF en paysage : tableaux de plus de dix colonnes. */
+  landscape?: boolean
   /** Données qui n'ont pas pu être chargées : dites dans le document plutôt que passées sous silence. */
   warnings: string[]
 }
@@ -61,3 +67,25 @@ export const table = (headers: string[], rows: string[][], pdfMaxRows?: number):
 export const subtitle = (value: string): DossierBlock => ({ type: 'subtitle', text: value })
 export const paragraph = (value: string): DossierBlock => ({ type: 'paragraph', text: value })
 export const keyValues = (pairs: [string, string][]): DossierBlock => table(['Indicateur', 'Valeur'], pairs.filter(([, v]) => v !== '—'))
+
+/** Le prompt en blocs du document. Les numéros des étapes sont gardés : le texte y renvoie. */
+export function promptBlocks(prompt: string): DossierBlock[] {
+  const blocks: DossierBlock[] = []
+  let items: string[] = []
+  const flush = (): void => {
+    if (items.length > 0) blocks.push({ type: 'list', items })
+    items = []
+  }
+  for (const line of prompt.split('\n')) {
+    const heading = /^#\s+(.*)$/.exec(line)
+    const item = /^(\s*)(?:-\s+|(\d+\.\s+))(.*)$/.exec(line)
+    if (item) items.push(`${item[1] ? '– ' : ''}${item[2] ?? ''}${item[3]}`)
+    else {
+      flush()
+      if (heading) blocks.push(subtitle(heading[1]))
+      else if (line.trim() !== '') blocks.push(paragraph(line.trim()))
+    }
+  }
+  flush()
+  return blocks
+}

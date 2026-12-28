@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { companyDossierToMarkdown, dossierFileName, loadCompanyDossier } from '../../lib/companyDossier'
+import { companyPrompt } from '../../lib/companyPrompt'
 import { triggerBlobDownload, triggerDownload } from '../../lib/download'
 import { errorMessage } from '../../lib/toast'
 import type { Company } from '../../lib/types'
@@ -19,6 +20,20 @@ export function CompanyDossierExport({ company, startDate, endDate }: { company:
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [warnings, setWarnings] = useState<string[] | null>(null)
+  const [promptStatus, setPromptStatus] = useState<string | null>(null)
+
+  /** Le prompt est aussi en tête du dossier ; ici, pour le coller directement dans l'assistant. */
+  async function copyPrompt() {
+    const prompt = companyPrompt(company.symbol, company.name, startDate, endDate)
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setPromptStatus('Prompt copié : colle-le dans ton assistant, avec le dossier exporté.')
+    } catch {
+      // Presse-papiers refusé par le navigateur : on donne le fichier.
+      triggerDownload(`prompt_analyse_${company.symbol}.md`, prompt, 'text/markdown;charset=utf-8')
+      setPromptStatus('Prompt téléchargé (copie impossible dans ce navigateur).')
+    }
+  }
 
   async function exportDossier(format: Format) {
     setPending(format)
@@ -51,7 +66,11 @@ export function CompanyDossierExport({ company, startDate, endDate }: { company:
         <Button onClick={() => void exportDossier('pdf')} disabled={pending !== null || invalidPeriod} title="Le même dossier, mis en page pour l'impression ou le partage">
           {pending === 'pdf' ? (progress === null ? 'Chargement des données…' : `Mise en page du PDF… ${progress} %`) : 'Dossier complet (PDF)'}
         </Button>
+        <Button variant="secondary" onClick={() => void copyPrompt()} disabled={invalidPeriod} title="La consigne d'analyse d'expert financier : elle demande le rapport en HTML, PDF et Markdown, à ranger ensuite dans « Analyses externes »">
+          Copier le prompt d'analyse
+        </Button>
       </div>
+      {promptStatus && <p role="status" className="text-sm text-gray-600 dark:text-gray-300">{promptStatus}</p>}
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">Export impossible : {error}</p>}
       {warnings && (
         <p role="status" className="text-sm text-gray-600 dark:text-gray-300">

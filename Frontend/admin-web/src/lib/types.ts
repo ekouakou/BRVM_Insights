@@ -1162,6 +1162,18 @@ export interface FundamentalsRow {
   net_debt_to_ebitda: number | null
   interest_expense: number | null
   interest_coverage_ratio: number | null
+  /** Résultat d'exploitation / charge d'intérêts, recalculé par l'API. */
+  interest_coverage_ebit?: number | null
+  /** Trésorerie passive (découverts, concours bancaires) ; absente des analyses anciennes. */
+  bank_overdrafts?: number | null
+  net_debt_with_overdrafts?: number | null
+  /** Capacité d'autofinancement : flux d'exploitation avant variation du BFR. */
+  cash_flow_before_working_capital?: number | null
+  /** Flux d'exploitation moins capacité d'autofinancement : ce que la variation du BFR a apporté (+) ou coûté (−). */
+  working_capital_cash_effect?: number | null
+  free_cash_flow_before_working_capital?: number | null
+  /** EBITDA / charge d'intérêts, recalculé par l'API. */
+  interest_coverage_ebitda?: number | null
 
   // Liquidité / BFR
   current_assets: number | null
@@ -1180,6 +1192,8 @@ export interface FundamentalsRow {
   fcf_yield_percent: number | null
 
   // Par action
+  /** Nombre de titres de la fiche société : repli quand le rapport ne le donne pas. */
+  company_shares_outstanding?: number | null
   shares_outstanding: number | null
   eps: number | null
   book_value_per_share: number | null
@@ -2913,7 +2927,10 @@ export interface MarketFactorHistory {
 /** Fiche d'une analyse faite hors de l'application, sans ses contenus (action 'list'). */
 export interface ExternalAnalysisSummary {
   id: number
-  company_id: number
+  /** null : l'analyse porte sur toute la cote (voir scope). */
+  company_id: number | null
+  /** Écran d'où vient l'analyse : une entreprise, ou l'écran Classements. */
+  scope: 'entreprise' | 'classements'
   title: string
   analysis_date: string
   /** Qui a produit l'analyse : nom de l'IA, du modèle ou de l'analyste. */
