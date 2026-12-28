@@ -21,6 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/MarketAnalytics.php';
 AuthGuard::requireAuth();
 
 class SignalsAPI {
@@ -73,8 +74,12 @@ class SignalsAPI {
      * instantanés plutôt que par un calcul continu sur toute la plage.
      */
     private function listSignals($input) {
-        $date = $input['date'] ?? $this->getLatestIndicatorsDate();
-        $startDate = $input['start_date'] ?? null;
+        // Une date demandée n'est pas forcément une séance (week-end, jour
+        // férié, synchro du jour pas encore passée) : on retient la dernière
+        // séance calculée à cette date ou avant. Sans séance antérieure, la
+        // date de début est gardée telle quelle (voir earliest_indicators_date).
+        $date = empty($input['date']) ? $this->getLatestIndicatorsDate() : $this->getIndicatorsDateAtOrBefore($input['date']);
+        $startDate = empty($input['start_date']) ? null : ($this->getIndicatorsDateAtOrBefore($input['start_date']) ?? $input['start_date']);
 
         if (!$date) {
             return [
@@ -112,6 +117,12 @@ class SignalsAPI {
             }
             unset($signal);
         }
+
+        foreach ($signals as &$signal) {
+            $signal['signal_date'] = $date;
+            $signal['signal_date_start'] = $startDate;
+        }
+        unset($signal);
 
         // Les plus forts signaux (achat ou vente) en premier, à la date de fin
         usort($signals, function ($a, $b) {
@@ -177,7 +188,7 @@ class SignalsAPI {
         ";
 
         $rows = $this->crud->executeCustomQuery($sql, [$date]) ?: [];
-        $liquidityByCompany = $this->getLiquidityByCompany();
+        $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
 
         return array_map(
             fn($row) => $this->buildSignal($row, $liquidityByCompany[(int) $row['company_id']] ?? null),
@@ -239,7 +250,7 @@ class SignalsAPI {
             throw new Exception("Aucun indicateur technique disponible pour cette entreprise à cette date");
         }
 
-        $liquidityByCompany = $this->getLiquidityByCompany([$companyId]);
+        $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
 
         return [
             'success' => true,
@@ -668,65 +679,6 @@ class SignalsAPI {
         ];
     }
 
-    /**
-     * Classement de liquidité par entreprise (Illiquide/Faible/Moyenne/
-     * Élevée) sur 30 jours glissants — mêmes seuils et même méthode que
-     * api_quotes.php::getLiquidity(), dupliqués ici volontairement plutôt
-     * que d'instancier QuotesAPI depuis SignalsAPI (fichiers indépendants,
-     * voir le reste du projet) : si les seuils changent un jour, mettre à
-     * jour les deux endroits.
-     */
-    private function getLiquidityByCompany($companyIds = []) {
-        $days = 30;
-        $endDate = date('Y-m-d');
-
-        $sql = "
-            SELECT
-                c.id AS company_id,
-                AVG(sq.volume) AS avg_volume,
-                SUM(CASE WHEN sq.volume = 0 OR sq.volume IS NULL THEN 1 ELSE 0 END) AS zero_volume_days,
-                COUNT(*) AS total_days
-            FROM stock_quotes sq
-            INNER JOIN companies c ON c.id = sq.company_id
-            WHERE sq.trading_date >= DATE_SUB(?, INTERVAL ? DAY)
-            AND sq.trading_date <= ?
-            AND c.active = 1
-        ";
-        $params = [$endDate, $days, $endDate];
-
-        if (!empty($companyIds)) {
-            $placeholders = implode(',', array_fill(0, count($companyIds), '?'));
-            $sql .= " AND c.id IN ($placeholders)";
-            $params = array_merge($params, $companyIds);
-        }
-
-        $sql .= " GROUP BY c.id";
-
-        $rows = $this->crud->executeCustomQuery($sql, $params) ?: [];
-
-        $result = [];
-        foreach ($rows as $row) {
-            $avgVolume = (float) $row['avg_volume'];
-            $totalDays = (int) $row['total_days'];
-            $zeroDays = (int) $row['zero_volume_days'];
-            $zeroRatio = $totalDays > 0 ? $zeroDays / $totalDays : 0;
-
-            if ($zeroRatio > 0.3) {
-                $label = 'Illiquide';
-            } elseif ($avgVolume < 200) {
-                $label = 'Faible';
-            } elseif ($avgVolume < 2000) {
-                $label = 'Moyenne';
-            } else {
-                $label = 'Élevée';
-            }
-
-            $result[(int) $row['company_id']] = $label;
-        }
-
-        return $result;
-    }
-
     private function scoreLabel($score) {
         switch ($score) {
             case 2: return 'Achat fort';
@@ -736,6 +688,18 @@ class SignalsAPI {
             case -2: return 'Vente forte';
             default: return 'Indéterminé';
         }
+    }
+
+    /**
+     * Dernière séance avec indicateurs à la date donnée ou avant (null si aucune)
+     */
+    private function getIndicatorsDateAtOrBefore($date) {
+        $result = $this->crud->executeCustomQuery(
+            "SELECT MAX(trading_date) as last_date FROM technical_indicators WHERE trading_date <= ?",
+            [$date]
+        );
+
+        return $result[0]['last_date'] ?? null;
     }
 
     /**

@@ -34,6 +34,35 @@ class ReturnsCalculator {
         return $returns;
     }
 
+    /**
+     * Série de valeur d'un titre dividendes nets réinvestis, à partir des
+     * cours et des dividendes payés. Un dividende est rattaché à la première
+     * séance à partir de sa date de paiement (la BRVM ne publie pas la date de
+     * détachement dans le bulletin) ; ceux payés avant la première séance
+     * sont ignorés.
+     *
+     * @param string[] $dates
+     * @param float[] $closes
+     * @param array<int, array{date: string, amount: float}> $dividends
+     * @return float[] même longueur que $closes, même valeur de départ
+     */
+    public static function totalReturnSeries(array $dates, array $closes, array $dividends): array {
+        $result = [];
+        $units = 1.0;
+        $next = 0;
+        usort($dividends, function ($a, $b) { return strcmp($a['date'], $b['date']); });
+        foreach ($dates as $i => $date) {
+            while ($next < count($dividends) && $dividends[$next]['date'] <= $date) {
+                if ($i > 0 && $closes[$i] > 0) {
+                    $units *= 1 + $dividends[$next]['amount'] / $closes[$i];
+                }
+                $next++;
+            }
+            $result[] = $closes[$i] * $units;
+        }
+        return $result;
+    }
+
     public static function mean(array $values): ?float {
         $n = count($values);
         return $n > 0 ? array_sum($values) / $n : null;
@@ -87,10 +116,10 @@ class ReturnsCalculator {
     }
 
     /**
-     * Downside deviation annualisée (%) — écart-type des seuls rendements
-     * négatifs, par rapport à une cible de rendement nul (convention
-     * standard du ratio de Sortino). Null si moins de 2 rendements
-     * négatifs dans la période (pas assez pour un écart-type).
+     * Downside deviation annualisée (%) par rapport à une cible de rendement
+     * nul : somme des carrés des rendements négatifs divisée par le nombre
+     * TOTAL de rendements (définition standard du ratio de Sortino). Null si
+     * moins de 2 rendements négatifs dans la période.
      */
     public static function downsideDeviationPercent(array $dailyReturns): ?float {
         $negative = array_values(array_filter($dailyReturns, fn($r) => $r < 0));
@@ -98,7 +127,7 @@ class ReturnsCalculator {
             return null;
         }
         $sumSq = array_sum(array_map(fn($r) => $r ** 2, $negative));
-        $sd = sqrt($sumSq / count($negative));
+        $sd = sqrt($sumSq / count($dailyReturns));
         return $sd * sqrt(self::TRADING_DAYS_PER_YEAR) * 100;
     }
 

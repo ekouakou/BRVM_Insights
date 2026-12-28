@@ -15,9 +15,7 @@
  * avec la fonctionnalité "Mon Équipe BRVM" (api_portfolio.php, voir
  * TODO_PORTFOLIO_TEAM.md) — ce fichier ne garde que la récupération SQL et
  * l'assemblage de la réponse. La classification de liquidité
- * (getLiquidityByCompany, ci-dessous) reste dupliquée depuis
- * api_signals.php par convention (petite formule, déjà fait 3 fois :
- * api_screener.php, api_backtest.php).
+ * et la performance viennent de class/MarketAnalytics.php.
  *
  * Couverture partielle assumée : les fondamentaux ne sont disponibles que
  * pour les entreprises ayant un rapport financier déjà traité avec succès
@@ -43,6 +41,7 @@ require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/CompositeScoreCalculator.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/MarketAnalytics.php';
 AuthGuard::requireAuth();
 
 class CompositeScoreAPI {
@@ -95,55 +94,17 @@ class CompositeScoreAPI {
         ";
         $rows = $this->crud->executeCustomQuery($sql) ?: [];
 
-        $liquidityByCompany = $this->getLiquidityByCompany();
+        $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
 
-        // 2. Performance sur la période (premier vs dernier cours de clôture), pour Momentum + Secteur + Marché.
-        $perfSql = "
-            SELECT company_id, trading_date, close_price
-            FROM stock_quotes
-            WHERE trading_date >= ? AND trading_date <= ?
-            ORDER BY company_id ASC, trading_date ASC
-        ";
-        $perfRows = $this->crud->executeCustomQuery($perfSql, [$startDate, $endDate]) ?: [];
+        // 2. Performance dividendes inclus, face à l'indice sur la même période.
+        $analytics = new MarketAnalytics($this->crud);
+        $performance = $analytics->performance($startDate, $endDate);
+        $benchmark = $analytics->benchmark($startDate, $endDate);
+        $benchmarkReturn = $benchmark['percent'] ?? null;
 
-        $firstClose = [];
-        $lastClose = [];
-        foreach ($perfRows as $row) {
-            $cid = (int) $row['company_id'];
-            if (!isset($firstClose[$cid])) {
-                $firstClose[$cid] = (float) $row['close_price'];
-            }
-            $lastClose[$cid] = (float) $row['close_price'];
-        }
-        $performanceByCompany = [];
-        foreach ($firstClose as $cid => $first) {
-            if ($first > 0) {
-                $performanceByCompany[$cid] = round((($lastClose[$cid] - $first) / $first) * 100, 2);
-            }
-        }
-
-        // Classement au sein du secteur par performance sur la période (même logique qu'api_screener.php).
-        $bySector = [];
-        foreach ($rows as $row) {
-            $cid = (int) $row['company_id'];
-            if (isset($performanceByCompany[$cid])) {
-                $bySector[$row['sector_id']][] = ['company_id' => $cid, 'performance' => $performanceByCompany[$cid]];
-            }
-        }
-        $sectorRankByCompany = [];
-        $sectorSizeByCompany = [];
-        foreach ($bySector as $members) {
-            usort($members, fn($a, $b) => $b['performance'] <=> $a['performance']);
-            $rank = 1;
-            foreach ($members as $m) {
-                $sectorRankByCompany[$m['company_id']] = $rank;
-                $sectorSizeByCompany[$m['company_id']] = count($members);
-                $rank++;
-            }
-        }
-
-        // 3. Rendement net de BRVM-COMPOSITE sur la même période (pour la dimension Marché — même calcul qu'api_risk_metrics.php).
-        $benchmarkReturn = $this->getBenchmarkReturn($startDate, $endDate);
+        // 3. Valorisation officielle face au secteur, et stabilité du cours.
+        $valuations = $analytics->officialValuation();
+        $stability = $analytics->stabilityScores();
 
         // 4. Fondamentaux (dernier rapport financier traité avec succès par entreprise — même source qu'api_fundamentals.php).
         $fundamentalsByCompany = $this->getFundamentalsByCompany();
@@ -156,13 +117,12 @@ class CompositeScoreAPI {
 
             $liquidity = $liquidityByCompany[$cid] ?? null;
             $signal = CompositeScoreCalculator::buildSignal($row, $liquidity);
-            $periodPerformance = $performanceByCompany[$cid] ?? null;
-            $sectorRank = $sectorRankByCompany[$cid] ?? null;
-            $sectorSize = $sectorSizeByCompany[$cid] ?? null;
+            $periodPerformance = $performance[$cid]['total'] ?? null;
+            $valuation = $valuations[$cid] ?? null;
             $fundamentals = $fundamentalsByCompany[$cid] ?? null;
 
             $subScores = CompositeScoreCalculator::computeSubScores(
-                $row, $fundamentals, $liquidity, $periodPerformance, $sectorRank, $sectorSize, $benchmarkReturn
+                $row, $fundamentals, $liquidity, $periodPerformance, $benchmarkReturn, $valuation, $stability[$cid] ?? null
             );
             $weighted = CompositeScoreCalculator::weightedScore($subScores);
 
@@ -183,8 +143,10 @@ class CompositeScoreAPI {
                 'liquidity' => $liquidity,
                 'signal_score' => $signal['score'],
                 'signal_label' => $signal['label'],
-                'sector_rank' => $sectorRank,
-                'sector_size' => $sectorSize,
+                'price_performance_percent' => $performance[$cid]['price'] ?? null,
+                'benchmark_code' => $benchmark['code'] ?? null,
+                'per' => $valuation['per'] ?? null,
+                'sector_median_per' => $valuation['sector_per'] ?? null,
                 'fundamentals_available' => $fundamentals !== null,
             ];
         }
@@ -201,29 +163,6 @@ class CompositeScoreAPI {
             'end_date' => $endDate,
             'weights' => CompositeScoreCalculator::WEIGHTS,
         ];
-    }
-
-    /**
-     * Rendement net de BRVM-COMPOSITE sur la période (première vs dernière
-     * clôture connue dans l'intervalle) — même calcul qu'api_risk_metrics.php.
-     */
-    private function getBenchmarkReturn(string $startDate, string $endDate): ?float {
-        $sql = "
-            SELECT iv.close_value
-            FROM index_values iv
-            INNER JOIN market_indices mi ON mi.id = iv.index_id
-            WHERE mi.code = 'BRVM-COMPOSITE'
-            AND iv.trading_date >= ? AND iv.trading_date <= ?
-            ORDER BY iv.trading_date ASC
-        ";
-        $rows = $this->crud->executeCustomQuery($sql, [$startDate, $endDate]) ?: [];
-        if (count($rows) < 2) return null;
-
-        $first = (float) $rows[0]['close_value'];
-        $last = (float) end($rows)['close_value'];
-        if ($first <= 0) return null;
-
-        return round((($last - $first) / $first) * 100, 2);
     }
 
     /**
@@ -268,51 +207,6 @@ class CompositeScoreAPI {
         return is_numeric($value) ? (float) $value : null;
     }
 
-    /**
-     * Classement de liquidité par entreprise — copie de
-     * api_signals.php::getLiquidityByCompany() (voir note en tête de fichier).
-     */
-    private function getLiquidityByCompany() {
-        $days = 30;
-        $endDate = date('Y-m-d');
-
-        $sql = "
-            SELECT
-                c.id AS company_id,
-                AVG(sq.volume) AS avg_volume,
-                SUM(CASE WHEN sq.volume = 0 OR sq.volume IS NULL THEN 1 ELSE 0 END) AS zero_volume_days,
-                COUNT(*) AS total_days
-            FROM stock_quotes sq
-            INNER JOIN companies c ON c.id = sq.company_id
-            WHERE sq.trading_date >= DATE_SUB(?, INTERVAL ? DAY)
-            AND sq.trading_date <= ?
-            AND c.active = 1
-            GROUP BY c.id
-        ";
-        $rows = $this->crud->executeCustomQuery($sql, [$endDate, $days, $endDate]) ?: [];
-
-        $result = [];
-        foreach ($rows as $row) {
-            $avgVolume = (float) $row['avg_volume'];
-            $totalDays = (int) $row['total_days'];
-            $zeroDays = (int) $row['zero_volume_days'];
-            $zeroRatio = $totalDays > 0 ? $zeroDays / $totalDays : 0;
-
-            if ($zeroRatio > 0.3) {
-                $label = 'Illiquide';
-            } elseif ($avgVolume < 200) {
-                $label = 'Faible';
-            } elseif ($avgVolume < 2000) {
-                $label = 'Moyenne';
-            } else {
-                $label = 'Élevée';
-            }
-
-            $result[(int) $row['company_id']] = $label;
-        }
-
-        return $result;
-    }
 }
 
 // Exécution

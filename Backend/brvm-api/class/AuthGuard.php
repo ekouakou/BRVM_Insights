@@ -57,9 +57,6 @@ class AuthGuard {
         if (!$token && !empty($_SERVER['HTTP_X_AUTH_TOKEN'])) {
             $token = trim($_SERVER['HTTP_X_AUTH_TOKEN']);
         }
-        if (!$token && !empty($_GET['token'])) {
-            $token = trim($_GET['token']);
-        }
         if (!$token) {
             return null;
         }
@@ -99,10 +96,7 @@ class AuthGuard {
         if (!empty($_SERVER['HTTP_X_AUTH_TOKEN'])) {
             return trim($_SERVER['HTTP_X_AUTH_TOKEN']);
         }
-        // Repli sur un paramètre GET ?token=... : nécessaire pour les liens
-        // ouverts directement par le navigateur (ex: consultation d'un PDF
-        // dans un nouvel onglet), où l'on ne peut pas poser de header custom.
-        return !empty($_GET['token']) ? trim($_GET['token']) : null;
+        return null;
     }
 
     private static function reject(string $message): void {

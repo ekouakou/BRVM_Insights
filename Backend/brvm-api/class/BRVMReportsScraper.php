@@ -107,7 +107,13 @@ class BRVMReportsScraper {
                 : "{$this->baseUrl}/fr/rapports-societe-cotes/{$slug}?page={$page}";
             $this->log("Scraping des rapports pour '$slug', page $page: $url");
 
-            $html = $this->fetcher->fetch($url);
+            // Le site renvoie parfois une erreur passagère : sans nouvel essai, la
+            // pagination s'arrêtait là et les rapports plus anciens étaient perdus.
+            $html = false;
+            for ($attempt = 1; $attempt <= 3 && !$html; $attempt++) {
+                if ($attempt > 1) sleep(2 * $attempt);
+                $html = $this->fetcher->fetch($url);
+            }
             if (!$html) {
                 $this->log("Échec de récupération de la page $page pour '$slug'" . ($page > 0 ? ', arrêt de la pagination' : ''));
                 if ($page === 0) {

@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/TechnicalIndicatorsCalculator.php';
 AuthGuard::requireAuth();
 
 class TechnicalIndicatorsAPI {
@@ -376,41 +377,25 @@ class TechnicalIndicatorsAPI {
         }
 
         $endDate = $input['end_date'] ?? date('Y-m-d');
-        $quotes = $this->getHistoricalQuotes($companyId, $endDate, $days + $period + 1);
+        // 250 séances d'amorce : le lissage de Wilder dépend de son point de départ.
+        $quotes = $this->getHistoricalQuotes($companyId, $endDate, $days + max(250, $period * 10));
 
         if (count($quotes) < $period + 1) {
             throw new Exception("Données insuffisantes");
         }
 
+        // Même calcul (Wilder) que les valeurs persistées dans technical_indicators.
+        $closes = array_map('floatval', array_column($quotes, 'close_price'));
         $rsiData = [];
-        $gains = [];
-        $losses = [];
-
-        // Calculer les gains et pertes
-        for ($i = 1; $i < count($quotes); $i++) {
-            $change = $quotes[$i]['close_price'] - $quotes[$i - 1]['close_price'];
-            $gains[] = $change > 0 ? $change : 0;
-            $losses[] = $change < 0 ? abs($change) : 0;
-        }
-
-        // Calculer le RSI pour chaque point
-        for ($i = $period - 1; $i < count($gains); $i++) {
-            $avgGain = array_sum(array_slice($gains, $i - $period + 1, $period)) / $period;
-            $avgLoss = array_sum(array_slice($losses, $i - $period + 1, $period)) / $period;
-
-            if ($avgLoss == 0) {
-                $rsi = 100;
-            } else {
-                $rs = $avgGain / $avgLoss;
-                $rsi = 100 - (100 / (1 + $rs));
-            }
-
+        foreach (TechnicalIndicatorsCalculator::rsiSeries($closes, $period) as $i => $rsi) {
             $rsiData[] = [
-                'date' => $quotes[$i + 1]['trading_date'],
+                'date' => $quotes[$i]['trading_date'],
                 'rsi' => round($rsi, 2),
                 'period' => $period
             ];
         }
+        // Les premières valeurs servent d'amorce au lissage.
+        $rsiData = array_slice($rsiData, -$days);
 
         return [
             'success' => true,
@@ -616,7 +601,7 @@ class TechnicalIndicatorsAPI {
         $avgLoss = array_sum(array_slice($losses, -$period)) / $period;
 
         if ($avgLoss == 0) {
-            return ['rsi_14' => 100];
+            return ['rsi_14' => $avgGain == 0 ? 50 : 100]; // cours figé : neutre
         }
 
         $rs = $avgGain / $avgLoss;
@@ -861,7 +846,8 @@ class TechnicalIndicatorsAPI {
         }
 
         $endDate = $input['end_date'] ?? date('Y-m-d');
-        $quotes = $this->getHistoricalQuotes($companyId, $endDate, $days + $period * 2);
+        // Même amorce que le RSI : sans elle, la valeur du jour différerait de celle de technical_indicators.
+        $quotes = $this->getHistoricalQuotes($companyId, $endDate, $days + max(250, $period * 10));
 
         if (count($quotes) < $period * 2) {
             throw new Exception("Données insuffisantes");
@@ -914,7 +900,10 @@ class TechnicalIndicatorsAPI {
             $dxValues[] = $dx;
             
             if (count($dxValues) >= $period) {
-                $adx = array_sum(array_slice($dxValues, -$period)) / $period;
+                // Lissage de Wilder du DX, comme dans TechnicalIndicatorsCalculator.
+                $adx = count($dxValues) == $period
+                    ? array_sum($dxValues) / $period
+                    : ($adx * ($period - 1) + $dx) / $period;
                 
                 $adxData[] = [
                     'date' => $quotes[$i + 1]['trading_date'],
@@ -927,7 +916,7 @@ class TechnicalIndicatorsAPI {
 
         return [
             'success' => true,
-            'data' => $adxData,
+            'data' => array_slice($adxData, -$days),
             'indicator' => 'ADX',
             'period' => $period
         ];

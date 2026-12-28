@@ -4,8 +4,8 @@
  * `technical_indicators`, pour éviter de tout recalculer à la volée à chaque
  * appel API et permettre l'historisation / le backtesting.
  *
- * Les formules reprennent celles déjà utilisées par api_technical_indicators.php
- * (SMA/EMA/RSI/MACD/Bollinger/ATR) pour rester cohérent avec le calcul à la volée.
+ * api_technical_indicators.php (calcul à la volée) utilise les mêmes formules ;
+ * le RSI et le lissage de l'ADX y viennent directement de cette classe.
  */
 class TechnicalIndicatorsCalculator {
     private $crud;
@@ -29,37 +29,12 @@ class TechnicalIndicatorsCalculator {
             return false; // Pas assez d'historique pour calculer quoi que ce soit d'utile
         }
 
-        $closes = array_column($quotes, 'close_price');
-        $closes = array_map('floatval', $closes);
-
-        $bollinger = $this->computeBollinger($closes, 20, 2);
-        $macd = $this->computeMACD($closes, 12, 26, 9);
-        $stochastic = $this->computeStochastic($quotes, 14, 3);
-
-        $indicators = [
-            'company_id' => $companyId,
-            'trading_date' => $tradingDate,
-            'sma_10' => $this->computeSMA($closes, 10),
-            'sma_20' => $this->computeSMA($closes, 20),
-            'sma_50' => $this->computeSMA($closes, 50),
-            'sma_200' => $this->computeSMA($closes, 200),
-            'ema_10' => $this->computeEMA($closes, 10),
-            'ema_20' => $this->computeEMA($closes, 20),
-            'rsi_14' => $this->computeRSI($closes, 14),
-            'macd_line' => $macd['line'],
-            'macd_signal' => $macd['signal'],
-            'macd_histogram' => $macd['histogram'],
-            'bb_upper' => $bollinger['upper'],
-            'bb_middle' => $bollinger['middle'],
-            'bb_lower' => $bollinger['lower'],
-            'atr_14' => $this->computeATR($quotes, 14),
-            'adx_14' => $this->computeADX($quotes, 14),
-            'stoch_k' => $stochastic['k'],
-            'stoch_d' => $stochastic['d'],
-            'roc_12' => $this->computeROC($closes, 12),
-            'obv' => $this->computeOBV($companyId, $quotes),
-            'vwap' => $this->computeVWAP($companyId, $tradingDate),
-        ];
+        $indicators = ['company_id' => $companyId, 'trading_date' => $tradingDate]
+            + $this->computeSeriesIndicators($quotes)
+            + [
+                'obv' => $this->computeOBV($companyId, $quotes),
+                'vwap' => $this->computeVWAP($companyId, $tradingDate),
+            ];
 
         // Retirer les valeurs null pour ne pas écraser d'anciennes valeurs avec du vide
         // lors d'un merge, mais les garder pour un premier insert (colonnes nullable).
@@ -81,11 +56,90 @@ class TechnicalIndicatorsCalculator {
     }
 
     /**
+     * Recalcule tous les indicateurs d'une entreprise en mémoire, après un
+     * import d'historique ou une division d'actions. $from limite la réécriture
+     * aux séances à partir de cette date (les précédentes n'en dépendent pas).
+     *
+     * @return int nombre de séances recalculées
+     */
+    public function rebuildCompany(int $companyId, ?string $from = null): int {
+        $quotes = $this->getHistoricalQuotes($companyId, '9999-12-31', 100000);
+        $vwaps = [];
+        $rows = $this->crud->executeCustomQuery('
+            SELECT DATE(quote_datetime) AS day, SUM(price * volume) / NULLIF(SUM(volume), 0) AS vwap
+            FROM intraday_quotes WHERE company_id = ? GROUP BY DATE(quote_datetime)', [$companyId]) ?: [];
+        foreach ($rows as $row) {
+            $vwaps[$row['day']] = $row['vwap'];
+        }
+
+        $pdo = $this->crud->getPdo();
+        $columns = ['sma_10', 'sma_20', 'sma_50', 'sma_200', 'ema_10', 'ema_20', 'rsi_14', 'macd_line', 'macd_signal', 'macd_histogram',
+            'bb_upper', 'bb_middle', 'bb_lower', 'atr_14', 'adx_14', 'stoch_k', 'stoch_d', 'roc_12', 'obv', 'vwap'];
+        $insert = $pdo->prepare('INSERT INTO technical_indicators (company_id, trading_date, ' . implode(', ', $columns) . ')
+            VALUES (?, ?' . str_repeat(', ?', count($columns)) . ')');
+
+        $pdo->beginTransaction();
+        $pdo->prepare('DELETE FROM technical_indicators WHERE company_id = ? AND trading_date >= ?')->execute([$companyId, $from ?? '0001-01-01']);
+        $obv = 0.0;
+        $count = 0;
+        foreach ($quotes as $i => $quote) {
+            $close = (float) $quote['close_price'];
+            $previous = $i > 0 ? (float) $quotes[$i - 1]['close_price'] : null;
+            $obv += $previous === null ? (float) $quote['volume'] : ($close <=> $previous) * (float) $quote['volume'];
+            if ($i < 1 || ($from !== null && $quote['trading_date'] < $from)) {
+                continue;
+            }
+            $start = max(0, $i + 1 - self::MAX_HISTORY);
+            $values = $this->computeSeriesIndicators(array_slice($quotes, $start, $i + 1 - $start));
+            $values['obv'] = round($obv, 4);
+            $vwap = $vwaps[$quote['trading_date']] ?? null;
+            $values['vwap'] = $vwap !== null ? round($vwap / (float) $quote['split_factor'], 4) : null;
+            $row = [$companyId, $quote['trading_date']];
+            foreach ($columns as $column) {
+                $row[] = $values[$column];
+            }
+            $insert->execute($row);
+            $count++;
+        }
+        $pdo->commit();
+        return $count;
+    }
+
+    /** Indicateurs qui ne dépendent que de la série de cours (tout sauf OBV et VWAP). */
+    private function computeSeriesIndicators(array $quotes): array {
+        $closes = array_map('floatval', array_column($quotes, 'close_price'));
+        $bollinger = $this->computeBollinger($closes, 20, 2);
+        $macd = $this->computeMACD($closes, 12, 26, 9);
+        $stochastic = $this->computeStochastic($quotes, 14, 3);
+
+        return [
+            'sma_10' => $this->computeSMA($closes, 10),
+            'sma_20' => $this->computeSMA($closes, 20),
+            'sma_50' => $this->computeSMA($closes, 50),
+            'sma_200' => $this->computeSMA($closes, 200),
+            'ema_10' => $this->computeEMA($closes, 10),
+            'ema_20' => $this->computeEMA($closes, 20),
+            'rsi_14' => $this->computeRSI($closes, 14),
+            'macd_line' => $macd['line'],
+            'macd_signal' => $macd['signal'],
+            'macd_histogram' => $macd['histogram'],
+            'bb_upper' => $bollinger['upper'],
+            'bb_middle' => $bollinger['middle'],
+            'bb_lower' => $bollinger['lower'],
+            'atr_14' => $this->computeATR($quotes, 14),
+            'adx_14' => $this->computeADX($quotes, 14),
+            'stoch_k' => $stochastic['k'],
+            'stoch_d' => $stochastic['d'],
+            'roc_12' => $this->computeROC($closes, 12),
+        ];
+    }
+
+    /**
      * Récupère l'historique de cotations (ordre chronologique croissant)
      */
     private function getHistoricalQuotes($companyId, $endDate, $limit) {
         $sql = "
-            SELECT trading_date, close_price, high_price, low_price, volume
+            SELECT trading_date, close_price, high_price, low_price, volume, split_factor
             FROM stock_quotes
             WHERE company_id = ?
             AND trading_date <= ?
@@ -126,31 +180,59 @@ class TechnicalIndicatorsCalculator {
     }
 
     /**
-     * RSI final (moyenne simple des gains/pertes sur les $period derniers écarts,
-     * même convention que api_technical_indicators.php::calculateRSI)
+     * RSI final, lissage de Wilder : c'est la définition d'origine, celle des
+     * plateformes de marché, et les seuils 30/70 sont calibrés dessus. Une
+     * moyenne simple des 14 derniers écarts oscille bien plus et franchit ces
+     * seuils trop souvent.
      */
     private function computeRSI(array $closes, $period = 14) {
-        if (count($closes) < $period + 1) {
-            return null;
-        }
+        $series = self::rsiSeries($closes, $period);
+        return $series ? round(end($series), 4) : null;
+    }
 
-        $gains = [];
-        $losses = [];
-        for ($i = 1; $i < count($closes); $i++) {
+    /**
+     * RSI de Wilder pour chaque cours à partir de l'index $period.
+     * Un titre resté figé sur toute la fenêtre vaut 50 : sans échange, le
+     * lissage garderait indéfiniment le dernier niveau atteint, et un titre
+     * illiquide resterait « survendu » pendant des semaines.
+     *
+     * @param float[] $closes ordre chronologique
+     * @return float[] indexé comme $closes, à partir de $period
+     */
+    public static function rsiSeries(array $closes, int $period = 14): array {
+        $closes = array_values($closes);
+        $n = count($closes);
+        if ($period < 1 || $n < $period + 1) {
+            return [];
+        }
+        $avgGain = 0.0;
+        $avgLoss = 0.0;
+        $flat = 0;
+        $series = [];
+        for ($i = 1; $i < $n; $i++) {
             $change = $closes[$i] - $closes[$i - 1];
-            $gains[] = $change > 0 ? $change : 0;
-            $losses[] = $change < 0 ? abs($change) : 0;
+            $gain = $change > 0 ? $change : 0.0;
+            $loss = $change < 0 ? -$change : 0.0;
+            $flat = $change == 0 ? $flat + 1 : 0;
+            if ($i <= $period) {
+                $avgGain += $gain / $period;
+                $avgLoss += $loss / $period;
+                if ($i < $period) {
+                    continue;
+                }
+            } else {
+                $avgGain = ($avgGain * ($period - 1) + $gain) / $period;
+                $avgLoss = ($avgLoss * ($period - 1) + $loss) / $period;
+            }
+            if ($flat >= $period || ($avgGain == 0 && $avgLoss == 0)) {
+                $series[$i] = 50.0;
+            } elseif ($avgLoss == 0) {
+                $series[$i] = 100.0;
+            } else {
+                $series[$i] = 100 - 100 / (1 + $avgGain / $avgLoss);
+            }
         }
-
-        $avgGain = array_sum(array_slice($gains, -$period)) / $period;
-        $avgLoss = array_sum(array_slice($losses, -$period)) / $period;
-
-        if ($avgLoss == 0) {
-            return 100.0;
-        }
-
-        $rs = $avgGain / $avgLoss;
-        return round(100 - (100 / (1 + $rs)), 4);
+        return $series;
     }
 
     /**
@@ -266,10 +348,8 @@ class TechnicalIndicatorsCalculator {
     }
 
     /**
-     * ADX final (force de tendance, 0-100, lissage de Wilder sur +DM/-DM/TR)
-     * — même formule que api_technical_indicators.php::calculateADX(), mais
-     * on ne garde que la dernière valeur de la série plutôt que l'historique
-     * complet (voir TODO_ANALYSES.md, point 13).
+     * ADX final (force de tendance, 0-100) : lissage de Wilder sur +DM/-DM/TR,
+     * puis sur le DX. Même formule que api_technical_indicators.php::calculateADX().
      */
     private function computeADX(array $quotes, $period = 14) {
         $count = count($quotes);
@@ -318,8 +398,24 @@ class TechnicalIndicatorsCalculator {
             return null;
         }
 
-        $adx = array_sum(array_slice($dxValues, -$period)) / $period;
-        return round($adx, 4);
+        return round(self::wilderAverage($dxValues, $period), 4);
+    }
+
+    /**
+     * Moyenne de Wilder : moyenne simple des $period premières valeurs, puis
+     * lissage (précédent × (n-1) + valeur) / n. L'ADX est ce lissage appliqué
+     * au DX ; une moyenne simple des 14 derniers DX réagit par à-coups.
+     */
+    public static function wilderAverage(array $values, int $period): ?float {
+        $values = array_values($values);
+        if ($period < 1 || count($values) < $period) {
+            return null;
+        }
+        $average = array_sum(array_slice($values, 0, $period)) / $period;
+        for ($i = $period; $i < count($values); $i++) {
+            $average = ($average * ($period - 1) + $values[$i]) / $period;
+        }
+        return $average;
     }
 
     /**

@@ -34,6 +34,7 @@ require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
 require_once 'class/ReturnsCalculator.php';
+require_once 'class/MarketAnalytics.php';
 AuthGuard::requireAuth();
 
 class RiskMetricsAPI {
@@ -170,18 +171,28 @@ class RiskMetricsAPI {
             }
         }
 
+        $analytics = new MarketAnalytics($this->crud);
+        $dividends = $analytics->dividends($startDate, $endDate);
+        $totalBenchmark = $analytics->benchmark($startDate, $endDate);
+
         $result = [];
         foreach ($byCompany as $companyId => $data) {
             $closes = $data['closes'];
             $dates = $data['dates'];
-            $dailyReturns = ReturnsCalculator::dailyLogReturns($closes);
+            // Toutes les métriques de rendement/risque portent sur la valeur dividendes nets réinvestis.
+            $totalSeries = ReturnsCalculator::totalReturnSeries($dates, $closes, $dividends[$companyId] ?? []);
+            $dailyReturns = ReturnsCalculator::dailyLogReturns($totalSeries);
 
             $firstClose = $closes[0] ?? null;
             $lastClose = !empty($closes) ? end($closes) : null;
-            $calendarDays = (int) round((strtotime($endDate) - strtotime($startDate)) / 86400);
+            // Durée réellement cotée, pas la période demandée : sinon le CAGR est sous-estimé quand l'historique est plus court.
+            $calendarDays = (int) round((strtotime(end($dates)) - strtotime($dates[0])) / 86400);
 
             $netReturn = ($firstClose && $lastClose)
                 ? round((($lastClose - $firstClose) / $firstClose) * 100, 2)
+                : null;
+            $totalReturn = ($totalSeries && $totalSeries[0] > 0)
+                ? round((end($totalSeries) / $totalSeries[0] - 1) * 100, 2)
                 : null;
 
             // En-dessous de ce nombre de rendements journaliers, CAGR/
@@ -195,7 +206,7 @@ class RiskMetricsAPI {
             $hasEnoughHistory = count($dailyReturns) >= self::MIN_DAILY_RETURNS;
 
             $cagr = ($hasEnoughHistory && $firstClose && $lastClose)
-                ? ReturnsCalculator::cagrPercent($firstClose, $lastClose, $calendarDays)
+                ? ReturnsCalculator::cagrPercent($totalSeries[0], end($totalSeries), $calendarDays)
                 : null;
             $annualizedReturn = $hasEnoughHistory ? ReturnsCalculator::annualizedMeanReturnPercent($dailyReturns) : null;
             $annualizedVol = $hasEnoughHistory ? ReturnsCalculator::annualizedVolatilityPercent($dailyReturns) : null;
@@ -208,7 +219,7 @@ class RiskMetricsAPI {
                 ? ($annualizedReturn - $riskFreeRate) / $downsideDev
                 : null;
 
-            $drawdown = $hasEnoughHistory ? ReturnsCalculator::maxDrawdown($closes) : null;
+            $drawdown = $hasEnoughHistory ? ReturnsCalculator::maxDrawdown($totalSeries) : null;
             $calmar = ($drawdown && $cagr !== null && $drawdown['drawdown_percent'] != 0)
                 ? $cagr / abs($drawdown['drawdown_percent'])
                 : null;
@@ -238,6 +249,8 @@ class RiskMetricsAPI {
                 'daily_returns_count' => count($dailyReturns),
                 'insufficient_history' => !$hasEnoughHistory,
                 'net_return_percent' => $netReturn,
+                'total_return_percent' => $totalReturn,
+                'dividends_percent' => ($totalReturn !== null && $netReturn !== null) ? round($totalReturn - $netReturn, 2) : null,
                 'cagr_percent' => $cagr !== null ? round($cagr, 2) : null,
                 'annualized_volatility_percent' => $annualizedVol !== null ? round($annualizedVol, 2) : null,
                 'sharpe_ratio' => $sharpe !== null ? round($sharpe, 3) : null,
@@ -256,6 +269,7 @@ class RiskMetricsAPI {
                 // (identique pour toutes les entreprises de la sélection) — la
                 // valeur concrète face à laquelle le bêta se lit.
                 'benchmark_return_percent' => $benchmarkReturn,
+                'benchmark_total_return_percent' => ($totalBenchmark && $totalBenchmark['code'] === 'BRVM-COMPOSITE-TOTAL-RETURN') ? $totalBenchmark['percent'] : null,
             ];
         }
 

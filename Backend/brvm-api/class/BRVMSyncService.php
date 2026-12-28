@@ -3,6 +3,9 @@
  * Service de synchronisation BRVM (cotations, entreprises, indices).
  * Mutualise la logique utilisée par cron_sync_brvm.php et api_brvm_sync.php.
  */
+require_once __DIR__ . '/StockSplitService.php';
+require_once __DIR__ . '/TechnicalIndicatorsCalculator.php';
+
 class BRVMSyncService {
     private $crud;
     private $scraper;
@@ -26,6 +29,14 @@ class BRVMSyncService {
         $today = date('Y-m-d');
         $touchedCompanyIds = [];
 
+        $stale = $this->staleReason($scrapedData, $today);
+        if ($stale !== null) {
+            $stats['processed'] = count($scrapedData);
+            $stats['skipped_reason'] = $stale;
+            $stats['touched_company_ids'] = [];
+            return $stats;
+        }
+
         foreach ($scrapedData as $row) {
             $stats['processed']++;
 
@@ -39,6 +50,7 @@ class BRVMSyncService {
                 }
 
                 $quoteData = $this->prepareQuoteData($row, $companyId, $today);
+                $this->applySplitIfAny((int) $companyId, $quoteData);
 
                 $existing = $this->crud->find('stock_quotes', [
                     'company_id' => $companyId,
@@ -193,6 +205,12 @@ class BRVMSyncService {
         $stats = ['processed' => 0, 'inserted' => 0, 'updated' => 0, 'failed' => 0, 'errors' => []];
         $today = date('Y-m-d');
 
+        // Les indices suivent les cotations : pas de séance enregistrée aujourd'hui, pas de valeur d'indice.
+        if (empty($this->crud->executeCustomQuery('SELECT 1 FROM stock_quotes WHERE trading_date = ? LIMIT 1', [$today]))) {
+            $stats['skipped_reason'] = "Aucune séance enregistrée ce jour";
+            return $stats;
+        }
+
         foreach ($scrapedData as $row) {
             $stats['processed']++;
 
@@ -297,15 +315,99 @@ class BRVMSyncService {
         return null;
     }
 
+    /** Dernière cotation connue avant une date. */
+    private function lastQuoteBefore($companyId, $date) {
+        $rows = $this->crud->executeCustomQuery(
+            'SELECT trading_date, close_price, volume FROM stock_quotes WHERE company_id = ? AND trading_date < ? ORDER BY trading_date DESC LIMIT 1',
+            [$companyId, $date]
+        );
+        return $rows ? $rows[0] : null;
+    }
+
+    /**
+     * La page du site n'est pas datée : un jour férié ou avant l'ouverture, elle
+     * montre encore la séance précédente. On refuse alors d'enregistrer la
+     * séance sous la date du jour. Retourne le motif, ou null si tout va bien.
+     */
+    private function staleReason(array $scrapedData, string $today): ?string {
+        $holiday = $this->crud->executeCustomQuery('SELECT reason FROM market_holidays WHERE holiday_date = ?', [$today]);
+        if (!empty($holiday)) {
+            return 'Jour férié';
+        }
+
+        $previous = [];
+        $rows = $this->crud->executeCustomQuery('
+            SELECT c.symbol, q.close_price, q.volume FROM stock_quotes q JOIN companies c ON c.id = q.company_id
+            WHERE q.trading_date = (SELECT MAX(trading_date) FROM stock_quotes WHERE trading_date < ?)', [$today]) ?: [];
+        foreach ($rows as $row) {
+            $previous[$row['symbol']] = $row;
+        }
+
+        $totalVolume = 0;
+        $compared = 0;
+        $identical = 0;
+        foreach ($scrapedData as $row) {
+            $volume = $this->parseNumber($row['Volume'] ?? 0);
+            $totalVolume += $volume;
+            $known = $previous[trim($row['Symbole'] ?? '')] ?? null;
+            if ($known && $volume > 0) {
+                $compared++;
+                $sameClose = abs($known['close_price'] - $this->parseNumber($row['Cours Clôture (FCFA)'] ?? 0)) < 0.01;
+                $identical += $sameClose && (float) $known['volume'] === (float) $volume ? 1 : 0;
+            }
+        }
+        if ($totalVolume <= 0) {
+            return 'Aucun échange pour le moment (séance non commencée ou jour férié)';
+        }
+        if ($compared >= 10 && $identical >= $compared * 0.9) {
+            return 'Le site affiche encore la séance précédente';
+        }
+        return null;
+    }
+
+    /** Division d'actions : le cours de référence publié s'écarte d'un facteur entier de la dernière clôture. */
+    private function applySplitIfAny(int $companyId, array $quoteData): void {
+        $last = $this->lastQuoteBefore($companyId, $quoteData['trading_date']);
+        if (!$last || abs($quoteData['variation_percent']) > 10) {
+            return; // variation hors limites de cotation : donnée douteuse, on ne réécrit pas l'historique dessus
+        }
+        $ratio = StockSplitService::detectRatio((float) $last['close_price'], (float) $quoteData['previous_close']);
+        if ($ratio === null) {
+            return;
+        }
+        // Après une longue interruption, la date de la division est inconnue : la
+        // dater d'aujourd'hui fausserait tous les cours entre-temps.
+        if (strtotime($quoteData['trading_date']) - strtotime($last['trading_date']) > 7 * 86400) {
+            throw new Exception("division d'actions probable depuis le {$last['trading_date']} : lancer scripts/import_bulletin_history.php avant de resynchroniser");
+        }
+        $splits = new StockSplitService($this->crud->getPdo());
+        $source = "Synchro : {$last['close_price']} -> {$quoteData['previous_close']}";
+        if ($splits->apply($companyId, $quoteData['trading_date'], $ratio, $source)) {
+            (new TechnicalIndicatorsCalculator($this->crud))->rebuildCompany($companyId);
+        }
+    }
+
     /**
      * Prépare les données de cotation
      */
     private function prepareQuoteData($row, $companyId, $tradingDate) {
         $openPrice = $this->parseNumber($row['Cours Ouverture (FCFA)'] ?? 0);
         $closePrice = $this->parseNumber($row['Cours Clôture (FCFA)'] ?? 0);
-        $previousClose = $this->parseNumber($row['Cours veille (FCFA)'] ?? 0);
         $volume = $this->parseNumber($row['Volume'] ?? 0);
         $variationPercent = $this->parseNumber($row['Variation (%)'] ?? 0);
+
+        // Jour sans échange : le site affiche une ouverture à 0, qui donnerait un plus bas à 0.
+        if ($openPrice <= 0) {
+            $openPrice = $closePrice;
+        }
+
+        // La colonne « Cours veille » du site ne correspond pas à la clôture précédente ;
+        // la variation publiée, elle, est fiable : on en déduit le cours de référence.
+        $previousClose = $variationPercent > -100 ? round($closePrice / (1 + $variationPercent / 100), 2) : $closePrice;
+        $last = $this->lastQuoteBefore($companyId, $tradingDate);
+        if ($last && abs($last['close_price'] / max($previousClose, 0.01) - 1) < 0.005) {
+            $previousClose = (float) $last['close_price']; // même valeur, sans l'arrondi de la variation
+        }
 
         $variationValue = $closePrice - $previousClose;
         $turnover = $volume * $closePrice;

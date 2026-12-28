@@ -2,3 +2,6 @@
 .env
 
 .DS_Store
+
+# Exports de base de données (api_db_dump.php) — volumineux, jamais suivis.
+*.sql.gz

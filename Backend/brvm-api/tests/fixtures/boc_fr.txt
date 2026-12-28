@@ -1,0 +1,70 @@
+                                                                                                        vendredi 27 novembre 2026                                                                                         N° 227
+
+ BRVM COMPOSITE                                        453,34                        BRVM 30                                         219,46                       BRVM PRESTIGE                                     172,02
+
+ Variation Jour                                        -0,05 %                       Variation Jour                                       0,06 %                  Variation Jour                                     -0,81 %
+
+
+ Variation annuelle                                    31,12 %                       Variation annuelle                                32,01 %                    Variation annuelle                                 19,25 %
+
+
+
+
+Actions                                                            Niveau                         Evol. Jour                Obligations                                                Niveau                       Evol. Jour
+Capitalisation boursière (FCFA)(Actions & Droits)                 17 777 922 130 900                          -0,05 %       Capitalisation boursière (FCFA)                        13 422 109 672 311                          0,04 %
+Volume échangé (Actions & Droits)                                                 934 735                    -40,11 %       Volume échangé                                                          15 441              1 931,71 %
+Valeur transigée (FCFA) (Actions & Droits)                               1 261 310 225                       -38,45 %       Valeur transigée (FCFA)                                          71 681 347                 1 538,19 %
+Nombre de titres transigés                                                            46                      0,00 %        Nombre de titres transigés                                                 13                     44,44 %
+Nombre de titres en hausse                                                            21                    133,33 %        Nombre de titres en hausse                                                  4
+Nombre de titres en baisse                                                            20                     -31,03 %       Nombre de titres en baisse                                                  1
+Nombre de titres inchangés                                                             5                     -37,50 %       Nombre de titres inchangés                                                  8                 -11,11 %
+
+PLUS FORTES HAUSSES                                                                                                         PLUS FORTES BAISSES
+Titres                                                           Cours              Evol. Jour          Evol.               Titres                                            Cours              Evol. Jour            Evol.
+                                                                                                       annuelle                                                                                                       annuelle
+BANK OF AFRICA BF (BOABF)                                                 7 310             7,50 %            94,93 %       SOCIETE IVOIRIENNE DE BANQUE (SIBC)                          7 115          -7,36 %               23,74 %
+SAFCA CI (SAFC)                                                           3 115             7,41 %            -5,75 %       SERVAIR ABIDJAN CI (ABJC)                                    2 400          -7,34 %           -17,24 %
+BANK OF AFRICA NG (BOAN)                                                  4 495             5,27 %            72,22 %       TOTALENERGIES MARKETING SN (TTLS)                            3 315          -5,29 %               32,60 %
+ORANGE COTE D'IVOIRE (ORAC)                                              17 990             4,62 %            26,25 %       CFAO MOTORS CI (CFAC)                                        1 100          -5,17 %           -23,08 %
+TRACTAFRIC MOTORS CI (PRSC)                                               3 450             4,55 %           -10,97 %       SONATEL SN (SNTS)                                            3 575          -3,12 %               36,87 %
+
+ INDICES PAR COMPARTIMENT
+ Base = 100 au 02 janvier 2023                           Nombre de sociétés                        Valeur               Evol. Jour        Evol. annuelle       Volume                  Valeur                       PER moyen
+ BRVM-PRESTIGE                                                     12                               172,02                -0,81 %               19,25 %         129 906                631 347 595                    12,23
+ BRVM-PRINCIPAL         (**)                                       36                               312,64                0,73 %                43,64 %         804 829                629 962 630                    19,56
+(**) PER moyen calculé sans la valeur UNILEVER CI
+ INDICE TOTAL RETURN
+ Base = 100 au 02 janvier 2025                           Nombre de sociétés                        Valeur               Evol. Jour        Evol. annuelle       Volume                   Valeur                      PER moyen
+ BRVM – COMPOSITE TOTAL RETURN                  (**)               48                               182,69                -0,05 %               37,22 %           934 735          1 261 310 225                      15,16
+(**) PER moyen calculé sans la valeur UNILEVER CI
+ INDICES SECTORIELS
+Base = 100 au 02 janvier 2025                           Nombre de sociétés                        Valeur                Evol. Jour        Evol. annuelle       Volume                  Valeur                       PER moyen
+BRVM - TELECOMMUNICATIONS                                          3                               124,91                 0,14 %                31,62 %         104 242            380 678 315                        11,94
+BRVM - CONSOMMATION DISCRETIONNAIRE                                7                               150,00                 -2,75 %              -13,30 %           20 802               50 489 490                     33,98
+BRVM - SERVICES FINANCIERS                                         17                              204,69                 -0,44 %               40,33 %         745 014            623 872 325                        13,94
+BRVM - CONSOMMATION DE BASE                  (**)                  9                               232,97                 1,25 %                7,82 %            28 225               85 015 565                     11,31
+BRVM - INDUSTRIELS                                                 6                               198,69                 1,54 %                50,15 %           17 262               42 502 565                     136,11
+BRVM - ENERGIE                                                     4                               151,54                 -1,95 %               36,63 %           13 371               49 531 500                     16,49
+BRVM - SERVICES PUBLICS                                            2                               188,55                 2,99 %                78,05 %           5 819                29 220 465                     17,35
+(**) PER moyen calculé sans la valeur UNILEVER CI
+
+Indicateurs                                                                       BRVM COMPOSITE                            Indicateurs                                                          BRVM COMPOSITE
+PER moyen du marché            (**)                                                         15,16                           Ratio moyen de liquidité                                                     36,02
+Taux de rendement moyen du marché                                                           7,80                            Ratio moyen de satisfaction                                                  70,28
+Taux de rentabilité moyen du marché                                                         8,17                            Ratio moyen de tendance                                                      195,11
+Nombre de sociétés cotées                                                                    48                             Ratio moyen de couverture                                                    51,25
+Nombre de lignes obligataires                                                               210                             Taux de rotation moyen du marché                                                 0,08
+Volume moyen annuel par séance                                                        1 887 047,00                          Prime de risque du marché                                                        0,84
+Valeur moyenne annuelle par séance                                                  3 064 813 581,21                        Nombre de SGI participantes                                                      35
+(**) PER moyen calculé sans la valeur UNILEVER CI
+
+
+
+        SMBC    SMB CI                            17 395     17 395     17 320          -0,43 %       1 212     20 513 540          17 320           82,32 %             704 18-sept.-26          4,06 %     10,33
+        SNTS    SONATEL SN                         3 690      3 650      3 575          -3,12 %      98 876    351 417 700           3 575           36,87 %             174    26-mai-26         4,87 %      8,64
+        SICC    SICOR CI                           8 400          SP           SP        0,00 %                                       8 400          154,55 %           1919 25-sept.-00
+        BNBC    BERNABE CI                         1 660      1 545      1 645          -0,90 %         93           145 755          1 645           16,67 %            150     24-juil.-23       9,12 % 488,23
+        UNXC    UNIWAX CI                          1 690      1 690      1 700           0,59 %       7 679     12 752 030            1 700           21,43 %           60,75    29-juil.-22       3,57 %
+        BBGC    BRIDGE BANK GROUP CI               7 700      7 700      7 600          -1,30 %      10 928     83 745 310            7 600                                                                  13,97
+        ETIT    ECOBANK TRANS. INCORP.               51           50           50       -1,96 %     676 857     33 965 965              50           117,39 %             ,92    30-juin-26        1,84 %     2,62
+         SEMC          SONOCO METAL                                     1 495           SP           SP          0,00 %                                       1 495            113,57 %                14   28-déc.-21      0,94 %    37,21

@@ -9,3 +9,9 @@ storage/reports/
 # Documents uploadés manuellement (voir api_company_documents.php) — même
 # raison que storage/reports/ ci-dessus, jamais suivis dès le départ.
 storage/documents/
+
+# Texte des bulletins officiels, retéléchargé au besoin par scripts/import_bulletin_history.php.
+storage/bulletin_text/
+
+# Analyses externes jointes à la main (voir api_company_external_analyses.php) — jamais suivies.
+storage/external_analyses/

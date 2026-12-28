@@ -327,12 +327,14 @@ class ChartAnalysisService {
             "Fondamental 30% (PER/rendement dividende/ROE/croissance CA/marge nette, barèmes simples documentés " .
             "dans le code, moyenne des seules composantes disponibles), Technique 25% (score composite achat/" .
             "vente -2/+2 rescalé en 0-100, même formule que 'quotes_signals'/'screener'), Momentum 15% " .
-            "(performance de cours sur la période, rescalée), Liquidité 10% (classement Illiquide/Faible/Moyenne/" .
-            "Élevée mappé en points fixes), Secteur 10% (rang de l'entreprise dans son secteur par performance, " .
-            "rescalé), Marché 10% (performance de l'entreprise MOINS performance de BRVM-COMPOSITE sur la même " .
-            "période — surperformance/sous-performance relative). IMPORTANT : 'coverage_percent' indique quelle " .
+            "(performance dividendes inclus MOINS celle de l'indice BRVM sur la même période), Liquidité 10% " .
+            "(classement Illiquide/Faible/Moyenne/Élevée selon la valeur médiane échangée par séance en FCFA), " .
+            "Secteur 10% (PER et rendement officiels comparés à la médiane du secteur : 50 = médiane, plus haut = " .
+            "moins cher que ses pairs), Marché 10% (stabilité : rang inverse de la volatilité sur 60 séances, " .
+            "100 = titre le moins volatil de la cote). PER et rendement viennent du bulletin officiel et couvrent " .
+            "presque toute la cote. IMPORTANT : 'coverage_percent' indique quelle " .
             "part des 100% de pondération a réellement pu être calculée pour cette entreprise (une entreprise " .
-            "sans rapport financier traité n'a pas de sous-score Fondamental — le score est alors renormalisé " .
+            "sans donnée sur une dimension n'a pas ce sous-score — le score est alors renormalisé " .
             "sur les dimensions disponibles, PAS pénalisé par un 0 silencieux) : toujours mentionner ce chiffre " .
             "quand tu compares deux entreprises, une comparaison entre une couverture de 45% et une de 90% n'a " .
             "pas la même fiabilité. Les barèmes de normalisation sont des heuristiques simples et documentées, " .

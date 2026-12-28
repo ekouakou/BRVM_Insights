@@ -22,6 +22,13 @@
  *
  *   php scripts/backfill_reports.php --symbol=SYMBOLE       Ne traite qu'une seule entreprise.
  *                                                           Exemple : php scripts/backfill_reports.php --symbol=CABC
+ *                                                           Accepte une liste : --symbol=CABC,SNTS,ETIT
+ *
+ *   php scripts/backfill_reports.php --symbol=SYMBOLE --slug=autre-page
+ *                                                           Lit une autre page brvm.org que celle rattachée, sans
+ *                                                           modifier le rattachement (société dont l'historique est
+ *                                                           resté sur une ancienne page).
+ *                                                           Exemple : php scripts/backfill_reports.php --symbol=TTLS --slug=total-senegal-sa
  *
  *   php scripts/backfill_reports.php --limit=N               Limite le nombre d'entreprises traitées (tests).
  *                                                           Exemple : php scripts/backfill_reports.php --limit=5
@@ -196,7 +203,7 @@ function showReportDetails(DynamiqueCrud $crud, $symbolFilter = null) {
 
 // ---------------------------------------------------------------------------
 
-$options = getopt('', ['match-only', 'set-slug:', 'symbol:', 'limit:', 'start-date:', 'end-date:', 'stats', 'details']);
+$options = getopt('', ['match-only', 'set-slug:', 'symbol:', 'slug:', 'limit:', 'start-date:', 'end-date:', 'stats', 'details']);
 
 $crud = new DynamiqueCrud();
 
@@ -226,37 +233,48 @@ if (isset($options['set-slug'])) {
 
 cliLog("=== Backfill rapports BRVM ===");
 
+$symbols = isset($options['symbol'])
+    ? array_filter(array_map('trim', explode(',', strtoupper($options['symbol']))))
+    : [];
+if (isset($options['slug']) && count($symbols) !== 1) {
+    cliLog("--slug s'utilise avec un seul --symbol");
+    exit(1);
+}
+
 $scraper = new BRVMReportsScraper();
 
-cliLog("Découverte de l'annuaire des sociétés (rapports)...");
-$slugs = $scraper->discoverCompanySlugs();
-cliLog(count($slugs) . " sociétés trouvées dans l'annuaire brvm.org");
+// Inutile de relire tout l'annuaire quand on cible des entreprises précises.
+if (!$symbols || isset($options['match-only'])) {
+    cliLog("Découverte de l'annuaire des sociétés (rapports)...");
+    $slugs = $scraper->discoverCompanySlugs();
+    cliLog(count($slugs) . " sociétés trouvées dans l'annuaire brvm.org");
 
-$companies = $crud->executeCustomQuery(
-    "SELECT c.*, co.code AS country_code FROM companies c
-     LEFT JOIN countries co ON co.id = c.country_id
-     WHERE c.active = 1 ORDER BY c.symbol"
-);
+    $companies = $crud->executeCustomQuery(
+        "SELECT c.*, co.code AS country_code FROM companies c
+         LEFT JOIN countries co ON co.id = c.country_id
+         WHERE c.active = 1 ORDER BY c.symbol"
+    );
 
-$result = CompanySlugMatcher::computeSlugAssignments($companies, $slugs);
+    $result = CompanySlugMatcher::computeSlugAssignments($companies, $slugs);
 
-foreach ($result['assignments'] as $symbol => $slug) {
-    $company = current(array_filter($companies, fn($c) => $c['symbol'] === $symbol));
-    $crud->merge('companies', ['brvm_report_slug' => $slug], ['id' => $company['id']]);
-    cliLog("Rattachement auto: $symbol -> $slug");
-}
-
-if (!empty($result['review'])) {
-    cliLog("--- À vérifier manuellement (utiliser --set-slug=SYMBOLE:slug) ---");
-    foreach ($result['review'] as $symbol => $info) {
-        $suggestion = $info['suggestion'] ?? '-';
-        printf("  %-6s suggestion: %-30s (%.0f%%)\n", $symbol, $suggestion, $info['score']);
+    foreach ($result['assignments'] as $symbol => $slug) {
+        $company = current(array_filter($companies, fn($c) => $c['symbol'] === $symbol));
+        $crud->merge('companies', ['brvm_report_slug' => $slug], ['id' => $company['id']]);
+        cliLog("Rattachement auto: $symbol -> $slug");
     }
-}
 
-if (isset($options['match-only'])) {
-    cliLog("--match-only: arrêt après le rattachement.");
-    exit(0);
+    if (!empty($result['review'])) {
+        cliLog("--- À vérifier manuellement (utiliser --set-slug=SYMBOLE:slug) ---");
+        foreach ($result['review'] as $symbol => $info) {
+            $suggestion = $info['suggestion'] ?? '-';
+            printf("  %-6s suggestion: %-30s (%.0f%%)\n", $symbol, $suggestion, $info['score']);
+        }
+    }
+
+    if (isset($options['match-only'])) {
+        cliLog("--match-only: arrêt après le rattachement.");
+        exit(0);
+    }
 }
 
 // Rechargement (pour avoir les brvm_report_slug fraîchement écrits)
@@ -264,8 +282,12 @@ $companies = $crud->executeCustomQuery(
     "SELECT * FROM companies WHERE active = 1 AND brvm_report_slug IS NOT NULL ORDER BY symbol"
 );
 
-if (isset($options['symbol'])) {
-    $companies = array_values(array_filter($companies, fn($c) => $c['symbol'] === strtoupper($options['symbol'])));
+if ($symbols) {
+    $companies = array_values(array_filter($companies, fn($c) => in_array($c['symbol'], $symbols, true)));
+}
+if (isset($options['slug'])) {
+    foreach ($companies as &$c) $c['brvm_report_slug'] = $options['slug'];
+    unset($c);
 }
 if (isset($options['limit'])) {
     $companies = array_slice($companies, 0, (int) $options['limit']);
@@ -289,7 +311,8 @@ if (!is_dir(STORAGE_DIR)) {
     mkdir(STORAGE_DIR, 0755, true);
 }
 
-$extractor = new PdfTextExtractor();
+// 300 dpi (comme le service OCR) : les petits chiffres des tableaux scannés sont mal lus à 200.
+$extractor = new PdfTextExtractor('fra', 300);
 if (!$extractor->isAvailable()) {
     cliLog("ATTENTION: pdftotext introuvable, le texte ne sera pas extrait (installer poppler: brew install poppler)");
 }
@@ -343,8 +366,10 @@ foreach ($companies as $company) {
             $stats['reports_new']++;
         }
 
-        // Téléchargement si pas déjà fait
-        if (empty($reportRow['downloaded_at'])) {
+        // Téléchargement si pas déjà fait, ou si le texte manque encore et que le
+        // PDF n'est pas sur cette machine (base importée d'un autre serveur).
+        $fileMissing = empty($reportRow['local_path']) || !is_file($reportRow['local_path']);
+        if (empty($reportRow['downloaded_at']) || (empty($reportRow['text_extracted']) && $fileMissing)) {
             $filename = basename(parse_url($report['file_url'], PHP_URL_PATH));
             $localPath = $companyDir . '/' . $filename;
 

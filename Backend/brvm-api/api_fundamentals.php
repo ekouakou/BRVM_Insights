@@ -352,7 +352,8 @@ class FundamentalsAPI {
                 mbca.id AS action_id,
                 mbca.company_id,
                 mbca.event_date,
-                mbca.amount,
+                mbca.amount / COALESCE((SELECT EXP(SUM(LN(s.ratio))) FROM stock_splits s
+                    WHERE s.company_id = mbca.company_id AND s.effective_date > mbca.event_date), 1) AS amount,
                 mbca.description,
                 mb.id AS bulletin_id,
                 mb.title AS bulletin_title,
@@ -735,11 +736,68 @@ class FundamentalsAPI {
      * un CAGR pour chacune — voir cagrDetails() pour la formule et les
      * conditions qui la rendent applicable ou non.
      */
+    /** Ordres de grandeur dans lesquels les rapports expriment leurs montants (FCFA, milliers, millions, milliards). */
+    private const UNITS = [1, 1e3, 1e6, 1e9];
+
+    /**
+     * Facteur ramenant les montants d'un rapport en FCFA. Selon le rapport,
+     * l'IA a relevé 11 254 (millions) ou 11 254 000 000 : sans cela la
+     * croissance se calcule entre deux unités différentes. $reference est un
+     * chiffre d'affaires de la même entreprise déjà exprimé en FCFA.
+     */
+    private static function unitFactor(float $revenue, ?float $reference): float {
+        $best = 1.0;
+        if ($reference === null) {
+            foreach (self::UNITS as $unit) {
+                if ($revenue * $unit >= 1e9) {
+                    return $unit; // toutes les sociétés cotées dépassent le milliard de chiffre d'affaires
+                }
+            }
+            return $best;
+        }
+        foreach (self::UNITS as $unit) {
+            if (abs(log($revenue * $unit / $reference)) < abs(log($revenue * $best / $reference))) {
+                $best = $unit;
+            }
+        }
+        return $best;
+    }
+
+    /**
+     * Garde un seul point par exercice clos au 31/12. Les états
+     * semestriels/trimestriels couvrent des durées plus courtes et ne se
+     * comparent pas à une année. Pour un même exercice, on retient la valeur
+     * la plus élevée : les comptes consolidés plutôt qu'individuels.
+     */
+    private static function annualPoints(array $series, bool $keepHighest = true): array {
+        $byYear = [];
+        foreach ($series as $point) {
+            if ($point['annual'] && substr($point['date'], 5) === '12-31') {
+                $current = $byYear[$point['date']] ?? null;
+                if ($current === null || !$keepHighest || $point['revenue_rank'] > $current['revenue_rank']) {
+                    $byYear[$point['date']] = $point;
+                }
+            }
+        }
+        ksort($byYear);
+        return array_values($byYear);
+    }
+
     private function computeGrowthMetrics(array $history): array {
         $revenueSeries = [];
         $netIncomeSeries = [];
         $dividendSeries = [];
         $totalDividendSeries = [];
+
+        $fullAmounts = [];
+        foreach ($history as $row) {
+            $details = json_decode($row['details'] ?? 'null', true) ?: [];
+            $amount = $this->toFloatOrNull($details['key_financials']['revenue'] ?? null);
+            if ($amount !== null && $amount >= 1e9) {
+                $fullAmounts[] = $amount;
+            }
+        }
+        $referenceRevenue = $fullAmounts ? $this->median($fullAmounts) : null;
 
         foreach ($history as $row) {
             $details = json_decode($row['details'] ?? 'null', true) ?: [];
@@ -759,15 +817,21 @@ class FundamentalsAPI {
             // report_type inclus dans chaque point : permet au frontend de filtrer une série sur un seul type
             // de rapport (ex. "rapports annuels" uniquement) — mélanger trimestriel/semestriel/annuel dans le
             // même graphe produit une courbe en dents de scie qui n'a pas de sens (périodes de durées différentes).
-            $point = ['date' => $date, 'report_id' => (int) $row['report_id'], 'report_title' => $row['report_title'], 'report_type' => $row['report_type']];
-
             $revenue = $this->toFloatOrNull($financials['revenue'] ?? null);
+            $unit = $revenue !== null && $revenue > 0 ? self::unitFactor($revenue, $referenceRevenue) : 1.0;
+            $revenue = $revenue !== null ? $revenue * $unit : null;
+            $point = [
+                'date' => $date, 'report_id' => (int) $row['report_id'], 'report_title' => $row['report_title'], 'report_type' => $row['report_type'],
+                'annual' => !in_array($row['report_type'], ['trimestriel', 'semestriel'], true),
+                'revenue_rank' => $revenue ?? 0,
+            ];
+
             if ($revenue !== null) {
                 $revenueSeries[] = $point + ['value' => $revenue];
             }
             $netIncome = $this->toFloatOrNull($financials['net_income'] ?? null);
             if ($netIncome !== null) {
-                $netIncomeSeries[] = $point + ['value' => $netIncome];
+                $netIncomeSeries[] = $point + ['value' => $netIncome * $unit];
             }
             $dividend = $this->toFloatOrNull($financials['dividend_per_share'] ?? null);
             if ($dividend !== null) {
@@ -797,9 +861,9 @@ class FundamentalsAPI {
 
         return [
             'historical_reports_count' => count($history),
-            'revenue_cagr' => $this->cagrDetails($revenueSeries),
-            'net_income_cagr' => $this->cagrDetails($netIncomeSeries),
-            'dividend_cagr' => $this->cagrDetails($dividendSeries),
+            'revenue_cagr' => $this->cagrDetails(self::annualPoints($revenueSeries)),
+            'net_income_cagr' => $this->cagrDetails(self::annualPoints($netIncomeSeries)),
+            'dividend_cagr' => $this->cagrDetails(self::annualPoints($dividendSeries, false)),
             // Séries complètes (pas seulement le premier/dernier point utilisé par le CAGR) — pour tracer un
             // graphe de l'évolution dans le temps plutôt qu'un simple chiffre de croissance annualisée.
             'revenue_history' => $revenueSeries,

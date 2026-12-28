@@ -38,7 +38,8 @@ peut resynchroniser ponctuellement (dump SQL) si besoin.
 | Fichier | Rôle |
 |---|---|
 | `cron_sync_brvm.php` | Script de synchro (cotations + indices + indicateurs techniques) |
-| `scripts/run_daily_sync.sh` | Wrapper : démarre MAMP si besoin, puis lance le script PHP, avec logs |
+| `scripts/run_daily_sync.sh` | Wrapper : démarre MAMP si besoin, importe le bulletin officiel puis lance la synchro, avec logs |
+| `scripts/import_bulletin_history.php` | Importe les bulletins officiels (cours définitifs, dividendes nets, PER, divisions, jours fériés). Lancé une fois par séance après 19 h ; nécessite `pdftotext` (`brew install poppler`) |
 | `~/Library/LaunchAgents/com.brvm-insights.daily-sync.plist` | Déclencheur planifié (launchd) |
 
 `cron_sync_brvm.php` refuse tout seul de tourner le week-end ou en dehors des
@@ -52,13 +53,13 @@ jour plus fréquemment.
 
 ## Mise en place, étape par étape
 
-### 1. Configurer PHP_BIN et MYSQL_PORT pour cette machine
+### 1. Configurer PHP_BIN pour cette machine
 
 `PROJECT_DIR` se déduit automatiquement de l'emplacement du script (pas besoin
-d'y toucher). En revanche `PHP_BIN` (version de PHP choisie dans MAMP) et
-`MYSQL_PORT` dépendent de l'installation locale et diffèrent souvent d'une
-machine de dev à l'autre — ne les modifie **pas** directement dans
+d'y toucher). En revanche `PHP_BIN` (version de PHP choisie dans MAMP) diffère
+souvent d'une machine de dev à l'autre — ne le modifie **pas** directement dans
 `scripts/run_daily_sync.sh` (fichier suivi par git, partagé entre machines).
+MySQL n'a rien à régler : le script teste la connexion de l'application.
 
 Crée plutôt un fichier local, ignoré par git, à côté du script :
 
@@ -66,26 +67,17 @@ Crée plutôt un fichier local, ignoré par git, à côté du script :
 cp scripts/run_daily_sync.local.sh.example scripts/run_daily_sync.local.sh
 ```
 
-Puis édite `scripts/run_daily_sync.local.sh` avec les valeurs de **cette**
+Puis édite `scripts/run_daily_sync.local.sh` avec la valeur de **cette**
 machine :
 
 ```bash
 PHP_BIN="/Applications/MAMP/bin/php/php8.3.30/bin/php"
-MYSQL_PORT="8889"
 ```
 
 Pour retrouver le binaire PHP fourni par MAMP :
 
 ```bash
 ls /Applications/MAMP/bin/php/
-```
-
-Pour retrouver le port MySQL réellement utilisé par MAMP (il peut changer
-après une mise à jour de MAMP — c'est souvent `8889`, pas le `3306` par
-défaut de MySQL) :
-
-```bash
-ps aux | grep mysqld | grep -o -- '--port=[0-9]*'
 ```
 
 Répète cette étape (fichier `.local.sh` avec ses propres valeurs) sur chaque
@@ -209,9 +201,11 @@ Dans tous les cas, vérifie le résultat dans `logs/launchd_sync.log` (pour 1 et
 | Symptôme | À vérifier |
 |---|---|
 | Rien dans `logs/launchd_sync.log` | Le plist est-il bien chargé (`launchctl list \| grep brvm-insights`) ? Chemins corrects dans `ProgramArguments` ? |
-| `MySQL toujours injoignable après 60s` | 1) MAMP est-il configuré pour démarrer Apache+MySQL automatiquement à l'ouverture (pas juste ouvrir la fenêtre) ? Teste `open -a MAMP` puis vérifie `ps aux \| grep mysqld`. 2) `MYSQL_PORT` dans `scripts/run_daily_sync.local.sh` correspond-il au port réel (`ps aux \| grep mysqld \| grep -o -- '--port=[0-9]*'`) ? Une mise à jour de MAMP peut changer ce port. |
+| `MySQL toujours injoignable après 60s` | 1) MAMP est-il configuré pour démarrer Apache+MySQL automatiquement à l'ouverture (pas juste ouvrir la fenêtre) ? Teste `open -a MAMP` puis vérifie `ps aux \| grep mysqld`. 2) Les accès MySQL de `.env` sont-ils corrects ? Teste `php -r 'require "class/DbConnect.php"; new DbConnect();'` depuis `Backend/brvm-api`. |
 | `PHP_BIN: No such file or directory` | Une mise à jour de MAMP peut retirer l'ancienne version de PHP embarquée. Vérifie `ls /Applications/MAMP/bin/php/` et mets à jour `PHP_BIN` dans `scripts/run_daily_sync.local.sh` |
 | Erreurs PHP dans `logs/launchd_stderr.log` | Lance `php -l cron_sync_brvm.php` avec le binaire PHP de MAMP pour vérifier la syntaxe |
+| « division d'actions probable » dans les erreurs | La synchro s'était arrêtée plus d'une semaine. Lance `scripts/import_bulletin_history.php`, puis resynchronise |
+| « Le site affiche encore la séance précédente » | Comportement voulu : jour férié ou séance non commencée, rien n'est enregistré |
 | Pas de synchro le week-end | Comportement voulu (`isMarketOpen()` bloque samedi/dimanche) |
 | Synchro qui tourne mais aucune nouvelle donnée un jour donné | Vérifie que le site brvm.org était bien accessible : `curl -I https://www.brvm.org/fr/cours-actions/0` |
 

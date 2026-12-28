@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/MarketAnalytics.php';
 AuthGuard::requireAuth();
 
 class QuotesAPI {
@@ -626,9 +627,7 @@ class QuotesAPI {
      * dire "stable" ou "personne n'a tradé" — nuance à afficher à côté de
      * n'importe quel signal technique calculé sur ce cours.
      *
-     * Seuils de classement volontairement simples (à ajuster une fois plus
-     * d'historique accumulé) : illiquide si >30% des jours à volume nul,
-     * sinon classé par volume moyen.
+     * Classement par montant échangé en FCFA : voir MarketAnalytics::liquidityLabel().
      */
     private function getLiquidity($input) {
         $companyIds = $input['company_ids'] ?? [];
@@ -640,9 +639,8 @@ class QuotesAPI {
                 c.id AS company_id,
                 c.symbol,
                 c.name,
-                AVG(sq.volume) AS avg_volume,
-                SUM(CASE WHEN sq.volume = 0 OR sq.volume IS NULL THEN 1 ELSE 0 END) AS zero_volume_days,
-                COUNT(*) AS total_days
+                sq.volume,
+                sq.volume * sq.close_price AS turnover
             FROM stock_quotes sq
             INNER JOIN companies c ON c.id = sq.company_id
             WHERE sq.trading_date >= DATE_SUB(?, INTERVAL ? DAY)
@@ -658,27 +656,29 @@ class QuotesAPI {
             $params = array_merge($params, $companyIds);
         }
 
-        $sql .= " GROUP BY c.id, c.symbol, c.name ORDER BY avg_volume ASC";
+        $byCompany = [];
+        foreach ($this->crud->executeCustomQuery($sql, $params) ?: [] as $row) {
+            $byCompany[$row['company_id']][] = $row;
+        }
 
-        $rows = $this->crud->executeCustomQuery($sql, $params) ?: [];
-
-        $result = array_map(function ($row) {
-            $avgVolume = (float) $row['avg_volume'];
-            $totalDays = (int) $row['total_days'];
-            $zeroDays = (int) $row['zero_volume_days'];
-            $zeroRatio = $totalDays > 0 ? $zeroDays / $totalDays : 0;
+        $result = array_map(function ($sessions) {
+            $totalDays = count($sessions);
+            $zeroDays = count(array_filter($sessions, function ($s) { return (float) $s['volume'] <= 0; }));
+            $medianTurnover = MarketAnalytics::median(array_map('floatval', array_column($sessions, 'turnover')));
 
             return [
-                'company_id' => (int) $row['company_id'],
-                'symbol' => $row['symbol'],
-                'name' => $row['name'],
-                'avg_volume' => round($avgVolume, 1),
+                'company_id' => (int) $sessions[0]['company_id'],
+                'symbol' => $sessions[0]['symbol'],
+                'name' => $sessions[0]['name'],
+                'avg_volume' => round(array_sum(array_column($sessions, 'volume')) / $totalDays, 1),
+                'median_turnover' => round($medianTurnover),
                 'zero_volume_days' => $zeroDays,
                 'total_days' => $totalDays,
-                'zero_volume_ratio' => round($zeroRatio * 100, 1),
-                'liquidity' => $this->classifyLiquidity($avgVolume, $zeroRatio)
+                'zero_volume_ratio' => round($zeroDays / $totalDays * 100, 1),
+                'liquidity' => MarketAnalytics::liquidityLabel($medianTurnover, $zeroDays / $totalDays)
             ];
-        }, $rows);
+        }, array_values($byCompany));
+        usort($result, function ($a, $b) { return $a['median_turnover'] <=> $b['median_turnover']; });
 
         return [
             'success' => true,
@@ -687,20 +687,6 @@ class QuotesAPI {
             'days' => $days,
             'end_date' => $endDate
         ];
-    }
-
-    /** Seuils partagés avec getLiquidityHistory() ci-dessous — un seul endroit à ajuster. */
-    private function classifyLiquidity(float $avgVolume, float $zeroRatio): string {
-        if ($zeroRatio > 0.3) {
-            return 'Illiquide';
-        }
-        if ($avgVolume < 200) {
-            return 'Faible';
-        }
-        if ($avgVolume < 2000) {
-            return 'Moyenne';
-        }
-        return 'Élevée';
     }
 
     /**
@@ -732,7 +718,7 @@ class QuotesAPI {
         $placeholders = implode(',', array_fill(0, count($companyIds), '?'));
 
         $sql = "
-            SELECT c.id AS company_id, c.symbol, c.name, sq.trading_date, sq.volume
+            SELECT c.id AS company_id, c.symbol, c.name, sq.trading_date, sq.volume, sq.volume * sq.close_price AS turnover
             FROM stock_quotes sq
             INNER JOIN companies c ON c.id = sq.company_id
             WHERE sq.company_id IN ($placeholders)
@@ -786,7 +772,10 @@ class QuotesAPI {
                     'avg_volume' => round($avgVolume, 1),
                     'zero_volume_ratio' => round($zeroRatio * 100, 1),
                     'window_trading_days' => $totalDays,
-                    'liquidity' => $this->classifyLiquidity($avgVolume, $zeroRatio)
+                    'liquidity' => MarketAnalytics::liquidityLabel(
+                        MarketAnalytics::median(array_map('floatval', array_column($windowRows, 'turnover'))),
+                        $zeroRatio
+                    )
                 ];
             }
 
@@ -1106,6 +1095,8 @@ class QuotesAPI {
      * rendement net / volatilité cumulée sur la période. Un titre qui monte
      * de 10% sans bouger vaut mieux qu'un titre qui monte de 10% en
      * oscillant sans cesse (rendement identique, risque pris différent).
+     * Rendement dividendes nets compris ; les séances importées des bulletins,
+     * sans relevé intrajournalier, comptent pour leur variation du jour.
      */
     private function getRiskAdjustedPerformance($input) {
         $companyIds = $input['company_ids'] ?? [];
@@ -1119,33 +1110,26 @@ class QuotesAPI {
         $placeholders = implode(',', array_fill(0, count($companyIds), '?'));
 
         $sqlPrices = "
-            SELECT c.id AS company_id, c.symbol, c.name, sq.trading_date, sq.close_price
+            SELECT DISTINCT c.id AS company_id, c.symbol, c.name
             FROM stock_quotes sq
             INNER JOIN companies c ON c.id = sq.company_id
             WHERE sq.company_id IN ($placeholders)
             AND sq.trading_date >= ? AND sq.trading_date <= ?
-            ORDER BY c.id ASC, sq.trading_date ASC
         ";
         $priceRows = $this->crud->executeCustomQuery($sqlPrices, array_merge($companyIds, [$startDate, $endDate])) ?: [];
 
-        $firstPrice = [];
-        $lastPrice = [];
         $names = [];
         foreach ($priceRows as $row) {
-            $cid = $row['company_id'];
-            if (!isset($firstPrice[$cid])) {
-                $firstPrice[$cid] = (float) $row['close_price'];
-            }
-            $lastPrice[$cid] = (float) $row['close_price'];
-            $names[$cid] = ['symbol' => $row['symbol'], 'name' => $row['name']];
+            $names[$row['company_id']] = ['symbol' => $row['symbol'], 'name' => $row['name']];
         }
 
         $sqlVol = "
-            SELECT company_id, SUM(total_variation_percent) AS total_volatility
-            FROM intraday_total_variation
-            WHERE company_id IN ($placeholders)
-            AND trading_date >= ? AND trading_date <= ?
-            GROUP BY company_id
+            SELECT sq.company_id, SUM(COALESCE(tv.total_variation_percent, ABS(sq.variation_percent))) AS total_volatility
+            FROM stock_quotes sq
+            LEFT JOIN intraday_total_variation tv ON tv.company_id = sq.company_id AND tv.trading_date = sq.trading_date
+            WHERE sq.company_id IN ($placeholders)
+            AND sq.trading_date >= ? AND sq.trading_date <= ?
+            GROUP BY sq.company_id
         ";
         $volRows = $this->crud->executeCustomQuery($sqlVol, array_merge($companyIds, [$startDate, $endDate])) ?: [];
         $volatilityByCompany = [];
@@ -1153,10 +1137,10 @@ class QuotesAPI {
             $volatilityByCompany[$row['company_id']] = (float) $row['total_volatility'];
         }
 
+        $performance = (new MarketAnalytics($this->crud))->performance($startDate, $endDate);
         $result = [];
-        foreach ($firstPrice as $cid => $first) {
-            $last = $lastPrice[$cid];
-            $netReturn = $first > 0 ? (($last - $first) / $first) * 100 : null;
+        foreach (array_keys($names) as $cid) {
+            $netReturn = $performance[$cid]['total'] ?? null;
             $volatility = $volatilityByCompany[$cid] ?? null;
             $ratio = ($volatility !== null && $volatility > 0 && $netReturn !== null)
                 ? round($netReturn / $volatility, 3)
@@ -1485,7 +1469,8 @@ class QuotesAPI {
             $tradingDays[$cid] = ($tradingDays[$cid] ?? 0) + 1;
         }
 
-        $result = array_map(function ($c) use ($firstPrice, $lastPrice, $tradingDays) {
+        $performance = (new MarketAnalytics($this->crud))->performance($startDate, $endDate);
+        $result = array_map(function ($c) use ($firstPrice, $lastPrice, $tradingDays, $performance) {
             $cid = $c['company_id'];
             $first = $firstPrice[$cid] ?? null;
             $last = $lastPrice[$cid] ?? null;
@@ -1499,6 +1484,7 @@ class QuotesAPI {
                 'first_close_price' => $first,
                 'last_close_price' => $last,
                 'variation_percent' => $variation,
+                'total_return_percent' => $performance[$cid]['total'] ?? null,
                 'trading_days' => $tradingDays[$cid] ?? 0
             ];
         }, $companies);

@@ -133,30 +133,60 @@ class CompositeScoreCalculator {
     }
 
     /**
-     * Assemble les 6 sous-scores (0-100 ou null si donnée indisponible)
-     * à partir des briques déjà chargées par l'appelant — même arithmétique
-     * que l'ancien CompositeScoreAPI::compute() (voir historique git).
+     * Valorisation par rapport au secteur (0-100) : 50 = au niveau de la
+     * médiane, 100 = PER deux fois plus bas ou rendement deux fois plus élevé.
+     * @param array|null $v une ligne de MarketAnalytics::officialValuation()
+     */
+    public static function sectorValuationSubScore(?array $v): ?float {
+        if ($v === null) return null;
+        $components = [];
+        if ($v['per'] && $v['sector_per']) {
+            $components[] = self::clamp(50 + 50 * log($v['sector_per'] / $v['per'], 2));
+        }
+        if ($v['yield'] && $v['sector_yield']) {
+            $components[] = self::clamp(50 + 50 * log($v['yield'] / $v['sector_yield'], 2));
+        }
+        return $components ? round(array_sum($components) / count($components), 1) : null;
+    }
+
+    /**
+     * Les 6 sous-scores (0-100, null si donnée indisponible). Chacun repose
+     * sur une information différente : la performance n'entre que dans
+     * Momentum (auparavant aussi dans Secteur et Marché, soit 35 % de la note
+     * pour un seul chiffre).
+     *
+     * @param float|null $totalReturn Performance dividendes inclus sur la période (%)
+     * @param float|null $benchmarkReturn Performance de l'indice sur la même période (%)
+     * @param array|null $valuation Ligne de MarketAnalytics::officialValuation()
+     * @param float|null $stability Score de MarketAnalytics::stabilityScores()
      */
     public static function computeSubScores(
         array $row,
         ?array $fundamentals,
         ?string $liquidity,
-        ?float $periodPerformance,
-        ?int $sectorRank,
-        ?int $sectorSize,
-        ?float $benchmarkReturn
+        ?float $totalReturn,
+        ?float $benchmarkReturn,
+        ?array $valuation,
+        ?float $stability
     ): array {
         $signal = self::buildSignal($row, $liquidity);
+
+        // Le PER et le rendement du bulletin sont à jour et couvrent toute la
+        // cote ; ceux extraits d'un rapport datent de sa publication.
+        if ($valuation !== null) {
+            $fundamentals = $fundamentals ?? ['roe_percent' => null, 'revenue_growth_percent' => null, 'net_margin_percent' => null];
+            $fundamentals['pe_ratio'] = $valuation['per'] ?? ($fundamentals['pe_ratio'] ?? null);
+            $fundamentals['dividend_yield_percent'] = $valuation['yield'] ?? ($fundamentals['dividend_yield_percent'] ?? null);
+        }
 
         return [
             'fundamental' => self::fundamentalSubScore($fundamentals),
             'technical' => $signal['score'] !== null ? self::clamp(($signal['score'] + 2) / 4 * 100) : null,
-            'momentum' => $periodPerformance !== null ? self::clamp(($periodPerformance + 30) / 60 * 100) : null,
+            // Écart avec l'indice : -20 points = 0, +20 points = 100.
+            'momentum' => $totalReturn !== null ? self::clamp(($totalReturn - ($benchmarkReturn ?? 0) + 20) / 40 * 100) : null,
             'liquidity' => self::liquiditySubScore($liquidity),
-            'sector' => ($sectorRank !== null && $sectorSize) ? self::clamp((($sectorSize - $sectorRank + 1) / $sectorSize) * 100) : null,
-            'market' => ($periodPerformance !== null && $benchmarkReturn !== null)
-                ? self::clamp((($periodPerformance - $benchmarkReturn) + 15) / 30 * 100)
-                : null,
+            'sector' => self::sectorValuationSubScore($valuation),
+            'market' => $stability,
         ];
     }
 

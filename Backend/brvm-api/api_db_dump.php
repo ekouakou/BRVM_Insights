@@ -7,7 +7,7 @@
  * puis réimporter facilement (voir RESET_DATABASE.md).
  *
  * Endpoint: api_db_dump.php
- *   GET ?action=download&token=...   Télécharge le dump compressé (.sql.gz),
+ *   GET ?action=download              Télécharge le dump compressé (.sql.gz),
  *                                     streamé directement (pas de fichier
  *                                     temporaire sur le serveur).
  *
@@ -30,6 +30,7 @@
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Auth-Token');
+header('Access-Control-Expose-Headers: Content-Disposition');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);

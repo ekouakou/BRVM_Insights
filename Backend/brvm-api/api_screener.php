@@ -29,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/MarketAnalytics.php';
 AuthGuard::requireAuth();
 
 class ScreenerAPI {
@@ -95,34 +96,11 @@ class ScreenerAPI {
         ";
         $rows = $this->crud->executeCustomQuery($sql) ?: [];
 
-        $liquidityByCompany = $this->getLiquidityByCompany();
+        $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
 
-        // 2. Performance sur la période choisie (premier vs dernier cours de
-        // clôture de la plage), pour le classement au sein du secteur.
-        $perfSql = "
-            SELECT company_id, trading_date, close_price
-            FROM stock_quotes
-            WHERE trading_date >= ? AND trading_date <= ?
-            ORDER BY company_id ASC, trading_date ASC
-        ";
-        $perfRows = $this->crud->executeCustomQuery($perfSql, [$startDate, $endDate]) ?: [];
-
-        $firstClose = [];
-        $lastClose = [];
-        foreach ($perfRows as $row) {
-            $cid = (int) $row['company_id'];
-            if (!isset($firstClose[$cid])) {
-                $firstClose[$cid] = (float) $row['close_price'];
-            }
-            $lastClose[$cid] = (float) $row['close_price'];
-        }
-
-        $performanceByCompany = [];
-        foreach ($firstClose as $cid => $first) {
-            if ($first > 0) {
-                $performanceByCompany[$cid] = round((($lastClose[$cid] - $first) / $first) * 100, 2);
-            }
-        }
+        // 2. Performance sur la période, dividendes nets inclus.
+        $performance = (new MarketAnalytics($this->crud))->performance($startDate, $endDate);
+        $performanceByCompany = array_map(function ($p) { return $p['total']; }, $performance);
 
         // Classement au sein du secteur, par performance sur la période —
         // une entreprise sans performance calculable sur la période (pas de
@@ -182,6 +160,7 @@ class ScreenerAPI {
                 'label' => $signal['label'],
                 'liquidity' => $liquidity,
                 'period_performance_percent' => $performanceByCompany[$cid] ?? null,
+                'price_performance_percent' => $performance[$cid]['price'] ?? null,
                 'sector_rank' => $sectorRankByCompany[$cid] ?? null,
                 'sector_size' => $sectorSizeByCompany[$cid] ?? null,
             ];
@@ -282,52 +261,6 @@ class ScreenerAPI {
         }
     }
 
-    /**
-     * Classement de liquidité par entreprise — copie de
-     * api_signals.php::getLiquidityByCompany() (mêmes seuils que
-     * api_quotes.php::getLiquidity()).
-     */
-    private function getLiquidityByCompany() {
-        $days = 30;
-        $endDate = date('Y-m-d');
-
-        $sql = "
-            SELECT
-                c.id AS company_id,
-                AVG(sq.volume) AS avg_volume,
-                SUM(CASE WHEN sq.volume = 0 OR sq.volume IS NULL THEN 1 ELSE 0 END) AS zero_volume_days,
-                COUNT(*) AS total_days
-            FROM stock_quotes sq
-            INNER JOIN companies c ON c.id = sq.company_id
-            WHERE sq.trading_date >= DATE_SUB(?, INTERVAL ? DAY)
-            AND sq.trading_date <= ?
-            AND c.active = 1
-            GROUP BY c.id
-        ";
-        $rows = $this->crud->executeCustomQuery($sql, [$endDate, $days, $endDate]) ?: [];
-
-        $result = [];
-        foreach ($rows as $row) {
-            $avgVolume = (float) $row['avg_volume'];
-            $totalDays = (int) $row['total_days'];
-            $zeroDays = (int) $row['zero_volume_days'];
-            $zeroRatio = $totalDays > 0 ? $zeroDays / $totalDays : 0;
-
-            if ($zeroRatio > 0.3) {
-                $label = 'Illiquide';
-            } elseif ($avgVolume < 200) {
-                $label = 'Faible';
-            } elseif ($avgVolume < 2000) {
-                $label = 'Moyenne';
-            } else {
-                $label = 'Élevée';
-            }
-
-            $result[(int) $row['company_id']] = $label;
-        }
-
-        return $result;
-    }
 }
 
 // Exécution

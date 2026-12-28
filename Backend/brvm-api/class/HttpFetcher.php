@@ -54,7 +54,11 @@ class HttpFetcher {
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => false,
             CURLOPT_USERAGENT => $this->userAgent,
-            CURLOPT_TIMEOUT => max($this->timeout, 60),
+            // brvm.org sert souvent moins de 100 Ko/s : une limite de 60 s coupait
+            // les gros rapports annuels. On n'abandonne que si ça n'avance plus.
+            CURLOPT_TIMEOUT => max($this->timeout, 900),
+            CURLOPT_LOW_SPEED_LIMIT => 500,
+            CURLOPT_LOW_SPEED_TIME => 60,
             CURLOPT_CONNECTTIMEOUT => 10,
         ]);
 

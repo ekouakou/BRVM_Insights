@@ -108,29 +108,46 @@ class DataQualityAPI {
         $days = (int)($input['days'] ?? 7);
         $threshold = (float)($input['threshold'] ?? 15); // % entre deux relevés consécutifs
 
-        $sql = "
-            SELECT
-                c.symbol, c.name,
-                prev.quote_datetime AS previous_datetime, prev.price AS previous_price,
-                iq.quote_datetime, iq.price,
-                ROUND((iq.price - prev.price) / prev.price * 100, 2) AS jump_percent
-            FROM intraday_quotes iq
-            INNER JOIN companies c ON c.id = iq.company_id
-            INNER JOIN intraday_quotes prev ON prev.company_id = iq.company_id
-                AND prev.quote_datetime = (
-                    SELECT MAX(iq2.quote_datetime)
-                    FROM intraday_quotes iq2
-                    WHERE iq2.company_id = iq.company_id
-                    AND iq2.quote_datetime < iq.quote_datetime
-                    AND DATE(iq2.quote_datetime) = DATE(iq.quote_datetime)
-                )
-            WHERE iq.quote_datetime >= DATE_SUB(NOW(), INTERVAL ? DAY)
-            AND prev.price > 0
-            HAVING ABS(jump_percent) > ?
-            ORDER BY iq.quote_datetime DESC
-        ";
+        // Relevés lus une seule fois, dans l'ordre, puis comparés deux à deux ici.
+        // L'ancienne requête recherchait le relevé précédent par une sous-requête
+        // pour chaque ligne : 14 secondes sur une semaine de relevés.
+        $quotes = $this->crud->executeCustomQuery(
+            "SELECT iq.company_id, c.symbol, c.name, iq.quote_datetime, iq.price
+             FROM intraday_quotes iq
+             INNER JOIN companies c ON c.id = iq.company_id
+             WHERE iq.quote_datetime >= DATE_SUB(NOW(), INTERVAL ? DAY)
+             ORDER BY iq.company_id, iq.quote_datetime",
+            [$days]
+        ) ?: [];
 
-        $rows = $this->crud->executeCustomQuery($sql, [$days, $threshold]) ?: [];
+        $rows = [];
+        $previous = null;
+        foreach ($quotes as $quote) {
+            // Le relevé précédent doit être de la même société et de la même séance.
+            if ($previous !== null
+                && $previous['company_id'] === $quote['company_id']
+                && substr($previous['quote_datetime'], 0, 10) === substr($quote['quote_datetime'], 0, 10)
+                && $previous['quote_datetime'] < $quote['quote_datetime']
+                && (float) $previous['price'] > 0
+            ) {
+                $jump = round(((float) $quote['price'] - (float) $previous['price']) / (float) $previous['price'] * 100, 2);
+                if (abs($jump) > $threshold) {
+                    $rows[] = [
+                        'symbol' => $quote['symbol'],
+                        'name' => $quote['name'],
+                        'previous_datetime' => $previous['quote_datetime'],
+                        'previous_price' => $previous['price'],
+                        'quote_datetime' => $quote['quote_datetime'],
+                        'price' => $quote['price'],
+                        'jump_percent' => number_format($jump, 2, '.', ''),
+                    ];
+                }
+            }
+            $previous = $quote;
+        }
+        usort($rows, function ($a, $b) {
+            return strcmp($b['quote_datetime'], $a['quote_datetime']);
+        });
 
         return [
             'success' => true,

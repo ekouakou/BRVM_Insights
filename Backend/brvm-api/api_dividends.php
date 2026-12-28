@@ -34,6 +34,25 @@ require_once 'class/AuthGuard.php';
 AuthGuard::requireAuth();
 
 class DividendsAPI {
+    /**
+     * Dividendes par action, nets et ajustés des divisions : ceux que le
+     * bulletin donne comme payés, complétés par les annonces extraites des
+     * bulletins (paiements à venir) absentes de la première source.
+     */
+    private const SOURCE = "(
+        SELECT company_id, payment_date AS event_date, net_amount AS amount, 'FCFA' AS currency, NULL AS description
+        FROM company_dividends
+        UNION ALL
+        SELECT a.company_id, a.event_date,
+               MAX(a.amount) / COALESCE((SELECT EXP(SUM(LN(s.ratio))) FROM stock_splits s WHERE s.company_id = a.company_id AND s.effective_date > a.event_date), 1),
+               'FCFA', MIN(a.description)
+        FROM market_bulletin_corporate_actions a
+        WHERE a.action_type = 'dividende' AND a.company_id IS NOT NULL AND a.amount IS NOT NULL AND a.event_date IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM company_dividends d WHERE d.company_id = a.company_id
+                          AND ABS(DATEDIFF(d.payment_date, a.event_date)) <= 15)
+        GROUP BY a.company_id, a.event_date
+    )";
+
     private $crud;
 
     public function __construct() {
@@ -210,12 +229,8 @@ class DividendsAPI {
 
         $rows = $this->crud->executeCustomQuery(
             "SELECT d.event_date, d.amount, d.currency, d.description
-             FROM (SELECT company_id, event_date, amount, currency, MIN(description) AS description
-                   FROM market_bulletin_corporate_actions
-                   WHERE action_type = 'dividende' AND company_id = ?
-                     AND amount IS NOT NULL AND event_date IS NOT NULL
-                     AND event_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
-                   GROUP BY company_id, event_date, amount, currency) d
+             FROM " . self::SOURCE . " d
+             WHERE d.company_id = ? AND d.event_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
              ORDER BY d.event_date",
             [$companyId, $months]
         ) ?: [];
@@ -275,13 +290,9 @@ class DividendsAPI {
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $rows = $this->crud->executeCustomQuery(
             "SELECT d.company_id, c.symbol, c.name, d.event_date, d.amount, d.description
-             FROM (SELECT company_id, event_date, amount, MIN(description) AS description
-                   FROM market_bulletin_corporate_actions
-                   WHERE action_type = 'dividende' AND company_id IN ($placeholders)
-                     AND amount IS NOT NULL AND event_date IS NOT NULL
-                     AND event_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
-                   GROUP BY company_id, event_date, amount) d
+             FROM " . self::SOURCE . " d
              JOIN companies c ON c.id = d.company_id
+             WHERE d.company_id IN ($placeholders) AND d.event_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
              ORDER BY d.company_id, d.event_date",
             array_merge($ids, [$months])
         ) ?: [];
@@ -362,13 +373,9 @@ class DividendsAPI {
     private function dividendRows($months) {
         return $this->crud->executeCustomQuery(
             "SELECT d.company_id, c.symbol, c.name, d.event_date, d.amount, d.currency, d.description
-             FROM (SELECT company_id, event_date, amount, currency, MIN(description) AS description
-                   FROM market_bulletin_corporate_actions
-                   WHERE action_type = 'dividende' AND company_id IS NOT NULL
-                     AND amount IS NOT NULL AND event_date IS NOT NULL
-                     AND event_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
-                   GROUP BY company_id, event_date, amount, currency) d
+             FROM " . self::SOURCE . " d
              JOIN companies c ON c.id = d.company_id
+             WHERE d.event_date >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
              ORDER BY d.event_date",
             [$months]
         ) ?: [];
@@ -395,8 +402,7 @@ class DividendsAPI {
             "SELECT COUNT(DISTINCT CONCAT(company_id,'|',event_date,'|',amount)) AS distinct_payments,
                     COUNT(DISTINCT company_id) AS companies,
                     MIN(event_date) AS first_date, MAX(event_date) AS last_date
-             FROM market_bulletin_corporate_actions
-             WHERE action_type = 'dividende' AND company_id IS NOT NULL AND amount IS NOT NULL"
+             FROM " . self::SOURCE . " d"
         );
         $bulletins = $this->crud->executeCustomQuery(
             "SELECT COUNT(*) AS n FROM market_bulletin_contents WHERE corporate_actions_status = 'success'"

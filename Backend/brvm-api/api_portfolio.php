@@ -38,6 +38,8 @@ require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/CompositeScoreCalculator.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/MarketAnalytics.php';
+require_once 'class/PortfolioPerformance.php';
 AuthGuard::requireAuth();
 require_once 'class/AiClientInterface.php';
 require_once 'class/AiChatClientInterface.php';
@@ -92,6 +94,9 @@ class PortfolioAPI {
             switch ($action) {
                 case 'team':
                     return $this->team($input);
+
+                case 'performance':
+                    return $this->performance($input);
 
                 case 'suggestions':
                     return $this->suggestions($input);
@@ -154,6 +159,43 @@ class PortfolioAPI {
                 'message' => $e->getMessage()
             ];
         }
+    }
+
+    /** Performance nette des positions achetées (voir class/PortfolioPerformance.php). */
+    private function performance($input) {
+        $rows = $this->crud->executeCustomQuery("
+            SELECT h.company_id, c.symbol, c.name, h.quantity, h.average_purchase_price, h.purchase_date, sq.close_price
+            FROM portfolio_holdings h
+            INNER JOIN companies c ON c.id = h.company_id
+            LEFT JOIN stock_quotes sq ON sq.company_id = h.company_id
+                AND sq.trading_date = (SELECT MAX(trading_date) FROM stock_quotes WHERE company_id = h.company_id)
+            WHERE h.admin_user_id = ? AND h.status = 'achete'
+            ORDER BY c.symbol", [$this->requireUserId()]) ?: [];
+        $positions = array_map(function ($r) {
+            return [
+                'company_id' => (int) $r['company_id'],
+                'symbol' => $r['symbol'],
+                'name' => $r['name'],
+                'quantity' => (float) $r['quantity'],
+                'price' => (float) $r['average_purchase_price'],
+                'date' => $r['purchase_date'],
+                'close' => $r['close_price'] !== null ? (float) $r['close_price'] : null,
+            ];
+        }, $rows);
+
+        $analytics = new MarketAnalytics($this->crud);
+        $today = date('Y-m-d');
+        $options = [
+            'fee_percent' => max(0, min(10, (float) ($input['fee_percent'] ?? 1.2))),
+            'capital_gain_tax_percent' => max(0, min(50, (float) ($input['capital_gain_tax_percent'] ?? 0))),
+        ];
+        $result = PortfolioPerformance::compute(
+            $positions,
+            $analytics->dividends('1900-01-01', $today),
+            $analytics->indexSeries('BRVM-COMPOSITE-TOTAL-RETURN', '1900-01-01', $today),
+            $options
+        );
+        return ['success' => true, 'data' => $result + ['assumptions' => $options]];
     }
 
     private function requireUserId(): int {
@@ -372,32 +414,13 @@ class PortfolioAPI {
         $endDate = date('Y-m-d');
 
         $companyIds = array_map(fn($r) => (int) $r['company_id'], $rows);
-        $liquidityByCompany = $this->getLiquidityByCompany();
-        $performanceByCompany = $this->getPerformanceByCompany($companyIds, $startDate, $endDate);
+        $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
+        $analytics = new MarketAnalytics($this->crud);
+        $performance = $analytics->performance($startDate, $endDate);
+        $benchmarkReturn = $analytics->benchmark($startDate, $endDate)['percent'] ?? null;
+        $valuations = $analytics->officialValuation();
+        $stability = $analytics->stabilityScores();
         $fundamentalsByCompany = $this->getFundamentalsByCompany();
-        $benchmarkReturn = $this->getBenchmarkReturn($startDate, $endDate);
-
-        // Rang sectoriel AU SEIN DE L'ÉQUIPE (pas du marché entier) : la
-        // question ici est la diversification de MON équipe, pas le
-        // classement absolu du titre sur toute la cote.
-        $bySector = [];
-        foreach ($rows as $row) {
-            $cid = (int) $row['company_id'];
-            if (isset($performanceByCompany[$cid])) {
-                $bySector[$row['sector_id']][] = ['company_id' => $cid, 'performance' => $performanceByCompany[$cid]];
-            }
-        }
-        $sectorRankByCompany = [];
-        $sectorSizeByCompany = [];
-        foreach ($bySector as $members) {
-            usort($members, fn($a, $b) => $b['performance'] <=> $a['performance']);
-            $rank = 1;
-            foreach ($members as $m) {
-                $sectorRankByCompany[$m['company_id']] = $rank;
-                $sectorSizeByCompany[$m['company_id']] = count($members);
-                $rank++;
-            }
-        }
 
         $holdings = [];
         $lines = [
@@ -412,17 +435,15 @@ class PortfolioAPI {
             $cid = (int) $row['company_id'];
             $liquidity = $liquidityByCompany[$cid] ?? null;
             $fundamentals = $fundamentalsByCompany[$cid] ?? null;
-            $periodPerformance = $performanceByCompany[$cid] ?? null;
 
             $subScores = CompositeScoreCalculator::computeSubScores(
-                $row, $fundamentals, $liquidity, $periodPerformance,
-                $sectorRankByCompany[$cid] ?? null, $sectorSizeByCompany[$cid] ?? null,
-                $benchmarkReturn
+                $row, $fundamentals, $liquidity, $performance[$cid]['total'] ?? null, $benchmarkReturn,
+                $valuations[$cid] ?? null, $stability[$cid] ?? null
             );
             $weighted = CompositeScoreCalculator::weightedScore($subScores);
 
             $role = $this->classifyRole($row['role_override'], $subScores);
-            $rolePartial = $subScores['fundamental'] === null;
+            $rolePartial = $fundamentals === null; // aucun rapport analysé : PER et rendement seuls
 
             $closePrice = $row['close_price'] !== null ? (float) $row['close_price'] : null;
             $positionValue = $row['status'] === 'achete'
@@ -467,8 +488,8 @@ class PortfolioAPI {
             if ($row['sector'] !== null) {
                 $valueBySector[$row['sector']] = ($valueBySector[$row['sector']] ?? 0) + $positionValue;
             }
-            if ($fundamentals !== null && $fundamentals['dividend_yield_percent'] !== null
-                && $fundamentals['dividend_yield_percent'] >= self::DIVIDEND_DEPENDENCY_MIN_YIELD) {
+            $dividendYield = $valuations[$cid]['yield'] ?? ($fundamentals['dividend_yield_percent'] ?? null);
+            if ($dividendYield !== null && $dividendYield >= self::DIVIDEND_DEPENDENCY_MIN_YIELD) {
                 $dividendHeavyValue += $positionValue;
             }
         }
@@ -522,8 +543,7 @@ class PortfolioAPI {
             && ($subScores['momentum'] === null || $subScores['momentum'] < 60)) {
             return 'defense';
         }
-        if (($subScores['momentum'] !== null && $subScores['momentum'] >= 65)
-            || ($subScores['market'] !== null && $subScores['market'] >= 65)) {
+        if ($subScores['momentum'] !== null && $subScores['momentum'] >= 65) {
             return 'attaque';
         }
         return 'milieu';
@@ -669,29 +689,13 @@ class PortfolioAPI {
         $rows = $this->crud->executeCustomQuery($sql) ?: [];
 
         $companyIds = array_map(fn($r) => (int) $r['company_id'], $rows);
-        $liquidityByCompany = $this->getLiquidityByCompany();
-        $performanceByCompany = $this->getPerformanceByCompany($companyIds, $startDate, $endDate);
+        $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
+        $analytics = new MarketAnalytics($this->crud);
+        $performance = $analytics->performance($startDate, $endDate);
+        $benchmarkReturn = $analytics->benchmark($startDate, $endDate)['percent'] ?? null;
+        $valuations = $analytics->officialValuation();
+        $stability = $analytics->stabilityScores();
         $fundamentalsByCompany = $this->getFundamentalsByCompany();
-        $benchmarkReturn = $this->getBenchmarkReturn($startDate, $endDate);
-
-        $bySector = [];
-        foreach ($rows as $row) {
-            $cid = (int) $row['company_id'];
-            if (isset($performanceByCompany[$cid])) {
-                $bySector[$row['sector_id']][] = ['company_id' => $cid, 'performance' => $performanceByCompany[$cid]];
-            }
-        }
-        $sectorRankByCompany = [];
-        $sectorSizeByCompany = [];
-        foreach ($bySector as $members) {
-            usort($members, fn($a, $b) => $b['performance'] <=> $a['performance']);
-            $rank = 1;
-            foreach ($members as $m) {
-                $sectorRankByCompany[$m['company_id']] = $rank;
-                $sectorSizeByCompany[$m['company_id']] = count($members);
-                $rank++;
-            }
-        }
 
         $pools = ['defense' => [], 'milieu' => [], 'attaque' => []];
         foreach ($rows as $row) {
@@ -701,9 +705,8 @@ class PortfolioAPI {
             $liquidity = $liquidityByCompany[$cid] ?? null;
             $subScores = CompositeScoreCalculator::computeSubScores(
                 $row, $fundamentalsByCompany[$cid] ?? null, $liquidity,
-                $performanceByCompany[$cid] ?? null,
-                $sectorRankByCompany[$cid] ?? null, $sectorSizeByCompany[$cid] ?? null,
-                $benchmarkReturn
+                $performance[$cid]['total'] ?? null, $benchmarkReturn,
+                $valuations[$cid] ?? null, $stability[$cid] ?? null
             );
             $weighted = CompositeScoreCalculator::weightedScore($subScores);
             $role = $this->classifyRole(null, $subScores);
@@ -1226,21 +1229,17 @@ PROMPT;
     private function buildRoleRule(string $role, array $s): string {
         $f = $s['fundamental'] !== null ? round($s['fundamental']) : null;
         $m = $s['momentum'] !== null ? round($s['momentum']) : null;
-        $mk = $s['market'] !== null ? round($s['market']) : null;
 
         if ($role === 'defense') {
             $momPart = $m !== null ? "momentum modéré ($m < 60)" : "momentum indisponible";
-            return "Classé en Défense : fondamental $f ≥ 60 (stabilité/rendement démontrés par le rapport financier) et $momPart — le profil type du titre qui tient sans chercher le mouvement.";
+            return "Classé en Défense : fondamental $f ≥ 60 (valorisation, rendement et rentabilité) et $momPart — le profil type du titre qui tient sans chercher le mouvement.";
         }
         if ($role === 'attaque') {
-            $triggers = [];
-            if ($m !== null && $m >= 65) $triggers[] = "momentum $m ≥ 65 (dynamique de cours récente)";
-            if ($mk !== null && $mk >= 65) $triggers[] = "surperformance vs BRVM-COMPOSITE $mk ≥ 65 (monte plus vite que le marché)";
-            return "Classé en Attaque : " . implode(' et ', $triggers) . " — le profil du titre qui cherche la croissance, avec le risque de mouvement qui va avec.";
+            return "Classé en Attaque : momentum $m ≥ 65 (le titre fait nettement mieux que l'indice sur la période) — le profil du titre qui cherche la croissance, avec le risque de mouvement qui va avec.";
         }
         $fPart = $f !== null ? "fondamental $f" : "fondamental indisponible";
         $mPart = $m !== null ? "momentum $m" : "momentum indisponible";
-        return "Classé en Milieu : profil intermédiaire ($fPart, $mPart) — ne remplit ni les critères Défense (fondamental ≥ 60 avec momentum < 60) ni les critères Attaque (momentum ou surperformance ≥ 65).";
+        return "Classé en Milieu : profil intermédiaire ($fPart, $mPart) — ne remplit ni les critères Défense (fondamental ≥ 60 avec momentum < 60) ni les critères Attaque (momentum ≥ 65).";
     }
 
     /**
@@ -1254,8 +1253,8 @@ PROMPT;
             'technical' => 'technique',
             'momentum' => 'momentum',
             'liquidity' => 'liquidité',
-            'sector' => 'rang sectoriel',
-            'market' => 'surperformance vs marché',
+            'sector' => 'prix face au secteur',
+            'market' => 'stabilité du cours',
         ];
         $available = [];
         foreach ($candidate['sub_scores'] as $key => $value) {
@@ -1273,8 +1272,8 @@ PROMPT;
 
         $roleLabels = ['defense' => 'Défense', 'milieu' => 'Milieu', 'attaque' => 'Attaque'];
         $reason = "Retenu en " . $roleLabels[$role] . " — points forts : " . implode(', ', $parts) . ".";
-        if ($candidate['sub_scores']['fundamental'] === null) {
-            $reason .= " Aucun rapport financier traité : classification sur les seules données de marché.";
+        if (empty($candidate['report_date'])) {
+            $reason .= " Aucun rapport financier traité : note fondée sur le PER, le rendement et les données de marché.";
         } else {
             $reportDate = !empty($candidate['report_date']) ? " du " . $candidate['report_date'] : "";
             $verdict = $candidate['valuation_verdict'] ?? null;
@@ -1690,64 +1689,6 @@ PROMPT;
     }
 
     /**
-     * Performance de cours par entreprise sur la fenêtre (première vs
-     * dernière clôture) — même calcul qu'api_composite_score.php.
-     */
-    private function getPerformanceByCompany(array $companyIds, string $startDate, string $endDate): array {
-        if (empty($companyIds)) return [];
-        $placeholders = implode(',', array_fill(0, count($companyIds), '?'));
-        $sql = "
-            SELECT company_id, trading_date, close_price
-            FROM stock_quotes
-            WHERE company_id IN ($placeholders)
-            AND trading_date >= ? AND trading_date <= ?
-            ORDER BY company_id ASC, trading_date ASC
-        ";
-        $rows = $this->crud->executeCustomQuery($sql, array_merge($companyIds, [$startDate, $endDate])) ?: [];
-
-        $firstClose = [];
-        $lastClose = [];
-        foreach ($rows as $row) {
-            $cid = (int) $row['company_id'];
-            if (!isset($firstClose[$cid])) {
-                $firstClose[$cid] = (float) $row['close_price'];
-            }
-            $lastClose[$cid] = (float) $row['close_price'];
-        }
-        $result = [];
-        foreach ($firstClose as $cid => $first) {
-            if ($first > 0) {
-                $result[$cid] = round((($lastClose[$cid] - $first) / $first) * 100, 2);
-            }
-        }
-        return $result;
-    }
-
-    /**
-     * Rendement net de BRVM-COMPOSITE sur la fenêtre — copie
-     * d'api_composite_score.php::getBenchmarkReturn() (convention de
-     * duplication des petites requêtes).
-     */
-    private function getBenchmarkReturn(string $startDate, string $endDate): ?float {
-        $sql = "
-            SELECT iv.close_value
-            FROM index_values iv
-            INNER JOIN market_indices mi ON mi.id = iv.index_id
-            WHERE mi.code = 'BRVM-COMPOSITE'
-            AND iv.trading_date >= ? AND iv.trading_date <= ?
-            ORDER BY iv.trading_date ASC
-        ";
-        $rows = $this->crud->executeCustomQuery($sql, [$startDate, $endDate]) ?: [];
-        if (count($rows) < 2) return null;
-
-        $first = (float) $rows[0]['close_value'];
-        $last = (float) end($rows)['close_value'];
-        if ($first <= 0) return null;
-
-        return round((($last - $first) / $first) * 100, 2);
-    }
-
-    /**
      * Dernier rapport financier traité avec succès par entreprise — copie
      * d'api_composite_score.php::getFundamentalsByCompany().
      */
@@ -1794,52 +1735,6 @@ PROMPT;
         return is_numeric($value) ? (float) $value : null;
     }
 
-    /**
-     * Classement de liquidité par entreprise — copie
-     * d'api_composite_score.php::getLiquidityByCompany() (mêmes seuils que
-     * api_quotes.php::getLiquidity()).
-     */
-    private function getLiquidityByCompany() {
-        $days = 30;
-        $endDate = date('Y-m-d');
-
-        $sql = "
-            SELECT
-                c.id AS company_id,
-                AVG(sq.volume) AS avg_volume,
-                SUM(CASE WHEN sq.volume = 0 OR sq.volume IS NULL THEN 1 ELSE 0 END) AS zero_volume_days,
-                COUNT(*) AS total_days
-            FROM stock_quotes sq
-            INNER JOIN companies c ON c.id = sq.company_id
-            WHERE sq.trading_date >= DATE_SUB(?, INTERVAL ? DAY)
-            AND sq.trading_date <= ?
-            AND c.active = 1
-            GROUP BY c.id
-        ";
-        $rows = $this->crud->executeCustomQuery($sql, [$endDate, $days, $endDate]) ?: [];
-
-        $result = [];
-        foreach ($rows as $row) {
-            $avgVolume = (float) $row['avg_volume'];
-            $totalDays = (int) $row['total_days'];
-            $zeroDays = (int) $row['zero_volume_days'];
-            $zeroRatio = $totalDays > 0 ? $zeroDays / $totalDays : 0;
-
-            if ($zeroRatio > 0.3) {
-                $label = 'Illiquide';
-            } elseif ($avgVolume < 200) {
-                $label = 'Faible';
-            } elseif ($avgVolume < 2000) {
-                $label = 'Moyenne';
-            } else {
-                $label = 'Élevée';
-            }
-
-            $result[(int) $row['company_id']] = $label;
-        }
-
-        return $result;
-    }
 }
 
 // Exécution

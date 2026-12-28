@@ -249,6 +249,12 @@ class ValuationModelService {
         $marketPrice = $f['market_price'] ?? null;
         $netDebt = $f['net_debt'] ?? 0.0;
 
+        if (in_array($f['sector'] ?? null, ['Banques', 'Assurances'], true)) {
+            return $this->emptyDcf("Non applicable à une banque ou une assurance : la dette y est la matière première de l'activité, pas un financement, et le free cash flow n'a pas de sens. Le modèle de dividendes (DDM) ou le PBR sont plus adaptés.");
+        }
+        if (in_array($f['source_report_type'] ?? null, ['trimestriel', 'semestriel'], true)) {
+            return $this->emptyDcf("Le rapport retenu ne couvre qu'une partie de l'année : son free cash flow ne peut pas servir de base annuelle. Choisis un rapport annuel.");
+        }
         if ($baseFcf === null || $baseFcf <= 0) {
             return $this->emptyDcf("Free cash flow indisponible ou négatif dans le dernier rapport analysé — un DCF ne peut pas partir d'un flux de départ négatif ou inconnu.");
         }

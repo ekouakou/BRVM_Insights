@@ -23,6 +23,16 @@ define('SCRIPT_START_TIME', microtime(true));
 define('LOG_FILE', __DIR__ . '/logs/sync_cron.log');
 define('LOCK_FILE', __DIR__ . '/locks/sync.lock');
 define('MAX_EXECUTION_TIME', 300); // 5 minutes
+// Facteurs externes et actualité : date du dernier relevé complet, et heure du dernier essai.
+define('FACTORS_MARK_FILE', __DIR__ . '/logs/last_market_factors_sync');
+define('FACTORS_ATTEMPT_FILE', __DIR__ . '/logs/last_market_factors_attempt');
+// Actualité : les fils sont relus toutes les 3 heures, et le texte des articles relevé à chaque passage.
+define('NEWS_FEEDS_MARK_FILE', __DIR__ . '/logs/last_news_feeds_sync');
+define('NEWS_FEEDS_INTERVAL', 3 * 3600);
+define('NEWS_CONTENTS_PER_RUN', 40);
+// Pages société de Sika Finance lues à chaque passage : avec 4 sociétés toutes les 10 minutes, chaque société est revue environ toutes les 2 heures.
+define('NEWS_COMPANIES_PER_RUN', 4);
+define('NEWS_COMPANY_CURSOR_FILE', __DIR__ . '/logs/news_company_cursor');
 
 // Créer les répertoires si nécessaire
 @mkdir(dirname(LOG_FILE), 0755, true);
@@ -36,6 +46,8 @@ require_once __DIR__ . '/class/BRVMScraperFixed.php';
 require_once __DIR__ . '/class/BRVMSyncService.php';
 require_once __DIR__ . '/class/TechnicalIndicatorsCalculator.php';
 require_once __DIR__ . '/class/OneSignalNotifier.php';
+require_once __DIR__ . '/class/MarketFactorsScraper.php';
+require_once __DIR__ . '/class/MarketNewsScraper.php';
 
 class BRVMCronSync {
     private $crud;
@@ -200,15 +212,19 @@ class BRVMCronSync {
                 return false;
             }
 
+            // Créer le lock
+            $this->createLock();
+            $this->log("Lock créé");
+
+            // Avant le test d'ouverture : ces sources publient aussi hors séance.
+            $this->syncMarketFactorsOnceADay();
+            $this->syncNews();
+
             // Vérifier si le marché est ouvert
             if (!$this->isMarketOpen()) {
                 $this->log("Marché fermé, pas de synchronisation nécessaire", "INFO");
                 return false;
             }
-
-            // Créer le lock
-            $this->createLock();
-            $this->log("Lock créé");
 
             $overallSuccess = true;
 
@@ -223,6 +239,9 @@ class BRVMCronSync {
                 $today = date('Y-m-d');
                 foreach ($quoteStats['touched_company_ids'] as $companyId) {
                     $this->indicatorsCalculator->computeAndPersist($companyId, $today);
+                }
+                if (!empty($quoteStats['skipped_reason'])) {
+                    $this->log("Cotations non enregistrées : " . $quoteStats['skipped_reason']);
                 }
                 $this->log("Indicateurs techniques recalculés pour " . count($quoteStats['touched_company_ids']) . " entreprise(s)");
             } catch (Exception $e) {
@@ -247,7 +266,9 @@ class BRVMCronSync {
             $this->log("Temps d'exécution total: {$executionTime}s");
 
             // Notification push (best-effort : ne doit jamais faire échouer la synchro)
-            $this->notifySync($quoteStats ?? null, $indexStats ?? null);
+            if (empty($quoteStats['skipped_reason'])) {
+                $this->notifySync($quoteStats ?? null, $indexStats ?? null);
+            }
 
             // Nettoyer les anciennes données si configuré
             $this->cleanOldData();
@@ -271,10 +292,91 @@ class BRVMCronSync {
     }
 
     /**
+     * Relève une fois par jour le dollar, les matières premières, les taux de
+     * la BCEAO et l'actualité des sociétés (environ 1 min 30). Ne fait jamais
+     * échouer la synchro des cours. Après un relevé incomplet, nouvel essai
+     * deux heures plus tard au plus tôt, pour ne pas solliciter une source en
+     * panne à chaque passage du cron.
+     */
+    private function syncMarketFactorsOnceADay() {
+        $today = date('Y-m-d');
+        if (@file_get_contents(FACTORS_MARK_FILE) === $today) {
+            return;
+        }
+        if (file_exists(FACTORS_ATTEMPT_FILE) && time() - filemtime(FACTORS_ATTEMPT_FILE) < 7200) {
+            return;
+        }
+        touch(FACTORS_ATTEMPT_FILE);
+        // Le relevé dure plus longtemps qu'un passage du cron : sans cela, le lock serait jugé obsolète.
+        set_time_limit(MAX_EXECUTION_TIME);
+
+        $this->log("Relevé des facteurs de marché et de l'actualité...");
+        try {
+            $news = new MarketNewsScraper($this->crud);
+            $results = (new MarketFactorsScraper($this->crud))->syncAll() + $news->syncFeeds();
+            $results['pages_societes'] = $news->syncCompanyPages();
+        } catch (Throwable $e) {
+            $this->log("Facteurs de marché : " . $e->getMessage(), "WARNING");
+            return;
+        }
+
+        $complete = true;
+        foreach ($results as $source => $result) {
+            $complete = $complete && $result['ok'];
+            $this->log("Facteurs de marché, $source : " . $result['message'], $result['ok'] ? 'INFO' : 'WARNING');
+        }
+        if ($complete) {
+            file_put_contents(FACTORS_MARK_FILE, $today);
+        }
+    }
+
+    /**
+     * Actualité financière, à chaque passage du cron :
+     *  - les fils d'articles sont relus toutes les 3 heures (deux requêtes),
+     *    pour ne pas manquer un article entre deux relevés quotidiens ;
+     *  - le texte des articles pas encore enregistrés est relevé par petits
+     *    paquets (une requête par seconde), les plus récents d'abord : un
+     *    article peut être retiré du site, on en garde donc une copie.
+     * Un échec ici n'empêche jamais la synchronisation des cotations.
+     */
+    private function syncNews() {
+        try {
+            $news = new MarketNewsScraper($this->crud);
+            if (!file_exists(NEWS_FEEDS_MARK_FILE) || time() - filemtime(NEWS_FEEDS_MARK_FILE) >= NEWS_FEEDS_INTERVAL) {
+                // Marqué avant le relevé : un site en panne n'est pas resollicité à chaque passage.
+                touch(NEWS_FEEDS_MARK_FILE);
+                foreach ($news->syncFeeds() as $source => $result) {
+                    $this->log("Actualité, $source : " . $result['message'], $result['ok'] ? 'INFO' : 'WARNING');
+                }
+            }
+            // Pages de chaque société (actualités et communiqués) : quelques sociétés par passage, à tour de rôle.
+            $symbols = $news->companySymbols();
+            if ($symbols) {
+                $cursor = file_exists(NEWS_COMPANY_CURSOR_FILE) ? (int) file_get_contents(NEWS_COMPANY_CURSOR_FILE) : 0;
+                $cursor = $cursor >= count($symbols) ? 0 : $cursor;
+                $batch = array_slice($symbols, $cursor, NEWS_COMPANIES_PER_RUN);
+                file_put_contents(NEWS_COMPANY_CURSOR_FILE, (string) ($cursor + count($batch)));
+                set_time_limit(MAX_EXECUTION_TIME);
+                $pages = $news->syncCompanyPages($batch);
+                if ($pages['count'] > 0 || !$pages['ok']) {
+                    $this->log('Actualité, pages des sociétés (' . implode(', ', $batch) . ') : ' . $pages['message'], $pages['ok'] ? 'INFO' : 'WARNING');
+                }
+            }
+            set_time_limit(MAX_EXECUTION_TIME);
+            $contents = $news->syncArticleContents(NEWS_CONTENTS_PER_RUN);
+            if ($contents['count'] > 0 || !$contents['ok']) {
+                $this->log("Actualité, texte des articles : " . $contents['message'], $contents['ok'] ? 'INFO' : 'WARNING');
+            }
+        } catch (Throwable $e) {
+            $this->log("Actualité : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
      * Nettoie les anciennes données
      */
     private function cleanOldData() {
-        $retentionDays = (int)($this->config['data_retention_days'] ?? 730);
+        $retentionDays = (int)($this->config['data_retention_days'] ?? 3650);
         
         if ($retentionDays <= 0) {
             return; // Pas de nettoyage

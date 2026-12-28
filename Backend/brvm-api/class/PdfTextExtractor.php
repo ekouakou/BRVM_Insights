@@ -18,6 +18,8 @@
 class PdfTextExtractor {
     // Au-dessous, un texte natif est traité comme absent (voir extractNativeText).
     const MIN_NATIVE_TEXT_CHARS = 150;
+    // Au-dessous, une page est considérée comme scannée (numéro de page, tampon...).
+    const MIN_PAGE_CHARS = 50;
 
     private $pdftotextPath;
     private $pdftoppmPath;
@@ -57,7 +59,11 @@ class PdfTextExtractor {
         if ($this->isAvailable()) {
             $native = $this->extractNativeText($pdfPath);
             if ($native['success']) {
-                return array_merge($native, ['method' => 'text']);
+                $completed = $this->readScannedPages($pdfPath, $native['pages']);
+                unset($native['pages']);
+                return $completed !== null
+                    ? ['success' => true, 'text' => $completed, 'error' => null, 'method' => 'ocr']
+                    : array_merge($native, ['method' => 'text']);
             }
         } else {
             $native = ['error' => "pdftotext introuvable (installer poppler: brew install poppler)"];
@@ -97,6 +103,8 @@ class PdfTextExtractor {
 
         $text = file_get_contents($tmpTxt);
         @unlink($tmpTxt);
+        $pages = explode("\f", $text);
+        array_pop($pages); // pdftotext termine chaque page par un \f
 
         // pdftotext insère un saut de page (\f) même quand une page ne contient
         // aucun texte (cas des PDF scannés) : un résultat composé uniquement de
@@ -114,7 +122,37 @@ class PdfTextExtractor {
             return ['success' => false, 'text' => null, 'error' => "Aucun texte natif exploitable (PDF probablement scanné/image, ou page de garde)"];
         }
 
-        return ['success' => true, 'text' => $text, 'error' => null];
+        return ['success' => true, 'text' => $text, 'error' => null, 'pages' => $pages];
+    }
+
+    /**
+     * Beaucoup de rapports mêlent une page de garde ou un communiqué en texte
+     * et des états financiers scannés : on lit par OCR les seules pages sans
+     * texte et on les remet à leur place. Null si rien n'a été ajouté.
+     */
+    private function readScannedPages($pdfPath, array $pages) {
+        if (!$this->isOcrAvailable()) {
+            return null;
+        }
+        $added = false;
+        foreach ($pages as $i => $page) {
+            if (strlen(preg_replace('/\s+/', '', $page)) >= self::MIN_PAGE_CHARS) {
+                continue;
+            }
+            $tmpDir = sys_get_temp_dir() . '/brvm_ocr_' . uniqid('', true);
+            mkdir($tmpDir, 0755, true);
+            $number = $i + 1;
+            exec(escapeshellcmd($this->pdftoppmPath) . ' -r ' . (int) $this->ocrDpi . " -f $number -l $number -png "
+                . escapeshellarg($pdfPath) . ' ' . escapeshellarg("$tmpDir/page") . ' 2>&1');
+            $image = (glob("$tmpDir/page*.png") ?: [null])[0];
+            $text = $image !== null ? trim((string) $this->ocrImage($image)) : '';
+            $this->cleanupDir($tmpDir);
+            if ($this->isMeaningful($text)) {
+                $pages[$i] = trim($page) === '' ? $text : rtrim($page) . "\n\n" . $text;
+                $added = true;
+            }
+        }
+        return $added ? trim(implode("\n\n", $pages)) : null;
     }
 
     /**
