@@ -18,6 +18,11 @@ export function OperationsTab({ companyId, global }: TabProps & Pick<CompanyDash
           contient que ce qui a été identifié dans les bulletins déjà extraits — l'absence d'une opération ne
           signifie pas qu'elle n'existe pas, voir la page complète pour extraire les bulletins en attente.
         </p>
+        <p>
+          Les dividendes et AG peuvent aussi apparaître dans « Annonces BRVM » (annonces officielles scrapées sur
+          brvm.org) et dans « Événements » (journal libre) — 3 pipelines d'extraction indépendants, qui peuvent
+          afficher une date ou un montant légèrement différent pour le même événement.
+        </p>
       </InfoPanel>
 
       {corporateActionsQuery.isLoading && <LoadingState />}

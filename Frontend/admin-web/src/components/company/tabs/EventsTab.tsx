@@ -16,6 +16,11 @@ export function EventsTab({ companyId, selectedCompany }: Pick<TabProps, 'compan
           et le jugement d'impact (positif/négatif sur le cours) reste toujours le tien, jamais celui de
           l'IA. Avec le temps, ce journal devient un historique interprétable : « que savait-on, et quand ? »
         </p>
+        <p>
+          Pour les dividendes, AG et autres opérations déjà <strong>officielles</strong>, préfère « Annonces
+          BRVM » (annonces de l'émetteur) ou « Opérations sur titres » (extraites des Bulletins Officiels) —
+          plus fiables sur ces catégories précises que la recherche IA libre de cet onglet.
+        </p>
       </InfoPanel>
       <CompanyMarketEvents companyId={companyId} companyName={selectedCompany.name} />
     </div>

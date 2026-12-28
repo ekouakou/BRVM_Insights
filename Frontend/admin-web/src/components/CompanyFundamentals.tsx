@@ -82,6 +82,13 @@ export function CompanyFundamentals({ companyId }: { companyId: number }) {
           quand aucun rapport n'a encore été traité pour un exercice — les deux alimentent exactement les mêmes ratios
           et graphes ci-dessous, et restent modifiables ou supprimables à tout moment.
         </p>
+        <p>
+          <strong>À ne pas confondre avec l'onglet « États financiers ».</strong> Celui-ci recalcule PER, P/B, ROE et
+          marge nette directement depuis le bilan et le compte de résultat structurés — un calcul indépendant qui
+          peut légèrement différer de celui-ci (extrait du texte du rapport par IA). En cas d'écart, l'onglet États
+          financiers fait foi pour le PER officiel BRVM. L'historique de rendement du dividende de l'onglet « Étude »
+          vient lui aussi d'une source distincte (saisie manuelle/IA dédiée au suivi de la politique de distribution).
+        </p>
       </InfoPanel>
 
       {historyQuery.isLoading && <LoadingState label="Chargement de l'historique…" />}

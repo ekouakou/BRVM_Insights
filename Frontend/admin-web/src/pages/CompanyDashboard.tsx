@@ -15,7 +15,6 @@ import { QuotesTab } from '../components/company/tabs/QuotesTab'
 import { RankingTab } from '../components/company/tabs/RankingTab'
 import { ReportsTab } from '../components/company/tabs/ReportsTab'
 import { RiskTab } from '../components/company/tabs/RiskTab'
-import { SectorTab } from '../components/company/tabs/SectorTab'
 import { StudyTab } from '../components/company/tabs/StudyTab'
 import { CompanyFinancialStatements } from '../components/CompanyFinancialStatements'
 import { CompanyFundamentals } from '../components/CompanyFundamentals'
@@ -55,9 +54,7 @@ function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: 
     case 'risque':
       return <RiskTab {...common} risk={data.risk} />
     case 'classement':
-      return <RankingTab {...common} market={data.market} />
-    case 'secteur':
-      return <SectorTab {...common} market={data.market} />
+      return <RankingTab {...common} banner={data.banner} market={data.market} />
     case 'bulletin':
       return <BulletinTab {...common} banner={data.banner} quotes={data.quotes} global={data.global} market={data.market} bulletin={data.bulletin} />
   }

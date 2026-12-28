@@ -3,15 +3,21 @@ import { callApi } from '../../../lib/apiClient'
 import type { LiquidityHistorySeries, MarketBreadthPoint, MissingDaysIssue, PriceJumpIssue, ReconciliationIssue, ScreenerRow, SectorPerformanceSeries } from '../../../lib/types'
 import type { DashboardContext } from './useCompanyDashboard'
 
-/** Onglets « Classement » et « Marché & secteur » : données du marché entier, filtrées sur l'entreprise. */
+/** Onglet « Classement & secteur » : données du marché entier, filtrées sur l'entreprise. */
 export function useMarketData({ companyId, selectedCompany, startDate, endDate, activeTab }: DashboardContext) {
-  // Onglet « Classement » — screener et historique de liquidité, pas de
-  // filtre company_id côté backend (voir Screener.tsx) : on récupère le
-  // classement complet du marché et on retrouve la ligne de l'entreprise
-  // sélectionnée, plutôt que de dupliquer la logique de scoring côté front.
-  // L'onglet « Bulletin » réutilise aussi screenerRow (rang secteur), même
-  // calcul serveur que partout ailleurs plutôt qu'un recalcul côté client.
+  // Screener, historique de liquidité, performance sectorielle, largeur de
+  // marché et contrôles qualité — pas de filtre company_id côté backend pour
+  // le screener/la largeur/la qualité (voir Screener.tsx, MarketHealth.tsx) :
+  // on récupère les données du marché entier et on filtre côté front sur
+  // cette seule entreprise, plutôt que de dupliquer la logique côté client.
+  // L'onglet « Bulletin » réutilise aussi screenerRow (rang secteur) et
+  // companySectorSeries, même calcul serveur que partout ailleurs.
   const showsClassement = activeTab === 'classement' || activeTab === 'globale' || activeTab === 'bulletin'
+  // Largeur de marché et contrôles qualité : pas réutilisés par le
+  // Bulletin, mais l'analyse IA globale les inclut dans son contexte (voir
+  // useGlobalAnalysisData.ts) — flag séparé pour ne pas les déclencher en
+  // plus sur les autres onglets.
+  const showsMarketContext = activeTab === 'classement' || activeTab === 'globale'
 
   const screenerQuery = useQuery({
     queryKey: ['dashboard-screener', startDate, endDate],
@@ -30,45 +36,35 @@ export function useMarketData({ companyId, selectedCompany, startDate, endDate, 
     enabled: !!companyId && startDate <= endDate && showsClassement,
   })
 
-  // Onglet « Marché & secteur » — performance sectorielle, largeur de
-  // marché et contrôles qualité (marché entier, pas de filtre company_id
-  // côté backend, voir MarketHealth.tsx ; on filtre côté front sur cette
-  // seule entreprise).
-  const showsSecteur = activeTab === 'secteur' || activeTab === 'globale'
-  // L'onglet « Bulletin » ne réutilise que companySectorSeries (comparaison
-  // entreprise/secteur), pas la largeur de marché ni les contrôles qualité
-  // — flag séparé pour ne pas déclencher ces requêtes en plus sans besoin.
-  const showsSectorSeries = showsSecteur || activeTab === 'bulletin'
-
   const sectorPerformanceQuery = useQuery({
     queryKey: ['dashboard-sector-performance', startDate, endDate],
     queryFn: () =>
       callApi<SectorPerformanceSeries[]>('api_quotes.php', 'sector_performance', { start_date: startDate, end_date: endDate }),
-    enabled: !!companyId && startDate <= endDate && showsSectorSeries,
+    enabled: !!companyId && startDate <= endDate && showsClassement,
   })
 
   const marketBreadthQuery = useQuery({
     queryKey: ['dashboard-market-breadth', endDate],
     queryFn: () => callApi<MarketBreadthPoint[]>('api_quotes.php', 'market_breadth', { end_date: endDate, days: 30 }),
-    enabled: !!companyId && showsSecteur,
+    enabled: !!companyId && showsMarketContext,
   })
 
   const reconciliationQuery = useQuery({
     queryKey: ['dashboard-data-quality-reconciliation'],
     queryFn: () => callApi<ReconciliationIssue[]>('api_data_quality.php', 'reconciliation', { days: 30 }),
-    enabled: !!companyId && showsSecteur,
+    enabled: !!companyId && showsMarketContext,
   })
 
   const priceJumpsQuery = useQuery({
     queryKey: ['dashboard-data-quality-price-jumps'],
     queryFn: () => callApi<PriceJumpIssue[]>('api_data_quality.php', 'price_jumps', { days: 7 }),
-    enabled: !!companyId && showsSecteur,
+    enabled: !!companyId && showsMarketContext,
   })
 
   const missingDaysQuery = useQuery({
     queryKey: ['dashboard-data-quality-missing-days'],
     queryFn: () => callApi<MissingDaysIssue[]>('api_data_quality.php', 'missing_days', { days: 30 }),
-    enabled: !!companyId && showsSecteur,
+    enabled: !!companyId && showsMarketContext,
   })
 
   return {

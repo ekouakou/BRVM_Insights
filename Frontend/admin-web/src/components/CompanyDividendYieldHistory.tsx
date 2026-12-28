@@ -135,6 +135,11 @@ export function CompanyDividendYieldHistory({ companyId }: { companyId: number }
 
   return (
     <Card title="Politique de rémunération — historique chiffré">
+      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+        Saisi ici à la main ou par recherche IA, exercice par exercice — pour le rendement du dividende{' '}
+        <em>constaté sur le marché aujourd'hui</em>, voir la tuile « Rendement » du bandeau en haut de page
+        (rang inclus) ou l'onglet « Fondamentaux », qui peuvent légèrement différer de l'historique ci-dessous.
+      </p>
       {listQuery.isLoading && <LoadingState />}
       {listQuery.error && <ErrorState message={(listQuery.error as Error).message} />}
 

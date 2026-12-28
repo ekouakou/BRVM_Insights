@@ -18,6 +18,12 @@ export function AnnouncementsTab({ companyId }: Pick<TabProps, 'companyId'>) {
           bulletins de cote. Le rattachement à l'entreprise se fait automatiquement depuis la colonne
           « Société » du site (badge « approx. » quand le rapprochement n'est pas certain).
         </p>
+        <p>
+          <strong>Dividendes et AG peuvent aussi apparaître dans « Opérations sur titres »</strong> (extraits des
+          Bulletins Officiels de la Cote) et dans « Événements » (journal libre) — 3 pipelines d'extraction
+          indépendants, qui peuvent afficher une date ou un montant légèrement différent pour le même événement.
+          En cas d'écart, privilégier l'annonce officielle ci-dessous.
+        </p>
       </InfoPanel>
       <CompanyAnnouncements companyId={companyId} />
     </div>

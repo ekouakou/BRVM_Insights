@@ -13,8 +13,7 @@ export const TABS = [
   { id: 'rapports', label: 'Rapports' },
   { id: 'backtest', label: 'Backtest rapide' },
   { id: 'risque', label: 'Performance & risque' },
-  { id: 'classement', label: 'Classement' },
-  { id: 'secteur', label: 'Marché & secteur' },
+  { id: 'classement', label: 'Classement & secteur' },
   { id: 'bulletin', label: 'Bulletin & export' },
 ] as const
 export type TabId = (typeof TABS)[number]['id']

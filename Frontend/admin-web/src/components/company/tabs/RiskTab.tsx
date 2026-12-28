@@ -35,11 +35,11 @@ export function RiskTab({ companyId, startDate, endDate, risk }: TabProps & Pick
         <p>
           Regroupe les mesures de performance et de risque de la page Statistiques, appliquées à cette seule
           entreprise : <strong>variation totale</strong> (agitation intrajournalière cumulée),{' '}
-          <strong>rendement net / volatilité / ratio rendement-risque</strong> (un ratio élevé signifie un
-          bon rendement pour le niveau de risque pris, pas nécessairement un rendement élevé en absolu),{' '}
-          <strong>force relative</strong> vs BRVM Composite (au-dessus de 0 = l'entreprise surperforme
-          l'indice), et des <strong>métriques de risque avancées</strong> (Sharpe, Sortino, Max Drawdown,
-          VaR/CVaR, bêta).
+          <strong>ratio rendement-risque</strong> (un ratio élevé signifie un bon rendement pour le niveau de
+          risque pris, pas nécessairement un rendement élevé en absolu — le rendement net et la volatilité de
+          la période sont déjà dans le bandeau ci-dessus), <strong>force relative</strong> vs BRVM Composite
+          (au-dessus de 0 = l'entreprise surperforme l'indice), et des{' '}
+          <strong>métriques de risque avancées</strong> (Sharpe, Sortino, Max Drawdown, VaR/CVaR, bêta).
         </p>
       </InfoPanel>
 
@@ -81,10 +81,12 @@ export function RiskTab({ companyId, startDate, endDate, risk }: TabProps & Pick
       {riskAdjusted && (
         <>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <StatTile label="Rendement net" value={pct(riskAdjusted.net_return_percent)} tone={toneFor(riskAdjusted.net_return_percent)} />
-            <StatTile label="Volatilité totale" value={pct(riskAdjusted.total_volatility_percent)} />
             <StatTile label="Ratio rendement/risque" value={fmt(riskAdjusted.risk_adjusted_ratio, 3)} />
           </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Rendement net et volatilité de cette même période : tuiles « Perf. période » et « Volatilité » du
+            bandeau en haut de page.
+          </p>
 
           <ChartAiAnalysis
             chartType="risk_adjusted"
