@@ -42,6 +42,7 @@ const BY_TAB: Record<string, string[]> = {
     'api_technical_indicators.php:get_indicators',
   ],
   etude: [], chat: [], fondamentaux: [], 'etats-financiers': [], flux: [], carnet: [], evenements: [], annonces: [],
+  facteurs: ['api_market_factors.php:company', 'api_market_factors.php:news', 'api_market_factors.php:sector'],
 }
 const PAGE_CALLS = new Set([...ALWAYS, ...Object.values(BY_TAB).flat()])
 

@@ -37,43 +37,18 @@ function handleUnauthorized(): never {
 }
 
 /**
- * URL de consultation directe d'un rapport (ouverture du PDF dans un nouvel
- * onglet). Le token voyage en query param ici, pas en header X-Auth-Token :
- * un lien/onglet de navigateur ne peut pas poser de header custom — voir
- * AuthGuard::extractToken() côté backend pour le repli correspondant.
+ * Chemins des fichiers protégés (PDF, dump SQL, modèles CSV). Aucun token
+ * ici : une URL finit dans l'historique du navigateur, les journaux Apache et
+ * l'en-tête Referer. Ces chemins se consomment via lib/files.ts, qui envoie
+ * le token dans l'en-tête X-Auth-Token comme callApi().
  */
-export function reportDownloadUrl(reportId: number): string {
-  const token = getToken() ?? ''
-  return `${API_BASE_URL}/api_reports.php?action=download&id=${reportId}&token=${encodeURIComponent(token)}`
-}
+export const reportFilePath = (reportId: number) => `api_reports.php?action=download&id=${reportId}`
+export const bulletinFilePath = (bulletinId: number) => `api_bulletins.php?action=download&id=${bulletinId}`
+export const companyDocumentFilePath = (documentId: number) => `api_company_documents.php?action=download&id=${documentId}`
+export const announcementFilePath = (announcementId: number) => `api_issuer_announcements.php?action=download&id=${announcementId}`
 
-/** Même principe que reportDownloadUrl(), pour les Bulletins Officiels de la Cote. */
-export function bulletinDownloadUrl(bulletinId: number): string {
-  const token = getToken() ?? ''
-  return `${API_BASE_URL}/api_bulletins.php?action=download&id=${bulletinId}&token=${encodeURIComponent(token)}`
-}
-
-/** Même principe que reportDownloadUrl(), pour les documents complémentaires uploadés manuellement. */
-export function companyDocumentDownloadUrl(documentId: number): string {
-  const token = getToken() ?? ''
-  return `${API_BASE_URL}/api_company_documents.php?action=download&id=${documentId}&token=${encodeURIComponent(token)}`
-}
-
-/** Même principe, pour les annonces émetteurs & publications BRVM. */
-export function announcementDownloadUrl(announcementId: number): string {
-  const token = getToken() ?? ''
-  return `${API_BASE_URL}/api_issuer_announcements.php?action=download&id=${announcementId}&token=${encodeURIComponent(token)}`
-}
-
-/**
- * URL de téléchargement d'un dump complet de la base (voir
- * RESET_DATABASE.md) — même principe que reportDownloadUrl() (token en
- * query param, requis pour un lien de navigateur classique).
- */
-export function dbDumpDownloadUrl(): string {
-  const token = getToken() ?? ''
-  return `${API_BASE_URL}/api_db_dump.php?action=download&token=${encodeURIComponent(token)}`
-}
+/** Dump complet de la base (voir RESET_DATABASE.md). */
+export const DB_DUMP_PATH = 'api_db_dump.php?action=download'
 
 /**
  * Une réponse non-JSON (page d'erreur HTML) arrive surtout quand MAMP coupe
@@ -94,51 +69,74 @@ async function parseJsonBody(response: Response): Promise<{ success: boolean; da
   }
 }
 
-/**
- * Chaque endpoint PHP suit la même convention : POST JSON {action, ...params}
- * -> {success, data?, message?}. On centralise ça ici, avec le header
- * X-Auth-Token (pas "Authorization", voir class/AuthGuard.php côté backend).
- */
-/**
- * URL de téléchargement du modèle de saisie d'un format d'état financier.
- * Le token voyage en paramètre d'URL : un téléchargement déclenché par le
- * navigateur ne peut pas poser d'en-tête X-Auth-Token (même principe que
- * reportDownloadUrl ci-dessus).
- */
-export function statementTemplateUrl(
+/** Modèle de saisie (CSV) d'un format d'état financier — à télécharger via lib/files.ts. */
+export function statementTemplatePath(
   statementType: string | null,
   rows = 5,
   prefill?: { reportId?: number; companyId?: number; reportIds?: number[] },
 ): string {
-  const token = getToken() ?? ''
   // `rows` = nombre de lignes vierges préparées, une par état à saisir.
-  const parts = [`action=import_template`, `rows=${rows}`, `token=${encodeURIComponent(token)}`]
+  const parts = [`action=import_template`, `rows=${rows}`]
   if (statementType) parts.push(`statement_type=${encodeURIComponent(statementType)}`)
   // Pré-remplissage depuis les analyses IA : le fichier arrive déjà rempli,
   // à vérifier puis réimporter.
   if (prefill?.reportId) parts.push(`prefill_report_id=${prefill.reportId}`)
   if (prefill?.companyId) parts.push(`prefill_company_id=${prefill.companyId}`)
   if (prefill?.reportIds?.length) parts.push(`prefill_report_ids=${prefill.reportIds.join(',')}`)
-  return `${API_BASE_URL}/api_financial_statements.php?${parts.join('&')}`
+  return `api_financial_statements.php?${parts.join('&')}`
 }
 
+function authHeaders(): Record<string, string> {
+  const token = getToken()
+  return token ? { 'X-Auth-Token': token } : {}
+}
+
+/**
+ * Appels simultanés au serveur, au plus. Un écran chargé peut demander 50
+ * réponses d'un coup, et l'export du dossier davantage : envoyées toutes
+ * ensemble, elles saturent un hébergement mutualisé (erreurs 503, délais
+ * dépassés). Les suivantes attendent leur tour, dans l'ordre d'arrivée.
+ */
+export const MAX_CONCURRENT_CALLS = 6
+let running = 0
+const waiting: (() => void)[] = []
+
+async function queued<T>(task: () => Promise<T>): Promise<T> {
+  if (running >= MAX_CONCURRENT_CALLS) await new Promise<void>((resolve) => waiting.push(resolve))
+  running++
+  try {
+    return await task()
+  } finally {
+    running--
+    waiting.shift()?.()
+  }
+}
+
+/**
+ * Chaque endpoint PHP suit la même convention : POST JSON {action, ...params}
+ * -> {success, data?, message?}. On centralise ça ici, avec le header
+ * X-Auth-Token (pas "Authorization", voir class/AuthGuard.php côté backend).
+ */
 export async function callApi<T = unknown>(
   endpoint: string,
   action: string,
   params: Record<string, unknown> = {},
 ): Promise<T> {
-  const token = getToken()
+  const response = await queued(() =>
+    fetch(`${API_BASE_URL}/${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ action, ...params }),
+    }),
+  )
 
-  const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { 'X-Auth-Token': token } : {}),
-    },
-    body: JSON.stringify({ action, ...params }),
-  })
-
-  if (response.status === 401) handleUnauthorized()
+  // Un 401 à la connexion signifie « identifiants invalides », pas « session
+  // expirée » : on laisse passer le message du serveur.
+  const isLogin = endpoint === 'api_auth.php' && action === 'login'
+  if (response.status === 401 && !isLogin) handleUnauthorized()
 
   const body = await parseJsonBody(response)
 
@@ -147,6 +145,35 @@ export async function callApi<T = unknown>(
   }
 
   return body.data as T
+}
+
+/**
+ * Récupère un fichier protégé. `redirect: 'manual'` : sans copie locale, le
+ * serveur redirige vers brvm.org, que fetch ne peut pas suivre (pas de CORS)
+ * — on renvoie alors null et l'appelant ouvre lui-même l'URL source.
+ */
+export async function fetchProtectedFile(path: string): Promise<{ blob: Blob; filename: string | null } | null> {
+  const response = await fetch(`${API_BASE_URL}/${path}`, { headers: authHeaders(), redirect: 'manual' })
+
+  if (response.type === 'opaqueredirect') return null
+  if (response.status === 401) handleUnauthorized()
+
+  // Les erreurs arrivent en JSON {success:false} (parfois en HTTP 200) ou en
+  // texte brut : ne jamais les enregistrer comme si c'était le fichier.
+  const contentType = response.headers.get('Content-Type') ?? ''
+  if (!response.ok || contentType.includes('application/json')) {
+    const text = await response.text()
+    let message = text.length > 0 && text.length < 200 && !text.includes('<') ? text : `Fichier indisponible (HTTP ${response.status})`
+    try {
+      message = (JSON.parse(text) as { message?: string }).message ?? message
+    } catch {
+      // Corps non JSON : le message ci-dessus convient.
+    }
+    throw new ApiError(message, response.status)
+  }
+
+  const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')
+  return { blob: await response.blob(), filename: match?.[1] ?? null }
 }
 
 /**
@@ -160,8 +187,6 @@ export async function uploadFile<T = unknown>(
   file: File,
   params: Record<string, string | number> = {},
 ): Promise<T> {
-  const token = getToken()
-
   const formData = new FormData()
   formData.append('action', action)
   formData.append('file', file)
@@ -169,9 +194,7 @@ export async function uploadFile<T = unknown>(
 
   const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
     method: 'POST',
-    headers: {
-      ...(token ? { 'X-Auth-Token': token } : {}),
-    },
+    headers: authHeaders(),
     body: formData,
   })
 

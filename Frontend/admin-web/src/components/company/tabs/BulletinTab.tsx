@@ -25,8 +25,10 @@ import type jsPDF from 'jspdf'
 import type { CellHookData } from 'jspdf-autotable'
 import { fmt, fmtCompact, todayIso } from '../../../lib/format'
 import { triggerDownload } from '../../../lib/download'
+import { useCompanyKeyFigures } from '../../../lib/useCompanyKeyFigures'
 import { Button, Card, ErrorState, HelpTooltip, InfoPanel, LoadingState, Select, StatTile } from '../../ui'
 import { ACTION_TYPE_LABELS } from '../dashboardFormat'
+import { useProgressiveRows } from '../../useProgressive'
 import type { CompanyDashboardData, TabProps } from '../hooks/useCompanyDashboard'
 
 // Palette du rapport PDF — navy proche du bandeau du Bulletin Officiel de
@@ -163,6 +165,8 @@ export function BulletinTab({
   market,
   bulletin,
 }: TabProps & Pick<CompanyDashboardData, 'banner' | 'quotes' | 'global' | 'market' | 'bulletin'>) {
+  // PER et rendement net officiels du dernier bulletin BRVM : la même source que le carrousel et le bandeau.
+  const official = useCompanyKeyFigures().get(companyId)
   const priceChartRef = useRef<HTMLDivElement>(null)
   const volumeChartRef = useRef<HTMLDivElement>(null)
   const netIncomeChartRef = useRef<HTMLDivElement>(null)
@@ -175,7 +179,7 @@ export function BulletinTab({
   const { fundamentals, fundamentalsQuery, corporateActionsQuery, corporateActions } = global
   const { screenerRow, companySectorSeries } = market
 
-  const ohlcRows = ohlcQuery.data ?? []
+  const ohlcRows = useMemo(() => ohlcQuery.data ?? [], [ohlcQuery.data])
   const priceChartData = ohlcRows.map((p) => ({ date: p.date, close: Number(p.close) }))
   const volumeChartData = ohlcRows.map((p) => ({ date: p.date, volume: Number(p.volume), turnover: p.turnover !== null && p.turnover !== undefined ? Number(p.turnover) : null }))
 
@@ -205,6 +209,10 @@ export function BulletinTab({
     return { best, worst }
   }, [ohlcQuery.data])
 
+  // Tableau des séances, du plus récent au plus ancien, par tranches (l'export PDF et Markdown garde tout).
+  const recentQuotes = useMemo(() => [...ohlcRows].reverse(), [ohlcRows])
+  const quoteRows = useProgressiveRows(recentQuotes, 100)
+
   const marketCap = volumeRow?.shares_outstanding && ohlcRows.length > 0 ? volumeRow.shares_outstanding * Number(ohlcRows[ohlcRows.length - 1].close) : null
   const currentPrice = ohlcRows.length > 0 ? Number(ohlcRows[ohlcRows.length - 1].close) : null
 
@@ -215,6 +223,8 @@ export function BulletinTab({
   // « — » quand le rapport ne fournissait pas la donnée. `estimated` indique
   // laquelle des deux sources est utilisée.
   const perRatio = useMemo(() => {
+    // Le PER officiel du bulletin BRVM d'abord : c'est celui du carrousel et du bandeau.
+    if (official?.per != null) return { value: official.per, estimated: false }
     if (!fundamentals) return null
     if (fundamentals.pe_ratio !== null) return { value: fundamentals.pe_ratio, estimated: false }
     if (currentPrice !== null && fundamentals.net_income !== null && volumeRow?.shares_outstanding) {
@@ -222,7 +232,7 @@ export function BulletinTab({
       if (eps > 0) return { value: currentPrice / eps, estimated: true }
     }
     return null
-  }, [fundamentals, currentPrice, volumeRow])
+  }, [official, fundamentals, currentPrice, volumeRow])
 
   const pbRatio = useMemo(() => {
     if (!fundamentals) return null
@@ -240,13 +250,14 @@ export function BulletinTab({
   }, [fundamentals])
 
   const dividendYield = useMemo(() => {
+    if (official?.yield_percent != null) return { value: official.yield_percent, estimated: false }
     if (!fundamentals) return null
     if (fundamentals.dividend_yield_percent !== null) return { value: fundamentals.dividend_yield_percent, estimated: false }
     if (currentPrice !== null && currentPrice > 0 && dividendPerShare) {
       return { value: (dividendPerShare.value / currentPrice) * 100, estimated: true }
     }
     return null
-  }, [fundamentals, currentPrice, dividendPerShare])
+  }, [official, fundamentals, currentPrice, dividendPerShare])
 
   const roe = useMemo(() => {
     if (!fundamentals) return null
@@ -741,7 +752,7 @@ export function BulletinTab({
             <RatioStat
               label="PER"
               ratio={perRatio}
-              definition="Price Earnings Ratio : cours de l'action ÷ bénéfice net par action. Indique combien d'années de bénéfice actuel représentent le prix payé pour l'action. Un PER élevé peut signifier soit une survalorisation, soit de fortes attentes de croissance future ; un PER bas peut signifier une sous-valorisation ou des doutes sur la pérennité des bénéfices — se compare surtout entre entreprises d'un même secteur. Valeur du rapport financier si fournie ; sinon estimée ici (cours actuel ÷ [bénéfice net ÷ actions en circulation])."
+              definition="Price Earnings Ratio : cours de l'action ÷ bénéfice net par action. Indique combien d'années de bénéfice actuel représentent le prix payé pour l'action. Un PER élevé peut signifier soit une survalorisation, soit de fortes attentes de croissance future ; un PER bas peut signifier une sous-valorisation ou des doutes sur la pérennité des bénéfices — se compare surtout entre entreprises d'un même secteur. PER officiel du dernier bulletin BRVM (le même que dans le carrousel) ; à défaut, valeur du rapport financier, sinon estimée ici (cours actuel ÷ [bénéfice net ÷ actions en circulation])."
             />
             <RatioStat
               label="Price-to-book"
@@ -758,7 +769,7 @@ export function BulletinTab({
               label="Rendement dividende"
               ratio={dividendYield}
               suffix="%"
-              definition="Dividende par action ÷ cours de l'action × 100 — le rendement « cash » immédiat d'une action à son cours actuel, indépendamment de l'évolution future de ce cours."
+              definition="Dividende par action ÷ cours de l'action × 100 — le rendement « cash » immédiat d'une action à son cours actuel, indépendamment de l'évolution future de ce cours. Rendement net officiel du dernier bulletin BRVM (le même que dans le carrousel) ; à défaut, valeur du rapport financier ou estimation."
             />
             <RatioStat
               label="ROE"
@@ -874,7 +885,7 @@ export function BulletinTab({
                 </tr>
               </thead>
               <tbody>
-                {[...ohlcRows].reverse().map((p) => {
+                {quoteRows.visible.map((p) => {
                   const v = p.variation_percent !== null && p.variation_percent !== undefined ? Number(p.variation_percent) : null
                   return (
                     <tr key={p.date} className="border-t border-gray-100 dark:border-gray-800">
@@ -888,6 +899,7 @@ export function BulletinTab({
                 })}
               </tbody>
             </table>
+            {quoteRows.footer}
           </div>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{ohlcRows.length} séance(s) — ordre du plus récent au plus ancien.</p>
         </Card>

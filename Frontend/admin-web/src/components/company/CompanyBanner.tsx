@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { fmt } from '../../lib/format'
+import { keyFigureRank, useCompanyKeyFigures } from '../../lib/useCompanyKeyFigures'
 import { QueryState } from '../QueryState'
 import { Modal } from '../ui'
 import { signalBadgeClass, frDate } from './dashboardFormat'
@@ -18,6 +20,12 @@ export function CompanyBanner({
 }: Omit<TabProps, 'companyId'> & Pick<CompanyDashboardData, 'banner'> & { setActiveTab: (tab: TabId) => void }) {
   const navigate = useNavigate()
   const [showSignalHelp, setShowSignalHelp] = useState(false)
+  // Mêmes chiffres que la carte de la société dans le carrousel : PER et rendement net officiels du bulletin BRVM.
+  const keyFigures = useCompanyKeyFigures()
+  const official = keyFigures.get(selectedCompany.company_id)
+  const perRank = keyFigureRank(keyFigures, selectedCompany.company_id, (f) => f.per, false)
+  const yieldRank = keyFigureRank(keyFigures, selectedCompany.company_id, (f) => f.yield_percent)
+  const officialDate = official?.valuation_date ? ` du ${frDate(official.valuation_date)}` : ''
   const {
     signalQuery,
     dividendRankingQuery,
@@ -44,17 +52,37 @@ export function CompanyBanner({
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
-          {/* Rendement du dividende + rang sur le marché — le détail des
-              versements (graphe + tableau) vit désormais dans Opérations
-              sur titres, voir CorporateActions.tsx onglet "dividendes". */}
-          {dividendStanding ? (
+          {/* PER et rendement : chiffres officiels du bulletin BRVM, identiques à ceux
+              du carrousel. À défaut de rendement officiel, on retombe sur le dernier
+              dividende connu ÷ dernier cours, en le disant. Le détail des versements
+              vit dans Opérations sur titres, onglet « dividendes ». */}
+          {official && official.per !== null && (
+            <BannerStat
+              label="PER"
+              value={fmt(official.per, 1)}
+              rank={perRank?.rank}
+              total={perRank?.total}
+              title={`PER officiel du bulletin BRVM${officialDate} : cours ÷ bénéfice net par action. Rang 1 = le PER le plus bas de la cote.${official.sector_per !== null ? ` PER médian du secteur : ${fmt(official.sector_per)}.` : ''} Le PER de l'onglet Fondamentaux, lui, est figé à la date du rapport analysé.`}
+              onClick={() => setActiveTab('fondamentaux')}
+            />
+          )}
+          {official && official.yield_percent !== null ? (
             <BannerStat
               label="Rendement"
-              value={`${dividendStanding.row.yield_percent}%`}
-              rank={dividendStanding.rank}
-              total={dividendStanding.total}
+              value={`${fmt(official.yield_percent, 1)} %`}
+              rank={yieldRank?.rank}
+              total={yieldRank?.total}
               tone="positive"
-              title={`Dernier dividende : ${dividendStanding.row.last_amount} FCFA par action, versé le ${dividendStanding.row.last_date}. Cliquer pour voir le détail dans Opérations sur titres.`}
+              title={`Rendement net officiel du bulletin BRVM${officialDate}.${dividendStanding ? ` Dernier dividende : ${dividendStanding.row.last_amount} FCFA par action, versé le ${dividendStanding.row.last_date}.` : ''} Cliquer pour voir le détail dans Opérations sur titres.`}
+              onClick={() => navigate(`/corporate-actions?tab=dividendes&symbol=${selectedCompany.symbol}`)}
+            />
+          ) : dividendStanding ? (
+
+            <BannerStat
+              label="Rendement (estimé)"
+              value={`${fmt(dividendStanding.row.yield_percent, 1)} %`}
+              tone="positive"
+              title={`Pas de rendement officiel dans le dernier bulletin BRVM : estimation à partir du dernier dividende connu (${dividendStanding.row.last_amount} FCFA par action, versé le ${dividendStanding.row.last_date}) ÷ dernier cours. Cliquer pour voir le détail dans Opérations sur titres.`}
               onClick={() => navigate(`/corporate-actions?tab=dividendes&symbol=${selectedCompany.symbol}`)}
             />
           ) : (

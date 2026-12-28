@@ -14,7 +14,7 @@ import {
   ReferenceLine,
 } from 'recharts'
 import { callApi } from '../lib/apiClient'
-import { todayIso, daysAgoIso } from '../lib/format'
+import { usePeriod } from '../lib/usePeriod'
 import type { MarketBreadthPoint, MissingDaysIssue, PriceJumpIssue, ReconciliationIssue, SectorPerformanceSeries } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
@@ -34,8 +34,7 @@ function priceJumpKey(p: PriceJumpIssue): string {
 
 export function MarketHealth() {
   const [activeTab, setActiveTab] = useState<'sector' | 'breadth' | 'quality'>('sector')
-  const [startDate, setStartDate] = useState(daysAgoIso(90))
-  const [endDate, setEndDate] = useState(todayIso())
+  const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
 
   const [reconciliationSelected, setReconciliationSelected] = useState<string[]>([])
   const [priceJumpsSelected, setPriceJumpsSelected] = useState<string[]>([])

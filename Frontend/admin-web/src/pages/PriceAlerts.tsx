@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
-import type { Company, PriceAlert, PriceAlertCheckResult } from '../lib/types'
+import { useCompanies } from '../lib/useCompanies'
+import type { PriceAlert, PriceAlertCheckResult } from '../lib/types'
 import { Button, Card, ErrorState, Input, LoadingState, SearchableSelect, Select, Table } from '../components/ui'
 
 type AlertType = 'above' | 'below' | 'change_percent'
@@ -14,10 +15,7 @@ export function PriceAlerts() {
   const [targetPrice, setTargetPrice] = useState('')
   const [targetPercent, setTargetPercent] = useState('')
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   const alertsQuery = useQuery({
     queryKey: ['price-alerts'],
@@ -181,7 +179,10 @@ export function PriceAlerts() {
                     )}
                     <button
                       type="button"
-                      onClick={() => deleteMutation.mutate(a.id)}
+                      disabled={deleteMutation.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Supprimer définitivement l'alerte ${a.symbol} (${alertLabel(a)}) ?`)) deleteMutation.mutate(a.id)
+                      }}
                       className="text-xs text-red-600 underline hover:text-red-700 dark:text-red-400"
                     >
                       Supprimer

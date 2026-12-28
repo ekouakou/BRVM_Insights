@@ -26,11 +26,14 @@ const Screener = lazy(() => import('./pages/Screener').then((m) => ({ default: m
 const Fundamentals = lazy(() => import('./pages/Fundamentals').then((m) => ({ default: m.Fundamentals })))
 const Backtest = lazy(() => import('./pages/Backtest').then((m) => ({ default: m.Backtest })))
 const MarketInsights = lazy(() => import('./pages/MarketInsights').then((m) => ({ default: m.MarketInsights })))
+const MarketFactors = lazy(() => import('./pages/MarketFactors').then((m) => ({ default: m.MarketFactors })))
 const CorporateActions = lazy(() => import('./pages/CorporateActions').then((m) => ({ default: m.CorporateActions })))
 const BondMarket = lazy(() => import('./pages/BondMarket').then((m) => ({ default: m.BondMarket })))
 const Indices = lazy(() => import('./pages/Indices').then((m) => ({ default: m.Indices })))
 const PortfolioTeam = lazy(() => import('./pages/PortfolioTeam').then((m) => ({ default: m.PortfolioTeam })))
 const OcrReports = lazy(() => import('./pages/OcrReports').then((m) => ({ default: m.OcrReports })))
+const DataReliability = lazy(() => import('./pages/DataReliability').then((m) => ({ default: m.DataReliability })))
+const Glossary = lazy(() => import('./pages/Glossary').then((m) => ({ default: m.Glossary })))
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 
 function Protected({ children }: { children: ReactNode }) {
@@ -69,11 +72,14 @@ export default function App() {
         <Route path="/fundamentals" element={<Protected><Fundamentals /></Protected>} />
         <Route path="/backtest" element={<Protected><Backtest /></Protected>} />
         <Route path="/market-insights" element={<Protected><MarketInsights /></Protected>} />
+        <Route path="/market-factors" element={<Protected><MarketFactors /></Protected>} />
         <Route path="/corporate-actions" element={<Protected><CorporateActions /></Protected>} />
         <Route path="/bond-market" element={<Protected><BondMarket /></Protected>} />
         <Route path="/indices" element={<Protected><Indices /></Protected>} />
         <Route path="/my-team" element={<Protected><PortfolioTeam /></Protected>} />
+        <Route path="/data-reliability" element={<Protected><DataReliability /></Protected>} />
         <Route path="/ocr" element={<Protected><OcrReports /></Protected>} />
+        <Route path="/dictionnaire" element={<Protected><Glossary /></Protected>} />
         <Route path="*" element={<Protected><NotFound /></Protected>} />
       </Routes>
     </AuthProvider>

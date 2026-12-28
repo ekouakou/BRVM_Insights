@@ -3,9 +3,10 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { useSearchParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
-import { todayIso, daysAgoIso } from '../lib/format'
+import { useCompanies } from '../lib/useCompanies'
+import { todayIso } from '../lib/format'
+import { usePeriod } from '../lib/usePeriod'
 import type {
-  Company,
   CorporateActionsListResult,
   IndexHistoryPoint,
   LiquidityRankingResult,
@@ -18,6 +19,7 @@ import type {
   StockMetricsListResult,
 } from '../lib/types'
 import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, StatTile, Tabs } from '../components/ui'
+import { useProgressiveRows } from '../components/useProgressive'
 import { DividendCharts } from '../components/DividendCharts'
 import { CompanyDividends } from '../components/CompanyDividends'
 import { CompanyAnnouncements } from '../components/CompanyAnnouncements'
@@ -109,8 +111,9 @@ export function CorporateActions() {
   // par onglet, pour ne pas avoir à re-choisir la même entreprise trois fois.
   const [selectedCompanyId, setSelectedCompanyId] = useState('')
   const [actionType, setActionType] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
+  // Calendrier : échappatoire à la période commune, pour voir tout l'historique et les échéances à venir.
+  const [allDates, setAllDates] = useState(false)
   const [extractingId, setExtractingId] = useState<number | null>(null)
   const [metricsExtractingId, setMetricsExtractingId] = useState<number | null>(null)
   const [metricsAsOfDate, setMetricsAsOfDate] = useState('')
@@ -121,21 +124,13 @@ export function CorporateActions() {
   // mouvement du cours, comparable à l'onglet « Par performance » de
   // VolumeRanking.tsx (même endpoint), mais intégré à cet écran pour ne pas
   // avoir à changer de page.
-  const [perfStartDate, setPerfStartDate] = useState(daysAgoIso(90))
-  const [perfEndDate, setPerfEndDate] = useState(todayIso())
-  const [indexStartDate, setIndexStartDate] = useState(daysAgoIso(90))
-  const [indexEndDate, setIndexEndDate] = useState(todayIso())
   const [selectedIndexCodes, setSelectedIndexCodes] = useState<string[]>([])
-  const [pressureStartDate, setPressureStartDate] = useState(daysAgoIso(90))
-  const [pressureEndDate, setPressureEndDate] = useState(todayIso())
   // Onglet « Comparaison entreprises » : sélection MULTIPLE (contrairement
   // au sélecteur unique partagé par les autres onglets ci-dessus), même
   // pattern que Comparison.tsx (chips groupées par secteur,
   // sélection persistée, couleur stable par entreprise).
   const [comparisonSelected, setComparisonSelected] = usePersistedSelection('brvm_corporate_actions_comparison_selection')
   const { colorFor: comparisonColorFor } = useCompanyColors()
-  const [comparisonStartDate, setComparisonStartDate] = useState(daysAgoIso(90))
-  const [comparisonEndDate, setComparisonEndDate] = useState(todayIso())
   const [comparisonSubTab, setComparisonSubTab] = useState<'liste' | 'dividendes' | 'per' | 'indices' | 'pression'>('liste')
   const [activeTab, setActiveTab] = useState<'liste' | 'dividendes' | 'per' | 'indices' | 'annonces' | 'pression' | 'comparaison'>(
     () =>
@@ -145,10 +140,7 @@ export function CorporateActions() {
         : 'liste',
   )
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   const companyOptions = useMemo(() => {
     return [...(companiesQuery.data ?? [])].sort((a, b) => a.name.localeCompare(b.name))
@@ -198,17 +190,17 @@ export function CorporateActions() {
     setSelectedIndexCodes((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]))
   }
 
-  const indexPeriodEnabled = activeTab === 'indices' && !!indexStartDate && !!indexEndDate && indexStartDate <= indexEndDate
+  const indexPeriodEnabled = activeTab === 'indices' && !!startDate && !!endDate && startDate <= endDate
 
   const indexHistoryQueries = useQueries({
     queries: selectedIndexCodes.map((code) => ({
-      queryKey: ['market-index-history', code, indexStartDate, indexEndDate],
+      queryKey: ['market-index-history', code, startDate, endDate],
       queryFn: () =>
         callApi<IndexHistoryPoint[]>('api_market.php', 'indices', {
           sub_action: 'history',
           code,
-          start_date: indexStartDate,
-          end_date: indexEndDate,
+          start_date: startDate,
+          end_date: endDate,
         }),
       enabled: indexPeriodEnabled,
     })),
@@ -245,25 +237,25 @@ export function CorporateActions() {
   // du tableau de bord entreprise — reproduit ici pour éviter d'avoir à
   // changer de page pour croiser une entreprise avec l'indice.
   const relativeStrengthQuery = useQuery({
-    queryKey: ['corporate-actions-relative-strength', selectedCompanyId, indexStartDate, indexEndDate],
+    queryKey: ['corporate-actions-relative-strength', selectedCompanyId, startDate, endDate],
     queryFn: () =>
       callApi<RelativeStrengthSeries[]>('api_quotes.php', 'relative_strength', {
         company_ids: [Number(selectedCompanyId)],
-        start_date: indexStartDate,
-        end_date: indexEndDate,
+        start_date: startDate,
+        end_date: endDate,
       }),
     enabled: activeTab === 'indices' && !!selectedCompanyId && indexPeriodEnabled,
   })
   const relativeStrengthData = relativeStrengthQuery.data?.[0]?.data ?? []
 
-  const pressurePeriodEnabled = pressureStartDate !== '' && pressureEndDate !== '' && pressureStartDate <= pressureEndDate
+  const pressurePeriodEnabled = startDate !== '' && endDate !== '' && startDate <= endDate
 
   const marketPressureQuery = useQuery({
-    queryKey: ['market-pressure', pressureStartDate, pressureEndDate],
+    queryKey: ['market-pressure', startDate, endDate],
     queryFn: () =>
       callApi<MarketPressureResult>('api_order_book.php', 'market_pressure', {
-        start_date: pressureStartDate,
-        end_date: pressureEndDate,
+        start_date: startDate,
+        end_date: endDate,
       }),
     enabled: activeTab === 'pression' && pressurePeriodEnabled,
   })
@@ -323,11 +315,11 @@ export function CorporateActions() {
   // de liquidité déjà utilisé ailleurs dans l'application
   // (api_order_book.php, action 'ranking'), réutilisé ici tel quel.
   const bidAskRankingQuery = useQuery({
-    queryKey: ['bid-ask-ranking', pressureStartDate, pressureEndDate],
+    queryKey: ['bid-ask-ranking', startDate, endDate],
     queryFn: () =>
       callApi<LiquidityRankingResult>('api_order_book.php', 'ranking', {
-        start_date: pressureStartDate,
-        end_date: pressureEndDate,
+        start_date: startDate,
+        end_date: endDate,
       }),
     enabled: activeTab === 'pression' && pressurePeriodEnabled,
   })
@@ -352,12 +344,12 @@ export function CorporateActions() {
   // client car `snapshots` ne calcule ni net_qty ni dominant par ligne
   // (contrairement à market_pressure qui agrège déjà tout le marché).
   const companyOrderBookQuery = useQuery({
-    queryKey: ['company-order-book-snapshots', selectedCompanyId, pressureStartDate, pressureEndDate],
+    queryKey: ['company-order-book-snapshots', selectedCompanyId, startDate, endDate],
     queryFn: () =>
       callApi<OrderBookSnapshotsResult>('api_order_book.php', 'snapshots', {
         company_id: selectedCompanyId,
-        start_date: pressureStartDate,
-        end_date: pressureEndDate,
+        start_date: startDate,
+        end_date: endDate,
       }),
     enabled: activeTab === 'pression' && !!selectedCompanyId && pressurePeriodEnabled,
   })
@@ -392,7 +384,7 @@ export function CorporateActions() {
   // `comparisonSelected` (plusieurs). Dividendes et Agitation du marché
   // n'ont pas besoin de requête ici : DividendComparisonPanel et
   // LiquidityComparisonPanel s'alimentent eux-mêmes.
-  const comparisonPeriodEnabled = comparisonStartDate !== '' && comparisonEndDate !== '' && comparisonStartDate <= comparisonEndDate
+  const comparisonPeriodEnabled = startDate !== '' && endDate !== '' && startDate <= endDate
   const comparisonActive = activeTab === 'comparaison' && comparisonSelected.length > 0
 
   // Opérations sur titres : l'API ne filtre que sur UN company_id à la
@@ -400,11 +392,11 @@ export function CorporateActions() {
   // sur la sélection multiple (même contournement que le classement PER
   // ci-dessus, qui repose déjà sur cette API sans filtre entreprise).
   const comparisonActionsQuery = useQuery({
-    queryKey: ['corporate-actions-comparison', comparisonStartDate, comparisonEndDate],
+    queryKey: ['corporate-actions-comparison', startDate, endDate],
     queryFn: () =>
       callApi<CorporateActionsListResult>('api_bulletin_corporate_actions.php', 'list', {
-        start_date: comparisonStartDate || undefined,
-        end_date: comparisonEndDate || undefined,
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
       }),
     enabled: comparisonActive && comparisonSubTab === 'liste',
   })
@@ -415,11 +407,11 @@ export function CorporateActions() {
   // PER & rendement net : même contournement — pas de filtre multi-entreprise
   // côté API, filtrage client sur bulletin_stock_metrics non filtré.
   const comparisonMetricsQuery = useQuery({
-    queryKey: ['stock-metrics-comparison', comparisonStartDate, comparisonEndDate],
+    queryKey: ['stock-metrics-comparison', startDate, endDate],
     queryFn: () =>
       callApi<StockMetricsListResult>('api_bulletin_stock_metrics.php', 'list', {
-        start_date: comparisonStartDate || undefined,
-        end_date: comparisonEndDate || undefined,
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
       }),
     enabled: comparisonActive && comparisonSubTab === 'per',
   })
@@ -442,12 +434,12 @@ export function CorporateActions() {
   // la sélection multiple au lieu d'un seul id (voir Comparison.tsx, onglet
   // Statistiques, pour le même usage multi-entreprises de cet endpoint).
   const comparisonRelativeStrengthQuery = useQuery({
-    queryKey: ['corporate-actions-comparison-relative-strength', comparisonSelected, comparisonStartDate, comparisonEndDate],
+    queryKey: ['corporate-actions-comparison-relative-strength', comparisonSelected, startDate, endDate],
     queryFn: () =>
       callApi<RelativeStrengthSeries[]>('api_quotes.php', 'relative_strength', {
         company_ids: comparisonSelected,
-        start_date: comparisonStartDate,
-        end_date: comparisonEndDate,
+        start_date: startDate,
+        end_date: endDate,
       }),
     enabled: comparisonActive && comparisonSubTab === 'indices' && comparisonPeriodEnabled,
   })
@@ -469,8 +461,8 @@ export function CorporateActions() {
   const filters = {
     company_id: selectedCompanyId || undefined,
     action_type: actionType || undefined,
-    start_date: startDate || undefined,
-    end_date: endDate || undefined,
+    start_date: allDates ? undefined : startDate || undefined,
+    end_date: allDates ? undefined : endDate || undefined,
   }
 
   const listQuery = useQuery({
@@ -505,14 +497,14 @@ export function CorporateActions() {
     enabled: activeTab === 'per',
   })
 
-  const perfPeriodEnabled = activeTab === 'per' && !!perfStartDate && !!perfEndDate && perfStartDate <= perfEndDate
+  const perfPeriodEnabled = activeTab === 'per' && !!startDate && !!endDate && startDate <= endDate
 
   const performanceRankingQuery = useQuery({
-    queryKey: ['corporate-actions-performance-ranking', perfStartDate, perfEndDate],
+    queryKey: ['corporate-actions-performance-ranking', startDate, endDate],
     queryFn: () =>
       callApi<PerformanceRankingRow[]>('api_quotes.php', 'performance_ranking', {
-        start_date: perfStartDate,
-        end_date: perfEndDate,
+        start_date: startDate,
+        end_date: endDate,
       }),
     enabled: perfPeriodEnabled,
   })
@@ -592,6 +584,9 @@ export function CorporateActions() {
   const rows = data?.actions ?? []
   const metricsData = metricsQuery.data
   const metricsRows = metricsData?.metrics ?? []
+  // Près de mille opérations : le tableau s'affiche par tranches.
+  const actionRows = useProgressiveRows(rows, 100)
+  const metricRows = useProgressiveRows(metricsRows, 100)
   // Ligne la plus récente pour l'entreprise filtrée (et, si une date de
   // référence est choisie, la plus récente à cette date ou avant) :
   // metricsRows est trié par publish_date décroissant, donc la première
@@ -601,10 +596,9 @@ export function CorporateActions() {
 
   function resetFilters() {
     setActionType('')
-    setStartDate('')
-    setEndDate('')
+    setAllDates(false)
   }
-  const hasActiveFilters = actionType !== '' || startDate !== '' || endDate !== ''
+  const hasActiveFilters = actionType !== '' || allDates
 
   return (
     <div className="flex flex-col gap-6">
@@ -758,11 +752,15 @@ export function CorporateActions() {
           </label>
           <label className="w-40">
             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input type="date" value={startDate} disabled={allDates} onChange={(e) => setStartDate(e.target.value)} />
           </label>
           <label className="w-40">
             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            <Input type="date" value={endDate} disabled={allDates} onChange={(e) => setEndDate(e.target.value)} />
+          </label>
+          <label className="flex items-center gap-2 pb-2 text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" checked={allDates} onChange={(e) => setAllDates(e.target.checked)} />
+            Toutes les dates (à venir et non précisées comprises)
           </label>
           {hasActiveFilters && (
             <button
@@ -782,6 +780,7 @@ export function CorporateActions() {
       {data && rows.length === 0 && (
         <p className="text-sm text-gray-500 dark:text-gray-400">
           Aucune opération ne correspond à ces critères.
+          {!allDates && ' Élargis la période ou coche « Toutes les dates ».'}
         </p>
       )}
 
@@ -802,7 +801,7 @@ export function CorporateActions() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {actionRows.visible.map((r) => (
                   <tr key={r.id} className="border-t border-gray-100 align-top dark:border-gray-800">
                     <td className="py-2 pr-3 whitespace-nowrap tabular-nums">{r.event_date ?? '—'}</td>
                     <td className="py-2 pr-3">
@@ -836,6 +835,7 @@ export function CorporateActions() {
               </tbody>
             </table>
           </div>
+          {actionRows.footer}
 
           <ChartAiAnalysis
             chartType="corporate_actions"
@@ -1171,7 +1171,7 @@ export function CorporateActions() {
                     </tr>
                   </thead>
                   <tbody>
-                    {metricsRows.map((r) => (
+                    {metricRows.visible.map((r) => (
                       <tr key={r.id} className="border-t border-gray-100 align-top dark:border-gray-800">
                         <td className="py-2 pr-3 whitespace-nowrap tabular-nums">{r.publish_date}</td>
                         <td className="py-2 pr-3">
@@ -1196,6 +1196,7 @@ export function CorporateActions() {
                   </tbody>
                 </table>
               </div>
+              {metricRows.footer}
             </Card>
           )}
 
@@ -1213,14 +1214,14 @@ export function CorporateActions() {
             <div className="flex flex-wrap items-end gap-4">
               <label className="w-40">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-                <Input type="date" value={perfStartDate} max={perfEndDate} onChange={(e) => setPerfStartDate(e.target.value)} />
+                <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
               </label>
               <label className="w-40">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-                <Input type="date" value={perfEndDate} min={perfStartDate} max={todayIso()} onChange={(e) => setPerfEndDate(e.target.value)} />
+                <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
               </label>
             </div>
-            {perfStartDate > perfEndDate && (
+            {startDate > endDate && (
               <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
             )}
           </Card>
@@ -1235,7 +1236,7 @@ export function CorporateActions() {
           )}
 
           {perfRankingChartData.length > 0 && (
-            <Card title={`Performance du cours entre le ${perfStartDate} et le ${perfEndDate}`}>
+            <Card title={`Performance du cours entre le ${startDate} et le ${endDate}`}>
               <ResponsiveContainer width="100%" height={Math.max(240, perfRankingChartData.length * 24)}>
                 <BarChart data={perfRankingChartData} layout="vertical" margin={{ top: 5, right: 24, bottom: 5, left: 16 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-muted)" strokeOpacity={0.3} horizontal={false} />
@@ -1268,7 +1269,7 @@ export function CorporateActions() {
               </p>
               <ChartAiAnalysis
                 chartType="performance_ranking"
-                parameters={{ start_date: perfStartDate, end_date: perfEndDate }}
+                parameters={{ start_date: startDate, end_date: endDate }}
                 data={perfRankingChartData}
               />
             </Card>
@@ -1297,11 +1298,11 @@ export function CorporateActions() {
             <div className="flex flex-wrap items-end gap-4">
               <label className="w-40">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-                <Input type="date" value={indexStartDate} max={indexEndDate} onChange={(e) => setIndexStartDate(e.target.value)} />
+                <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
               </label>
               <label className="w-40">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-                <Input type="date" value={indexEndDate} min={indexStartDate} max={todayIso()} onChange={(e) => setIndexEndDate(e.target.value)} />
+                <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
               </label>
             </div>
 
@@ -1315,7 +1316,7 @@ export function CorporateActions() {
               ))}
             </div>
 
-            {indexStartDate > indexEndDate && (
+            {startDate > endDate && (
               <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
             )}
           </Card>
@@ -1354,7 +1355,7 @@ export function CorporateActions() {
 
               <ChartAiAnalysis
                 chartType="market_indices"
-                parameters={{ index_codes: [...selectedIndexCodes].sort(), start_date: indexStartDate, end_date: indexEndDate, display_mode: 'percent' }}
+                parameters={{ index_codes: [...selectedIndexCodes].sort(), start_date: startDate, end_date: endDate, display_mode: 'percent' }}
                 data={indexSeries}
               />
             </Card>
@@ -1395,7 +1396,7 @@ export function CorporateActions() {
 
               <ChartAiAnalysis
                 chartType="relative_strength"
-                parameters={{ company_ids: [selectedCompany.company_id], start_date: indexStartDate, end_date: indexEndDate }}
+                parameters={{ company_ids: [selectedCompany.company_id], start_date: startDate, end_date: endDate }}
                 data={relativeStrengthQuery.data}
               />
             </Card>
@@ -1458,14 +1459,14 @@ export function CorporateActions() {
             <div className="flex flex-wrap items-end gap-4">
               <label className="w-40">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-                <Input type="date" value={pressureStartDate} max={pressureEndDate} onChange={(e) => setPressureStartDate(e.target.value)} />
+                <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
               </label>
               <label className="w-40">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-                <Input type="date" value={pressureEndDate} min={pressureStartDate} max={todayIso()} onChange={(e) => setPressureEndDate(e.target.value)} />
+                <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
               </label>
             </div>
-            {pressureStartDate > pressureEndDate && (
+            {startDate > endDate && (
               <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
             )}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -1628,7 +1629,7 @@ export function CorporateActions() {
                 </p>
                 <ChartAiAnalysis
                   chartType="market_pressure_breadth"
-                  parameters={{ start_date: pressureStartDate, end_date: pressureEndDate }}
+                  parameters={{ start_date: startDate, end_date: endDate }}
                   data={marketWidePressureChartData}
                 />
               </Card>
@@ -1639,7 +1640,7 @@ export function CorporateActions() {
           {bidAskRankingQuery.error && <ErrorState message={(bidAskRankingQuery.error as Error).message} />}
 
           {bidAskChartData.length > 0 && (
-            <Card title={`Quantité résiduelle achat vs vente, entreprise par entreprise — du ${pressureStartDate} au ${pressureEndDate}`}>
+            <Card title={`Quantité résiduelle achat vs vente, entreprise par entreprise — du ${startDate} au ${endDate}`}>
               <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
                 Moyenne des carnets fin de séance sur la période choisie ci-dessus (modifiable via les dates de
                 début/fin en haut de cet onglet), une entreprise à la fois — trié de la plus acheteuse (en haut) à
@@ -1674,13 +1675,13 @@ export function CorporateActions() {
               </ResponsiveContainer>
               <ChartAiAnalysis
                 chartType="liquidity_ranking"
-                parameters={{ start_date: pressureStartDate, end_date: pressureEndDate, criterion: 'bid_ask_qty' }}
+                parameters={{ start_date: startDate, end_date: endDate, criterion: 'bid_ask_qty' }}
                 data={bidAskChartData}
               />
             </Card>
           )}
 
-          <MarketStatsCharts startDate={pressureStartDate} endDate={pressureEndDate} enabled={pressurePeriodEnabled} />
+          <MarketStatsCharts startDate={startDate} endDate={endDate} enabled={pressurePeriodEnabled} />
 
           {!selectedCompany && (
             <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -1793,7 +1794,7 @@ export function CorporateActions() {
                     </p>
                     <ChartAiAnalysis
                       chartType="order_book_liquidity"
-                      parameters={{ company_id: selectedCompanyId, start_date: pressureStartDate, end_date: pressureEndDate }}
+                      parameters={{ company_id: selectedCompanyId, start_date: startDate, end_date: endDate }}
                       data={pressureChartData}
                     />
                   </Card>
@@ -1927,14 +1928,14 @@ export function CorporateActions() {
               <div className="flex flex-wrap items-end gap-4">
                 <label className="w-40">
                   <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
-                  <Input type="date" value={comparisonStartDate} max={comparisonEndDate} onChange={(e) => setComparisonStartDate(e.target.value)} />
+                  <Input type="date" value={startDate} max={endDate} onChange={(e) => setStartDate(e.target.value)} />
                 </label>
                 <label className="w-40">
                   <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
-                  <Input type="date" value={comparisonEndDate} min={comparisonStartDate} max={todayIso()} onChange={(e) => setComparisonEndDate(e.target.value)} />
+                  <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
                 </label>
               </div>
-              {comparisonStartDate > comparisonEndDate && (
+              {startDate > endDate && (
                 <p className="text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
               )}
             </div>
@@ -2009,7 +2010,7 @@ export function CorporateActions() {
                   )}
                   <ChartAiAnalysis
                     chartType="corporate_actions"
-                    parameters={{ company_ids: [...comparisonSelected].sort((a, b) => a - b), start_date: comparisonStartDate, end_date: comparisonEndDate }}
+                    parameters={{ company_ids: [...comparisonSelected].sort((a, b) => a - b), start_date: startDate, end_date: endDate }}
                     data={comparisonActionRows}
                     disabled={comparisonActionRows.length === 0}
                   />
@@ -2062,7 +2063,7 @@ export function CorporateActions() {
                   </p>
                   <ChartAiAnalysis
                     chartType="bulletin_per_yield_history"
-                    parameters={{ company_ids: [...comparisonSelected].sort((a, b) => a - b), start_date: comparisonStartDate, end_date: comparisonEndDate }}
+                    parameters={{ company_ids: [...comparisonSelected].sort((a, b) => a - b), start_date: startDate, end_date: endDate }}
                     data={comparisonYieldChartData}
                     disabled={comparisonYieldChartData.length === 0}
                   />
@@ -2119,7 +2120,7 @@ export function CorporateActions() {
                   </p>
                   <ChartAiAnalysis
                     chartType="relative_strength"
-                    parameters={{ company_ids: [...comparisonSelected].sort((a, b) => a - b), start_date: comparisonStartDate, end_date: comparisonEndDate }}
+                    parameters={{ company_ids: [...comparisonSelected].sort((a, b) => a - b), start_date: startDate, end_date: endDate }}
                     data={comparisonRelativeStrengthChartData}
                     disabled={comparisonRelativeStrengthChartData.length === 0}
                   />
@@ -2131,8 +2132,8 @@ export function CorporateActions() {
                   companies={companyOptions}
                   selectedIds={comparisonSelected}
                   colorFor={comparisonColorFor}
-                  startDate={comparisonStartDate}
-                  endDate={comparisonEndDate}
+                  startDate={startDate}
+                  endDate={endDate}
                 />
               )}
             </>

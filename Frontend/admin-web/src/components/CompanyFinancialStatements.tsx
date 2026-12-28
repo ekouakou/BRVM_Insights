@@ -16,7 +16,9 @@ import {
 } from 'recharts'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { callApi, reportDownloadUrl, statementTemplateUrl, uploadFile } from '../lib/apiClient'
+import { callApi, reportFilePath, statementTemplatePath, uploadFile } from '../lib/apiClient'
+import { downloadTemplate } from '../lib/files'
+import { OpenPdfButton } from './FileButtons'
 import { nf } from '../lib/format'
 import {
   Button,
@@ -435,7 +437,7 @@ function ImportModal({
           </label>
           <Button
             variant="secondary"
-            onClick={() => window.open(statementTemplateUrl(schema.key, templateRows), '_blank', 'noopener,noreferrer')}
+            onClick={() => downloadTemplate(statementTemplatePath(schema.key, templateRows), `modele_${schema.key}.csv`)}
           >
             ⭱ Modèle vierge
           </Button>
@@ -445,7 +447,7 @@ function ImportModal({
           <Button
             variant="secondary"
             onClick={() =>
-              window.open(statementTemplateUrl(null, templateRows, { companyId }), '_blank', 'noopener,noreferrer')
+              downloadTemplate(statementTemplatePath(null, templateRows, { companyId }), 'modele_etats_financiers_prerempli.csv')
             }
           >
             ⭱ Modèle pré-rempli depuis les rapports
@@ -1145,6 +1147,12 @@ export function CompanyFinancialStatements({ companyId }: { companyId: number })
           disparaît des graphes mais reste consultable, ce qui compte quand un document est remplacé par une
           version certifiée.
         </p>
+        <p>
+          <strong>PER, P/B, ROE, marge nette ci-dessous</strong> sont recalculés à partir de ces états financiers
+          structurés — un calcul indépendant de celui de l'onglet « Fondamentaux » (qui lit le ratio déjà publié
+          par le rapport analysé, extrait par IA). Les deux peuvent légèrement différer ; en cas d'écart,
+          considérez ceux-ci comme la référence puisqu'ils partent des états bruts saisis ici.
+        </p>
       </InfoPanel>
 
       <Card>
@@ -1701,14 +1709,7 @@ function ReportViewerModal({
                 </p>
               </div>
 
-              <a
-                href={reportDownloadUrl(report.id)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex w-fit items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-              >
-                <EyeIcon /> Ouvrir le PDF original
-              </a>
+              <OpenPdfButton path={reportFilePath(report.id)} externalUrl={report.file_url} />
 
               {report.markdown_status === 'success' && report.formatted_markdown ? (
                 <div className="max-h-[60vh] overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">

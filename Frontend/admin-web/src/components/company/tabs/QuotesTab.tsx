@@ -14,6 +14,8 @@ import {
 import { ChartAiAnalysis } from '../../ChartAiAnalysis'
 import { DailyQuotesChart } from '../../DailyQuotesChart'
 import { QueryState } from '../../QueryState'
+import { LazyMount } from '../../progressive'
+import { useRecentPoints } from '../../useProgressive'
 import { Card, ErrorState, InfoPanel, Input, LoadingState } from '../../ui'
 import type { CompanyDashboardData, TabProps } from '../hooks/useCompanyDashboard'
 
@@ -40,6 +42,8 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
     advancedIndicatorsData,
     hasAdvancedIndicator,
   } = quotes
+  // Plusieurs mois de relevés toutes les 10 minutes = des milliers de points : les plus récents d'abord.
+  const intradayChart = useRecentPoints(intradayData, 600)
 
   return (
     <div className="flex flex-col gap-6">
@@ -85,8 +89,9 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
           </p>
         )}
         {intradayData.length > 0 && (
+          <>
           <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={intradayData}>
+            <LineChart data={intradayChart.visible}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200 dark:stroke-gray-800" />
               <XAxis dataKey="time" tick={{ fontSize: 11 }} minTickGap={30} />
               <YAxis yAxisId="percent" domain={['auto', 'auto']} tick={{ fontSize: 11 }} width={60} tickFormatter={(v) => `${v}%`} />
@@ -150,6 +155,8 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
               <Line yAxisId="price" type="monotone" dataKey="price" stroke="transparent" dot={false} activeDot={false} legendType="none" isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
+          {intradayChart.note}
+          </>
         )}
       </Card>
 
@@ -244,7 +251,10 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
               l'ancienne carte "Volume" qui n'affichait que le nombre de
               titres, alors que stock_quotes contient aussi l'ouverture, le
               plus haut, le plus bas et la valeur transigée. */}
-          <DailyQuotesChart data={ohlcQuery.data} symbol={selectedCompany.symbol} />
+          {/* Graphiques placés sous l'écran : montés seulement quand on y descend. */}
+          <LazyMount minHeight={850}>
+            <DailyQuotesChart data={ohlcQuery.data} symbol={selectedCompany.symbol} />
+          </LazyMount>
 
           <ChartAiAnalysis
             chartType="daily_ohlc"
@@ -273,6 +283,7 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
 
           {/* Sans données chargées, « historique insuffisant » serait faux. */}
           {indicatorsQuery.data && (
+            <LazyMount minHeight={600}>
             <Card title="Indicateurs avancés (tendance & momentum)">
               {hasAdvancedIndicator('adx_14') ? (
                 <div className="mb-4">
@@ -371,6 +382,7 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
                 <p className="text-sm text-gray-400 dark:text-gray-600">RSI : historique insuffisant.</p>
               )}
             </Card>
+            </LazyMount>
           )}
         </>
       )}

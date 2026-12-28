@@ -1,4 +1,4 @@
-import { Children, isValidElement, useState } from 'react'
+import { Children, isValidElement, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import ReactSelect from 'react-select'
 
@@ -281,8 +281,28 @@ export function Tabs({
   active: string
   onChange: (id: string) => void
 }) {
+  const listRef = useRef<HTMLDivElement>(null)
+
+  // Onglet actif ramené dans la partie visible (lien direct vers le dernier
+  // onglet sur téléphone). scrollLeft et non scrollIntoView, qui ferait aussi
+  // défiler la page.
+  useEffect(() => {
+    const list = listRef.current
+    const tab = list?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!list || !tab) return
+    const listBox = list.getBoundingClientRect()
+    const tabBox = tab.getBoundingClientRect()
+    if (tabBox.left < listBox.left) list.scrollLeft -= listBox.left - tabBox.left
+    else if (tabBox.right > listBox.right) list.scrollLeft += tabBox.right - listBox.right
+  }, [active])
+
   return (
-    <div role="tablist" className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
+    // Téléphone : défilement horizontal ; écran large : retour à la ligne.
+    <div
+      ref={listRef}
+      role="tablist"
+      className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800 md:flex-wrap md:overflow-x-visible"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -290,7 +310,7 @@ export function Tabs({
           role="tab"
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`-mb-px flex items-center gap-1 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          className={`flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
             active === tab.id
               ? 'border-gray-900 text-gray-700 underline-offset-2 dark:border-white dark:text-gray-200'
               : tab.highlight

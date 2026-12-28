@@ -1,23 +1,14 @@
 import { useState } from 'react'
-import { daysAgoIso, todayIso } from '../../lib/format'
+import type { usePeriod } from '../../lib/usePeriod'
 
 export type BacktestRule = 'signal_score' | 'golden_cross'
 
 /**
  * Réglages d'une simulation, communs à la page Backtesting et à l'onglet du
- * tableau de bord entreprise. `period` : à fournir depuis le tableau de bord
- * pour que la simulation suive l'unique filtre de dates de la page au lieu
- * d'avoir sa propre période indépendante (la page Backtesting autonome,
- * elle, n'a pas de filtre global à suivre et garde sa propre période, un an
- * par défaut — en dessous de 60 séances, un résultat n'est pas exploitable).
+ * tableau de bord entreprise. La période est celle de toute l'application —
+ * en dessous de 60 séances, un résultat n'est pas exploitable.
  */
-export function useBacktestSettings(period?: { startDate: string; setStartDate: (v: string) => void; endDate: string; setEndDate: (v: string) => void }) {
-  const [ownStartDate, setOwnStartDate] = useState(daysAgoIso(365))
-  const [ownEndDate, setOwnEndDate] = useState(todayIso())
-  const startDate = period?.startDate ?? ownStartDate
-  const setStartDate = period?.setStartDate ?? setOwnStartDate
-  const endDate = period?.endDate ?? ownEndDate
-  const setEndDate = period?.setEndDate ?? setOwnEndDate
+export function useBacktestSettings({ startDate, setStartDate, endDate, setEndDate }: ReturnType<typeof usePeriod>) {
   const [rule, setRule] = useState<BacktestRule>('signal_score')
   const [buyThreshold, setBuyThreshold] = useState(1)
   const [sellThreshold, setSellThreshold] = useState(-1)

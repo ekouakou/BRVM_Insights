@@ -69,6 +69,8 @@ export interface PerformanceRankingRow {
   last_close_price: number | null
   /** (last_close_price - first_close_price) / first_close_price × 100. Null si aucune cotation sur la période. */
   variation_percent: number | null
+  /** Même période, dividendes nets réinvestis compris. */
+  total_return_percent: number | null
   trading_days: number
 }
 
@@ -247,6 +249,10 @@ export interface RiskMetricsRow {
   beta_common_days: number
   /** Rendement net de l'indice BRVM-COMPOSITE sur la même période (identique pour toutes les entreprises de la sélection) — la valeur concrète face à laquelle le bêta se lit. */
   benchmark_return_percent: number | null
+  /** Dividendes nets réinvestis compris ; net_return_percent ne regarde que le cours. */
+  total_return_percent: number | null
+  dividends_percent: number | null
+  benchmark_total_return_percent: number | null
 }
 
 /** Force relative vs indice BRVM-COMPOSITE (api_quotes.php, action relative_strength). */
@@ -452,6 +458,8 @@ export interface CompanyLiquidity {
   symbol: string
   name: string
   avg_volume: number
+  /** FCFA échangés lors d'une séance ordinaire (médiane) : base du classement de liquidité. */
+  median_turnover: number
   zero_volume_days: number
   total_days: number
   zero_volume_ratio: number
@@ -475,6 +483,9 @@ export interface CompanySignal {
   label_start?: string | null
   /** score - score_start. Null si l'un des deux est indisponible. */
   score_change?: number | null
+  /** Séances réellement retenues : la dernière à chaque date demandée ou avant. */
+  signal_date?: string
+  signal_date_start?: string | null
   /** Classement de liquidité déjà croisé côté backend (voir api_signals.php::getLiquidityByCompany()). */
   liquidity?: 'Illiquide' | 'Faible' | 'Moyenne' | 'Élevée' | null
   /** true si le score a été plafonné de ±2 à ±1 car le titre est illiquide (voir buildSignal()). */
@@ -521,7 +532,7 @@ export interface ScreenerRow {
   score: number | null
   label: string
   liquidity: 'Illiquide' | 'Faible' | 'Moyenne' | 'Élevée' | null
-  /** Performance de cours sur la période sélectionnée (première vs dernière clôture). */
+  /** Performance sur la période, dividendes nets compris. */
   period_performance_percent: number | null
   /** Rang de l'entreprise au sein de son secteur par period_performance_percent (1 = meilleure performance). Null si pas de cotation sur la période. */
   sector_rank: number | null
@@ -557,13 +568,16 @@ export interface CompositeScoreRow {
   weights: { fundamental: number; technical: number; momentum: number; liquidity: number; sector: number; market: number }
   close_price: string | number | null
   variation_percent: string | number | null
+  /** Performance sur la période, dividendes nets compris. */
   period_performance_percent: number | null
+  price_performance_percent: number | null
+  benchmark_code: string | null
   benchmark_return_percent: number | null
+  per: number | null
+  sector_median_per: number | null
   liquidity: 'Illiquide' | 'Faible' | 'Moyenne' | 'Élevée' | null
   signal_score: number | null
   signal_label: string
-  sector_rank: number | null
-  sector_size: number | null
   fundamentals_available: boolean
 }
 
@@ -1311,8 +1325,6 @@ export interface BacktestEquityPoint {
   date: string
   strategy_equity_base100: number
   buy_hold_equity_base100: number
-  /** Position vendeuse simulée indépendamment (entrées/sorties inversées de la stratégie longue), pas un simple miroir de buy-and-hold. */
-  short_equity_base100: number
 }
 
 /**
@@ -1341,15 +1353,137 @@ export interface BacktestResult {
   avg_trade_return_percent: number | null
   strategy_return_percent: number | null
   buy_hold_return_percent: number | null
-  short_return_percent: number | null
+  execution: BacktestExecution
+  /** Frais payés et dividendes nets reçus par la stratégie, en % du capital de départ. */
+  fees_percent: number
+  dividends_percent: number
+  /** Séances où un ordre a attendu, faute d'échanges ou de contrepartie. */
+  delayed_sessions: number
   open_position: { entry_date: string; entry_price: number } | null
-  /** Position vendeuse (vente à découvert) simulée indépendamment avec sa propre logique d'entrée/sortie inversée. */
-  short_trades: BacktestTrade[]
-  short_total_trades: number
-  short_winning_trades: number
-  short_win_rate_percent: number | null
-  short_avg_trade_return_percent: number | null
-  open_short_position: { entry_date: string; entry_price: number } | null
+}
+
+/** Conditions d'exécution communes à la stratégie et à « acheter et garder ». */
+export interface BacktestExecution {
+  capital: number
+  fee_percent: number
+  participation_percent: number
+}
+
+/** La même règle rejouée sur toute la cote (api_backtest.php, action 'market'). */
+export interface BacktestMarketResult {
+  rows: {
+    company_id: number
+    symbol: string
+    name: string
+    trades: number
+    strategy_return_percent: number
+    buy_hold_return_percent: number
+    excess_percent: number
+    fees_percent: number
+  }[]
+  companies: number
+  beats_buy_hold: number
+  median_strategy_percent: number | null
+  median_buy_hold_percent: number | null
+  start_date: string
+  end_date: string
+  execution: BacktestExecution
+}
+
+/** Situation d'une valeur dans son propre historique ; percentile = part des séances où elle était plus basse. */
+export interface HistoryPosition {
+  percentile: number
+  median: number
+  min: number
+  max: number
+  sessions: number
+}
+
+/** Valorisation officielle (BOC) face au passé et au secteur (api_market_insights.php). */
+/** Chiffres clés affichés sur les cartes d'entreprise (carrousels). */
+export interface CompanyKeyFigures {
+  company_id: number
+  close_price: number | null
+  variation_percent: number | null
+  quote_date: string | null
+  /** Heure du dernier relevé de ce cours (AAAA-MM-JJ HH:MM:SS). */
+  quote_updated_at: string | null
+  /** Calculée au dernier cours, en FCFA. */
+  market_cap: number | null
+  /** PER et rendement net officiels du dernier bulletin BRVM ; PER absent si la société est en perte. */
+  per: number | null
+  sector_per: number | null
+  yield_percent: number | null
+  valuation_date: string | null
+}
+
+export interface ValuationOverview {
+  rows: {
+    company_id: number
+    symbol: string
+    name: string
+    sector: string | null
+    per: number | null
+    per_history: HistoryPosition | null
+    per_vs_sector_percent: number | null
+    sector_per: number | null
+    yield_percent: number | null
+    yield_history: HistoryPosition | null
+    sector_yield: number | null
+  }[]
+  first_date: string | null
+  last_date: string | null
+}
+
+export interface ValuationHistory {
+  symbol: string
+  sector: string | null
+  series: {
+    date: string
+    per: number | null
+    yield_percent: number | null
+    sector_per: number | null
+    sector_yield_percent: number | null
+  }[]
+}
+
+/** Suite de séances à la limite de cotation (±7,5 %). */
+export interface LimitStreak {
+  company_id: number
+  symbol: string
+  name: string
+  direction: 'up' | 'down'
+  sessions: number
+  start_date: string
+  end_date: string
+  active: boolean
+  cumulative_percent: number
+  average_volume: number
+  volume_ratio: number | null
+  next_session_percent: number | null
+}
+
+export interface LimitStreaks {
+  streaks: LimitStreak[]
+  summary: Record<'up' | 'down', { count: number; average_next_percent: number | null; positive_next_percent: number | null }>
+  last_session: string | null
+  sessions: number
+}
+
+export interface LiquidityExit {
+  rows: {
+    company_id: number
+    symbol: string
+    name: string
+    median_turnover: number
+    avg_turnover: number
+    zero_volume_days: number
+    sessions: number
+    liquidity: 'Illiquide' | 'Faible' | 'Moyenne' | 'Élevée'
+    days_to_exit: number | null
+  }[]
+  amount: number
+  participation_percent: number
 }
 
 export interface SyncLog {
@@ -2546,4 +2680,262 @@ export interface SellSimulationResult {
     basis_percent_of_daily_volume: number
   } | null
   limits: string[]
+}
+
+/** Performance nette des positions achetées (api_portfolio.php, action 'performance'). */
+export interface PortfolioNetPerformance {
+  positions: {
+    company_id: number
+    symbol: string
+    name: string
+    quantity: number
+    purchase_date: string | null
+    purchase_price: number
+    close_price: number
+    invested: number
+    net_value: number
+    dividends: number
+    fees: number
+    tax: number
+    net_gain: number
+    net_return_percent: number
+    price_return_percent: number
+    break_even_price: number
+    index_return_percent: number | null
+  }[]
+  totals: {
+    invested: number
+    net_value: number
+    dividends: number
+    fees: number
+    tax: number
+    net_gain: number
+    net_return_percent: number | null
+  }
+  benchmark: { portfolio_return_percent: number; index_return_percent: number; invested: number } | null
+  assumptions: { fee_percent: number; capital_gain_tax_percent: number }
+}
+
+/** api_data_reliability.php — champ corrigeable d'une alerte. */
+export interface ReliabilityField {
+  name: string
+  label: string
+  type: 'number' | 'date' | 'text' | 'company'
+  current: number | string | null
+  suggested: number | string | null
+}
+
+export type ReliabilitySeverity = 'erreur' | 'alerte' | 'info'
+
+export interface ReliabilityIssue {
+  key: string
+  fingerprint: string
+  check: string
+  domain: string
+  severity: ReliabilitySeverity
+  title: string
+  detail: string
+  company_id: number | null
+  symbol: string | null
+  date: string | null
+  report: { id: number; title: string; file_url: string | null; provider: string | null } | null
+  fields: ReliabilityField[]
+  confidence: 'haute' | 'moyenne' | null
+  /** Une valeur est proposée pour chaque champ : applicable sans saisie. */
+  auto: boolean
+  /** Traitement à lancer (téléchargement, extraction) quand il n'y a pas de valeur à saisir. */
+  action: { endpoint: string; action: string; params: Record<string, unknown>; label: string } | null
+  link: { to: string; label: string } | null
+  /** Documents cités par l'alerte, chacun avec son bouton d'ouverture. */
+  documents: { kind: 'report' | 'bulletin'; id: number; title: string; file_url: string | null }[]
+  ignored: boolean
+  note: string | null
+}
+
+export interface ReliabilityScan {
+  domains: { id: string; label: string; checked: number; faulty: number; reliable_percent: number | null }[]
+  issues: ReliabilityIssue[]
+}
+
+export interface ReliabilityCorrection {
+  id: number
+  title: string
+  summary: { label: string; before: number | string | null; after: number | string | null }[]
+  note: string | null
+  username: string | null
+  created_at: string
+  reverted_at: string | null
+}
+
+export interface MarketFactor {
+  code: string
+  name: string
+  category: 'matiere_premiere' | 'change' | 'taux'
+  unit: string
+  frequency: 'quotidien' | 'mensuel' | 'decision'
+  source_name: string
+  description: string | null
+  last_value: number | null
+  last_date: string | null
+  last_synced_at: string | null
+  change_1m_percent: number | null
+  change_3m_percent: number | null
+  change_12m_percent: number | null
+  change_3m_xof_percent: number | null
+  change_12m_xof_percent: number | null
+  series: { month: string; value: number; value_xof: number | null }[]
+  decisions: { date: string; value: number }[]
+  news_count: number
+}
+
+export interface FactorCorrelation {
+  r: number
+  n: number
+  significant: boolean
+}
+
+export type FactorPressure = 'favorable' | 'defavorable' | 'neutre' | 'a_surveiller' | 'inconnu'
+
+export interface FactorExposure {
+  company_id: number
+  symbol: string
+  company_name: string
+  factor_code: string
+  factor_name: string
+  role: 'revenu' | 'cout' | 'economie'
+  direction: -1 | 0 | 1
+  rationale: string
+  change_3m_percent: number | null
+  change_12m_percent: number | null
+  pressure: FactorPressure
+  correlation: FactorCorrelation | null
+  best_lag: number | null
+  best_correlation: FactorCorrelation | null
+  company_news_count: number
+  factor_news_count: number
+}
+
+export interface MarketNewsItem {
+  id: number
+  source: string
+  title: string
+  url: string
+  published_at: string | null
+  symbols: string[]
+  factors: string[]
+  /** Relevé du texte de l'article : 'ok' = une copie est enregistrée, 'echec' = abandonné (page disparue ou illisible). */
+  content_status?: 'en_attente' | 'ok' | 'echec'
+  has_content?: boolean
+  content_chars?: number | null
+  /** Article réservé aux abonnés : seul l'extrait public a pu être enregistré. */
+  is_partial?: boolean
+  content_stored_at?: string | null
+  /** Texte saisi ou corrigé à la main : un nouveau relevé automatique ne l'écrase pas sans confirmation. */
+  is_manual?: boolean
+  content_updated_at?: string | null
+  /** Présent avec with_content ou l'action 'article'. */
+  content?: string | null
+  content_error?: string | null
+}
+
+export interface MarketFactorsOverview {
+  factors: MarketFactor[]
+  exposures: FactorExposure[]
+}
+
+export interface CompanyMarketFactorsData {
+  exposures: FactorExposure[]
+  news: MarketNewsItem[]
+}
+
+/** Facteur qui pèse sur tout un secteur d'activité (api_market_factors.php, action 'sector'). */
+export interface SectorFactor extends MarketFactor {
+  role: FactorExposure['role']
+  direction: -1 | 0 | 1
+  rationale: string
+  /** Taux fixés par décision : mouvement en points sur trois mois (0 = inchangé, null = inconnu). */
+  change_3m_points: number | null
+  pressure: FactorPressure
+}
+
+export interface CompanySectorFactorsData {
+  company: { company_id: number; symbol: string; name: string }
+  /** null : la société n'est rangée dans aucun secteur. */
+  sector: { id: number; name: string } | null
+  factors: SectorFactor[]
+  /** Sociétés cotées du même secteur, celle-ci comprise. */
+  peers: { company_id: number; symbol: string; name: string }[]
+  /** Expositions propres à chaque société du secteur (matières premières vendues ou achetées). */
+  exposures: FactorExposure[]
+  /** Presse du secteur : articles sur l'une de ses sociétés ou sur l'un de ses facteurs. */
+  news: MarketNewsItem[]
+}
+
+export type MarketFactorsRefresh = Record<string, { ok: boolean; count: number; message: string }>
+
+export interface FactorSeriesStats {
+  months: number
+  first_month: string
+  last_month: string
+  last: number
+  mean: number
+  min: { value: number; month: string }
+  max: { value: number; month: string }
+  percentile: number
+  change_percent: number | null
+  volatility_percent: number | null
+  best_month: { month: string; percent: number } | null
+  worst_month: { month: string; percent: number } | null
+  max_drawdown: { percent: number; peak_month: string; trough_month: string } | null
+}
+
+export interface MarketFactorHistory {
+  factor: Pick<MarketFactor, 'code' | 'name' | 'category' | 'unit' | 'frequency' | 'source_name'>
+  decisions: { date: string; value: number }[]
+  news_by_month: { month: string; count: number }[]
+  series: { month: string; value: number; value_xof: number | null; stock: number | null; factor_index: number | null; stock_index: number | null }[]
+  stats: FactorSeriesStats | null
+  stats_unit: string
+  company: {
+    company_id: number
+    symbol: string
+    name: string
+    stats: FactorSeriesStats | null
+    lags: Record<string, FactorCorrelation | null>
+    best_lag: number | null
+  } | null
+}
+
+// ---------------------------------------------------------------------------
+// Historique des analyses externes (api_company_external_analyses.php)
+// ---------------------------------------------------------------------------
+
+/** Fiche d'une analyse faite hors de l'application, sans ses contenus (action 'list'). */
+export interface ExternalAnalysisSummary {
+  id: number
+  company_id: number
+  title: string
+  analysis_date: string
+  /** Qui a produit l'analyse : nom de l'IA, du modèle ou de l'analyste. */
+  source: string | null
+  period_start: string | null
+  period_end: string | null
+  summary: string | null
+  has_html: boolean
+  html_size: number
+  has_markdown: boolean
+  markdown_size: number
+  has_pdf: boolean
+  pdf_original_name: string | null
+  pdf_size: number | null
+  created_at: string
+  updated_at: string
+  /** Présent seulement avec with_content (export du dossier complet). */
+  markdown_content?: string | null
+}
+
+/** Fiche complète (actions 'get', 'save', 'upload_pdf', 'remove_pdf'). */
+export interface ExternalAnalysis extends ExternalAnalysisSummary {
+  html_content: string | null
+  markdown_content: string | null
 }

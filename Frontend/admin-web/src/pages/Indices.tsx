@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Legend, ReferenceLine } from 'recharts'
 import { callApi } from '../lib/apiClient'
-import { todayIso, daysAgoIso } from '../lib/format'
+import { todayIso } from '../lib/format'
+import { usePeriod } from '../lib/usePeriod'
 import type { IndexHistoryPoint, MarketIndex } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
@@ -11,8 +12,7 @@ import { colorForCompany } from '../lib/companyGroups'
 type DisplayMode = 'close' | 'percent'
 
 export function Indices() {
-  const [startDate, setStartDate] = useState(daysAgoIso(90))
-  const [endDate, setEndDate] = useState(todayIso())
+  const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
   const [selectedCodes, setSelectedCodes] = useState<string[]>([])
   const [displayMode, setDisplayMode] = useState<DisplayMode>('percent')
 

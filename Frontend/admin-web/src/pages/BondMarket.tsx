@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { callApi } from '../lib/apiClient'
 import type { BondCategory, BondMetric, BondMetricsListResult, BondSymbolOption } from '../lib/types'
 import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, StatTile } from '../components/ui'
+import { useProgressiveRows } from '../components/useProgressive'
 
 function fmtNum(value: number | string | null, digits = 2): string {
   if (value === null) return '—'
@@ -127,6 +128,7 @@ export function BondMarket() {
 
   const data = listQuery.data
   const rows = data?.bonds ?? []
+  const bondRows = useProgressiveRows(rows, 100)
   const latestForSelected = selectedSymbol ? rows.find((r) => r.symbol === selectedSymbol) ?? null : null
 
   const hasActiveFilters = categoryFilter !== '' || symbolSearch !== '' || bulletinId !== '' || asOfDate !== ''
@@ -410,7 +412,7 @@ export function BondMarket() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {bondRows.visible.map((r) => (
                   <tr key={r.id} className="border-t border-gray-100 align-top dark:border-gray-800">
                     <td className="py-2 pr-3 whitespace-nowrap tabular-nums">{r.publish_date}</td>
                     <td className="py-2 pr-3 whitespace-nowrap font-medium">{r.symbol}</td>
@@ -431,6 +433,7 @@ export function BondMarket() {
               </tbody>
             </table>
           </div>
+          {bondRows.footer}
         </Card>
       )}
     </div>

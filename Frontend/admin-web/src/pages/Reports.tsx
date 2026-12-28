@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { BarChart, Bar, LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
-import { callApi, reportDownloadUrl, uploadFile, statementTemplateUrl } from '../lib/apiClient'
+import { callApi, reportFilePath, uploadFile, statementTemplatePath } from '../lib/apiClient'
+import { downloadTemplate } from '../lib/files'
+import { OpenPdfButton } from '../components/FileButtons'
 import type { BackfillCompanyProgress, ComparisonResult, CompanyMatchResult, DiscoverResult, ReportAnalysis, ReportDetail, ReportProcessResult, ReportSummary } from '../lib/types'
 import { AnalysisBadge, Button, Card, ErrorState, LoadingState, MarkdownBadge, Modal, Select, StatTile, Table } from '../components/ui'
 import { ocrConfigured } from '../lib/ocrClient'
@@ -590,11 +592,7 @@ export function Reports() {
                   variant="secondary"
                   disabled={selectedReportIds.length === 0}
                   onClick={() =>
-                    window.open(
-                      statementTemplateUrl(null, selectedReportIds.length, { reportIds: selectedReportIds }),
-                      '_blank',
-                      'noopener,noreferrer',
-                    )
+                    downloadTemplate(statementTemplatePath(null, selectedReportIds.length, { reportIds: selectedReportIds }), 'modele_etats_financiers_prerempli.csv')
                   }
                 >
                   <span className="flex items-center gap-2">
@@ -691,11 +689,7 @@ export function Reports() {
                           <IconButton
                             title="Télécharger le modèle États financiers pré-rempli avec les chiffres de ce rapport"
                             onClick={() =>
-                              window.open(
-                                statementTemplateUrl(null, 1, { reportId: r.id }),
-                                '_blank',
-                                'noopener,noreferrer',
-                              )
+                              downloadTemplate(statementTemplatePath(null, 1, { reportId: r.id }), 'modele_etats_financiers_prerempli.csv')
                             }
                           >
                             <span aria-hidden="true" className="text-xs font-semibold">⭱</span>
@@ -786,14 +780,7 @@ export function Reports() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={reportDownloadUrl(viewQuery.data.id)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex w-fit items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                >
-                  <EyeIcon /> Ouvrir le PDF original
-                </a>
+                <OpenPdfButton path={reportFilePath(viewQuery.data.id)} externalUrl={viewQuery.data.file_url} />
                 {viewQuery.data.text_extracted && viewQuery.data.markdown_status !== 'success' && viewQuery.data.markdown_status !== 'processing' && (
                   <Button variant="secondary" onClick={() => formatMarkdownMutation.mutate(viewQuery.data!.id)} disabled={formatMarkdownMutation.isPending}>
                     <span className="flex items-center gap-2">

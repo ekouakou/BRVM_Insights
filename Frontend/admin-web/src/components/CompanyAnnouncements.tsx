@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { announcementDownloadUrl, callApi } from '../lib/apiClient'
+import { announcementFilePath, callApi } from '../lib/apiClient'
+import { OpenPdfButton } from './FileButtons'
 import type {
   IssuerAnnouncementAnalysis,
   IssuerAnnouncementDetail,
@@ -307,14 +308,15 @@ export function CompanyAnnouncements({ companyId }: { companyId: number }) {
                   {detailQuery.data.type_label} · {detailQuery.data.publish_date ?? 'date inconnue'}
                   {detailQuery.data.company && ` · ${detailQuery.data.company.symbol}`}
                   {' · '}
-                  <a
-                    href={detailQuery.data.text_extracted ? announcementDownloadUrl(detailQuery.data.id) : detailQuery.data.file_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                  >
-                    PDF
-                  </a>
+                  {detailQuery.data.text_extracted ? (
+                    <OpenPdfButton path={announcementFilePath(detailQuery.data.id)} externalUrl={detailQuery.data.file_url} className="underline">
+                      PDF
+                    </OpenPdfButton>
+                  ) : (
+                    <a href={detailQuery.data.file_url} target="_blank" rel="noreferrer" className="underline">
+                      PDF
+                    </a>
+                  )}
                 </p>
               </div>
               {detailQuery.data.markdown_status === 'processing' && (

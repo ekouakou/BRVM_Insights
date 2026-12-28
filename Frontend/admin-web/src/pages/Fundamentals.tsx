@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { callApi } from '../lib/apiClient'
-import type { Company, FundamentalsRow } from '../lib/types'
+import { useCompanies } from '../lib/useCompanies'
+import type { FundamentalsRow } from '../lib/types'
 import { Card, ErrorState, InfoPanel, LoadingState, SearchableSelect } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 import { fmt } from '../lib/format'
@@ -33,10 +34,7 @@ export function Fundamentals() {
   // fois) : voir api_fundamentals.php::listFundamentals(), paramètre as_of_year.
   const [asOfYear, setAsOfYear] = useState<number | null>(null)
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   const yearsQuery = useQuery({
     queryKey: ['fundamentals-years'],

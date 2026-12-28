@@ -8,6 +8,7 @@ export const TABS = [
   { id: 'flux', label: 'Flux & pression' },
   { id: 'carnet', label: 'Carnet & liquidité' },
   { id: 'evenements', label: 'Événements' },
+  { id: 'facteurs', label: 'Facteurs de marché' },
   { id: 'annonces', label: 'Annonces BRVM' },
   { id: 'operations', label: 'Opérations sur titres' },
   { id: 'rapports', label: 'Rapports' },
@@ -16,6 +17,7 @@ export const TABS = [
   { id: 'risque', label: 'Performance & risque' },
   { id: 'classement', label: 'Classement & secteur' },
   { id: 'bulletin', label: 'Bulletin & export' },
+  { id: 'historique-analyses', label: 'Historique des analyses' },
 ] as const
 export type TabId = (typeof TABS)[number]['id']
 

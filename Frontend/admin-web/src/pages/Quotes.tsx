@@ -5,6 +5,7 @@ import { callApi } from '../lib/apiClient'
 import { todayIso, fmtCompact } from '../lib/format'
 import type { CompanyLiquidity, CompanySignal } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState } from '../components/ui'
+import { usePeriod } from '../lib/usePeriod'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
 
 /** Couleur badge par score de signal composite (-2 à +2, voir api_signals.php). */
@@ -34,35 +35,24 @@ function liquidityBadgeClass(liquidity: string) {
 export function Quotes() {
   const navigate = useNavigate()
 
-  // Dates pour la comparaison de signaux. Un signal est une lecture à un
-  // instant donné (pas une série continue sur une période) — "entre deux
-  // dates" se traduit donc par une COMPARAISON de deux instantanés (signal
-  // au début vs signal à la fin), pas par un calcul continu. signalsEndDate
-  // vide = dernière séance pour laquelle les indicateurs techniques ont été
-  // calculés (voir api_signals.php::getLatestIndicatorsDate()) ;
-  // signalsStartDate vide = pas de comparaison, le tableau affiche
-  // uniquement l'état à la date de fin.
-  const [signalsStartDate, setSignalsStartDate] = useState('')
-  const [signalsEndDate, setSignalsEndDate] = useState('')
+  // Un signal est une lecture à un instant donné, pas une série continue :
+  // la période commune se traduit par une COMPARAISON de deux instantanés
+  // (signal au début vs signal à la fin).
+  const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
   const [signalsSelected, setSignalsSelected] = useState<number[]>([])
 
   // Signaux de toutes les entreprises actives, triés par force côté backend.
-  // Sans `date`, le backend retient automatiquement la dernière séance
-  // disponible — ne jamais envoyer la date du jour explicitement : si les
-  // indicateurs du jour ne sont pas encore calculés, une correspondance
-  // exacte sur "aujourd'hui" renverrait une liste vide au lieu de la
-  // dernière séance connue. Avec `start_date`, chaque entreprise reçoit en
-  // plus son score à cette date de début et l'évolution jusqu'à la date de
-  // fin (voir api_signals.php::listSignals()).
+  // Le backend retient la dernière séance calculée à chaque date ou avant
+  // (voir api_signals.php::listSignals()) et renvoie la séance retenue.
   const signalsListQuery = useQuery({
-    queryKey: ['signals-list', signalsStartDate, signalsEndDate],
-    queryFn: () =>
-      callApi<CompanySignal[]>('api_signals.php', 'list', {
-        ...(signalsEndDate ? { date: signalsEndDate } : {}),
-        ...(signalsStartDate ? { start_date: signalsStartDate } : {}),
-      }),
-    enabled: !signalsStartDate || !signalsEndDate || signalsStartDate <= signalsEndDate,
+    queryKey: ['signals-list', startDate, endDate],
+    queryFn: () => callApi<CompanySignal[]>('api_signals.php', 'list', { date: endDate, start_date: startDate }),
+    enabled: !!startDate && !!endDate && startDate <= endDate,
   })
+  const endSession = signalsListQuery.data?.[0]?.signal_date ?? endDate
+  const startSession = signalsListQuery.data?.[0]?.signal_date_start ?? startDate
+  // Une seule séance dans la période : rien à comparer.
+  const isComparison = startSession < endSession
 
   // Score de liquidité (volume moyen / part de jours sans transaction) sur
   // 30 jours glissants — un signal technique sur un titre illiquide (cours
@@ -120,12 +110,11 @@ export function Quotes() {
           obtenir une synthèse en langage clair du pourquoi de chaque score.
         </p>
         <p>
-          <strong>Dates.</strong> Un signal est une lecture à un instant donné (pas une série sur une période) —
-          « entre deux dates » se traduit donc par une <strong>comparaison</strong> de deux instantanés, pas par un
-          calcul continu. Par défaut (aucune date renseignée), le tableau montre uniquement l'état à la dernière
-          séance pour laquelle les indicateurs ont été calculés. Renseigne une <strong>date de début</strong> pour
-          voir aussi le score à cette date-là et son évolution jusqu'à la date de fin (ou jusqu'à la dernière
-          séance si la date de fin est laissée vide).
+          <strong>Dates.</strong> Un signal est une lecture à un instant donné (pas une série sur une période) — le
+          tableau <strong>compare</strong> donc deux instantanés : le score à la date de fin, le score à la date de
+          début, et l'évolution entre les deux. Si une date tombe un jour sans bourse, la dernière séance qui
+          précède est utilisée ; la séance retenue est indiquée en tête de colonne. La période est commune à tous
+          les écrans.
         </p>
         <p>
           <strong>Signal « Indéterminé ».</strong> Un score RSI/MACD/tendance/Bollinger a besoin d'un minimum de
@@ -140,41 +129,26 @@ export function Quotes() {
       <Card>
         <div className="flex flex-wrap items-end gap-4">
           <label className="w-44">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début (comparaison)</span>
+            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de début</span>
             <Input
               type="date"
-              value={signalsStartDate}
-              max={signalsEndDate || todayIso()}
-              onChange={(e) => setSignalsStartDate(e.target.value)}
+              value={startDate}
+              max={endDate}
+              onChange={(e) => setStartDate(e.target.value)}
             />
           </label>
           <label className="w-44">
-            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin (référence)</span>
+            <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
             <Input
               type="date"
-              value={signalsEndDate}
-              min={signalsStartDate}
+              value={endDate}
+              min={startDate}
               max={todayIso()}
-              onChange={(e) => setSignalsEndDate(e.target.value)}
+              onChange={(e) => setEndDate(e.target.value)}
             />
           </label>
-          {(signalsStartDate || signalsEndDate) && (
-            <button
-              type="button"
-              onClick={() => {
-                setSignalsStartDate('')
-                setSignalsEndDate('')
-              }}
-              className="pb-2 text-sm text-gray-500 underline hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-            >
-              Revenir à la dernière séance (sans comparaison)
-            </button>
-          )}
-          {!signalsStartDate && !signalsEndDate && (
-            <p className="pb-2 text-xs text-gray-500 dark:text-gray-400">Dernière séance disponible, sans comparaison (par défaut).</p>
-          )}
         </div>
-        {signalsStartDate && signalsEndDate && signalsStartDate > signalsEndDate && (
+        {startDate > endDate && (
           <p className="mt-2 text-xs text-red-600 dark:text-red-400">La date de début doit précéder la date de fin.</p>
         )}
       </Card>
@@ -184,18 +158,14 @@ export function Quotes() {
 
       {signalsListQuery.data && signalsListQuery.data.length === 0 && (
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          {signalsEndDate
-            ? `Aucun indicateur technique calculé pour le ${signalsEndDate} (jour non coté ou synchro pas encore passée).`
-            : "Aucun indicateur technique calculé pour l'instant."}
+          Aucun indicateur technique calculé au {endDate} ni avant.
         </p>
       )}
 
-      {signalsStartDate && signalsListQuery.data && signalsListQuery.data.length > 0 && !signalsHasStartData && (
+      {isComparison && signalsListQuery.data && signalsListQuery.data.length > 0 && !signalsHasStartData && (
         <p className="text-sm text-amber-600 dark:text-amber-400">
-          Aucun indicateur calculé pour la date de début choisie ({signalsStartDate}) — colonnes « Signal (
-          {signalsStartDate}) » et « Évolution » vides ci-dessous. Soit ce n'était pas un jour de bourse, soit cette
-          date est antérieure au tout premier jour couvert par les données actuellement synchronisées. Essaie une
-          date plus récente.
+          Aucun signal calculable au {startSession} : l'historique de cours est trop court à cette date. Les colonnes
+          « Signal ({startSession}) » et « Évolution » restent vides — essaie une date plus récente.
         </p>
       )}
 
@@ -248,12 +218,12 @@ export function Quotes() {
                     className="pb-2 pr-3"
                     title="Score composite (-2 à +2) basé sur RSI, MACD, tendance (cours vs moyenne mobile) et Bandes de Bollinger — synthèse mécanique, pas un conseil financier"
                   >
-                    Signal{signalsStartDate ? ` (${signalsEndDate || 'dernière séance'})` : ''}
+                    Signal ({endSession})
                   </th>
-                  {signalsStartDate && (
+                  {isComparison && (
                     <>
-                      <th className="pb-2 pr-3" title={`Même score, calculé à la date de début (${signalsStartDate})`}>
-                        Signal ({signalsStartDate})
+                      <th className="pb-2 pr-3" title={`Même score, calculé à la date de début (${startSession})`}>
+                        Signal ({startSession})
                       </th>
                       <th className="pb-2" title="Score à la date de fin moins score à la date de début — positif = signal qui s'est amélioré (vers l'achat), négatif = qui s'est dégradé (vers la vente)">
                         Évolution
@@ -329,7 +299,7 @@ export function Quotes() {
                         </span>
                       )}
                     </td>
-                    {signalsStartDate && (
+                    {isComparison && (
                       <>
                         <td className="py-2 pr-3">
                           {s.score_start !== null && s.score_start !== undefined ? (
@@ -366,8 +336,8 @@ export function Quotes() {
             chartType="quotes_signals"
             parameters={{
               selected_company_ids: [...signalsSelected].sort((a, b) => a - b),
-              date: signalsEndDate || 'dernière séance disponible',
-              start_date: signalsStartDate || undefined,
+              date: endSession,
+              start_date: isComparison ? startSession : undefined,
             }}
             data={signalsListQuery.data
               .filter((s) => signalsSelected.includes(s.company_id))

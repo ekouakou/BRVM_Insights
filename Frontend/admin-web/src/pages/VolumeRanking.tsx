@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, LabelList, ReferenceLine } from 'recharts'
 import { callApi } from '../lib/apiClient'
-import type { PerformanceRankingRow, RecentTradingDates, VolumeRankingRow } from '../lib/types'
+import type { PerformanceRankingRow, VolumeRankingRow } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Tabs } from '../components/ui'
 import { LiquidityRankingPanel } from '../components/LiquidityRanking'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-import { fmt as fmtDecimal, todayIso, daysAgoIso } from '../lib/format'
+import { fmt as fmtDecimal, todayIso } from '../lib/format'
+import { usePeriod } from '../lib/usePeriod'
 
 // Cet écran affiche des volumes de titres : 0 décimale par défaut, à la
 // différence du défaut (2) de fmt() — voir lib/format.ts.
@@ -62,34 +63,10 @@ function SelectionHeader({
 
 export function VolumeRanking() {
   const [activeTab, setActiveTab] = useState<'volume' | 'performance' | 'liquidite'>('volume')
-  // Valeur de repli le temps que recentTradingDatesQuery ci-dessous réponde
-  // (voir l'effet plus bas) — remplacée par les 3 derniers jours de
-  // cotation RÉELS dès que connus (voir Quotes.tsx pour le détail : un
-  // calcul calendaire "aujourd'hui - N jours" se trompe dès qu'un jour
-  // férié tombe dans la fenêtre, constaté en base).
-  const [startDate, setStartDate] = useState(daysAgoIso(30))
-  const [endDate, setEndDate] = useState(todayIso())
+  const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
   const [volumeSelected, setVolumeSelected] = useState<number[]>([])
   const [perfSelected, setPerfSelected] = useState<number[]>([])
   const [perfDisplayMode, setPerfDisplayMode] = useState<PerfDisplayMode>('both')
-
-  // Calendrier de bourse réel (marché entier, pas par entreprise) pour fixer
-  // par défaut la période sur les 3 derniers jours de cotation — voir
-  // api_quotes.php::getRecentTradingDates().
-  const recentTradingDatesQuery = useQuery({
-    queryKey: ['recent-trading-dates'],
-    queryFn: () => callApi<RecentTradingDates>('api_quotes.php', 'recent_trading_dates', { count: 3 }),
-  })
-  // N'applique la période par défaut qu'une seule fois au chargement — ne
-  // doit jamais écraser un choix de date fait ensuite par l'utilisateur.
-  const appliedDefaultPeriod = useRef(false)
-  useEffect(() => {
-    if (!appliedDefaultPeriod.current && recentTradingDatesQuery.data?.start_date) {
-      setStartDate(recentTradingDatesQuery.data.start_date)
-      setEndDate(recentTradingDatesQuery.data.end_date ?? todayIso())
-      appliedDefaultPeriod.current = true
-    }
-  }, [recentTradingDatesQuery.data])
 
   const periodEnabled = !!startDate && !!endDate && startDate <= endDate
 
@@ -379,7 +356,7 @@ export function VolumeRanking() {
               entre les deux dates : un titre qui a fortement oscillé avant de revenir à son point de départ affiche
               une performance proche de 0%, comme un titre resté parfaitement stable — pour distinguer les deux, il
               faut regarder l'onglet « Par volume » (activité) ou consulter directement son historique de cours
-              (page Cotations).
+              (Tableau de bord entreprise, onglet Cours).
             </p>
           </InfoPanel>
 
@@ -475,6 +452,9 @@ export function VolumeRanking() {
                       <th className="pb-2 pr-3 text-right" title="(dernière clôture - 1ère clôture) / 1ère clôture">
                         Performance
                       </th>
+                      <th className="pb-2 pr-3 text-right" title="Même période, dividendes nets réinvestis à leur date de paiement">
+                        Dividendes compris
+                      </th>
                       <th className="pb-2" title="Nombre de séances avec une cotation enregistrée sur la période">
                         Jours cotés
                       </th>
@@ -511,6 +491,9 @@ export function VolumeRanking() {
                             }`}
                           >
                             {v !== null ? `${v > 0 ? '+' : ''}${fmt(v, 2)}%` : '—'}
+                          </td>
+                          <td className="py-2 pr-3 text-right tabular-nums">
+                            {r.total_return_percent !== null ? `${r.total_return_percent > 0 ? '+' : ''}${fmt(r.total_return_percent, 2)}%` : '—'}
                           </td>
                           <td className="py-2 text-gray-500 dark:text-gray-400">{r.trading_days}</td>
                         </tr>

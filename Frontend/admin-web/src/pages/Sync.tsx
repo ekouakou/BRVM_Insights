@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { callApi, dbDumpDownloadUrl } from '../lib/apiClient'
+import { callApi, DB_DUMP_PATH } from '../lib/apiClient'
+import { todayIso } from '../lib/format'
 import type { SyncLog } from '../lib/types'
+import { DownloadButton } from '../components/FileButtons'
 import { Button, Card, ErrorState, LoadingState, StatTile, Table } from '../components/ui'
 
 interface MarketStatus {
@@ -36,8 +38,8 @@ export function Sync() {
   const syncMutation = useMutation({
     mutationFn: () => callApi<SyncNowResult>('api_brvm_sync.php', 'sync_now'),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['sync-history'] })
-      queryClient.invalidateQueries({ queryKey: ['market-status'] })
+      // Cours, indices et tout ce qui en dérive ont pu changer.
+      queryClient.invalidateQueries()
     },
   })
 
@@ -84,12 +86,13 @@ export function Sync() {
           le fichier (<code>gunzip</code>, 7-Zip, The Unarchiver…) avant de l'importer. Voir{' '}
           <code>RESET_DATABASE.md</code> pour la procédure complète. Peut prendre un moment sur une base volumineuse.
         </p>
-        <a
-          href={dbDumpDownloadUrl()}
-          className="inline-flex w-fit items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+        <DownloadButton
+          path={DB_DUMP_PATH}
+          filename={`dump_brvm_${todayIso()}.sql.gz`}
+          pendingLabel="Export en cours… ne ferme pas cette page"
         >
           Télécharger un dump de la base (.sql.gz)
-        </a>
+        </DownloadButton>
       </Card>
 
       <Card title="Historique des synchronisations">

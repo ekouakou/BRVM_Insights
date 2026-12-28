@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
-import type { Company, CompanySubsidiary } from '../lib/types'
+import { useCompanies } from '../lib/useCompanies'
+import type { CompanySubsidiary } from '../lib/types'
 import { Button, Card, ErrorState, Input, LoadingState, Select } from './ui'
 
 const emptyForm = { name: '', country: '', percent: '', linkedCompanyId: '' }
@@ -24,10 +25,7 @@ export function CompanySubsidiaries({ companyId }: { companyId: number }) {
   const subsidiaries = listQuery.data?.subsidiaries ?? []
 
   // Réutilise le cache déjà chargé par CompanyDashboard (même clé de requête).
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
   const companies = [...(companiesQuery.data ?? [])].sort((a, b) => a.symbol.localeCompare(b.symbol))
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['company-subsidiaries', companyId] })

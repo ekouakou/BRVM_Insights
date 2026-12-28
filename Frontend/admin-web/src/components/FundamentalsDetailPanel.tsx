@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { BarChart, Bar, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
-import { callApi, reportDownloadUrl } from '../lib/apiClient'
+import { callApi, reportFilePath } from '../lib/apiClient'
+import { openPdf } from '../lib/files'
+import { reportActionError } from '../lib/toast'
 import type {
   CombinedDividendPoint,
   FundamentalsCagr,
@@ -9,11 +11,13 @@ import type {
   FundamentalsRow,
   ReportAnalysis,
   ValuationModel,
+  ReportDetail,
 } from '../lib/types'
 import { ErrorState, LoadingState, Modal, SearchableSelect, StatTile, Tabs } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
 import { FinancialsEditForm } from './FinancialsEditForm'
 import { fmt, fmtCompact } from '../lib/format'
+import { useCompanyKeyFigures } from '../lib/useCompanyKeyFigures'
 
 function pct(n: number | null, digits = 2): string {
   if (n === null) return '—'
@@ -247,15 +251,16 @@ function ChartContextMenu({
         <span aria-hidden="true">✏️</span> Corriger les chiffres du rapport
       </button>
 
-      {/* window.open() plutôt qu'une ancre : la fermeture du menu démonte
-          l'élément dans le gestionnaire de clic, et un navigateur ne suit pas
-          toujours le lien d'une ancre disparue entre-temps. L'ouverture est
-          ici explicite et déclenchée avant la fermeture. */}
+      {/* L'onglet est ouvert avant la fermeture du menu, qui démonte ce bouton. */}
       <button
         type="button"
         role="menuitem"
         onClick={() => {
-          window.open(reportDownloadUrl(target.point.report_id), '_blank', 'noopener,noreferrer')
+          const reportId = target.point.report_id
+          openPdf(reportFilePath(reportId), async () => {
+            const report = await callApi<ReportDetail>('api_reports.php', 'get', { id: reportId })
+            return report.file_url
+          }).catch(reportActionError)
           onClose()
         }}
         className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
@@ -648,6 +653,9 @@ type FundamentalsDetailTab = (typeof FUNDAMENTALS_DETAIL_TABS)[number]['id']
  */
 export function FundamentalsDetailPanel({ row, valuationQuery }: { row: FundamentalsRow; valuationQuery: UseQueryResult<ValuationModel> }) {
   const [detailTab, setDetailTab] = useState<FundamentalsDetailTab>('apercu')
+  // PER et rendement net officiels du dernier bulletin BRVM : la même source que le carrousel et le bandeau.
+  const official = useCompanyKeyFigures().get(row.company_id)
+  const officialDate = official?.valuation_date ? ` du ${official.valuation_date.slice(8, 10)}/${official.valuation_date.slice(5, 7)}/${official.valuation_date.slice(0, 4)}` : ''
   const chartColors = useFundamentalsChartColors()
   // '' = tous les types de rapport confondus — voir availableReportTypes() et le filtre "Type de rapport" ci-dessous.
   const [historyReportType, setHistoryReportType] = useState('')
@@ -695,10 +703,19 @@ export function FundamentalsDetailPanel({ row, valuationQuery }: { row: Fundamen
 
       {/* Indicateurs clés — toujours visibles, quel que soit l'onglet actif ci-dessous. */}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatTile label="PER" value={fmt(row.pe_ratio, 2)} />
+        {/* PER et rendement du jour : chiffres officiels du bulletin BRVM, les mêmes que dans le carrousel et le bandeau. */}
+        <StatTile
+          label={official?.per != null ? 'PER (BRVM)' : 'PER (rapport)'}
+          value={fmt(official?.per ?? row.pe_ratio, official?.per != null ? 1 : 2)}
+          tooltip={official?.per != null ? `PER officiel du bulletin BRVM${officialDate}. Le PER calculé à la date du rapport (${fmt(row.pe_ratio, 2)}) est dans l'onglet Valorisation.` : 'Pas de PER officiel dans le dernier bulletin BRVM : valeur calculée à la date du rapport analysé.'}
+        />
         <StatTile label="P/B" value={fmt(row.price_to_book, 2)} />
         <StatTile label="Capitalisation" value={row.market_cap !== null ? fmtCompact(row.market_cap) : '—'} />
-        <StatTile label="Rdt dividende" value={pct(row.dividend_yield_percent)} />
+        <StatTile
+          label={official?.yield_percent != null ? 'Rdt dividende (BRVM)' : 'Rdt dividende (rapport)'}
+          value={official?.yield_percent != null ? `${fmt(official.yield_percent, 1)} %` : pct(row.dividend_yield_percent)}
+          tooltip={official?.yield_percent != null ? `Rendement net officiel du bulletin BRVM${officialDate}. Le rendement calculé à la date du rapport (${pct(row.dividend_yield_percent)}) est dans l'onglet Valorisation.` : 'Pas de rendement officiel dans le dernier bulletin BRVM : valeur calculée à la date du rapport analysé.'}
+        />
         <StatTile
           label="CAGR chiffre d'affaires"
           value={row.revenue_cagr.cagr_percent !== null ? pct(row.revenue_cagr.cagr_percent) : '—'}
@@ -885,7 +902,8 @@ export function FundamentalsDetailPanel({ row, valuationQuery }: { row: Fundamen
       {detailTab === 'valorisation' && (
         <div className="flex flex-col gap-5">
           <RatioGroup title="Valorisation">
-            <Ratio label="PER" value={fmt(row.pe_ratio, 2)} />
+            <Ratio label="PER à la date du rapport" value={fmt(row.pe_ratio, 2)} title={`Calculé avec le cours du ${row.market_context_date ?? 'jour de l’analyse'} : il diffère du PER officiel du jour affiché en haut.`} />
+            <Ratio label="PER officiel BRVM" value={fmt(official?.per ?? null, 2)} title={`Dernier bulletin BRVM${officialDate} — même chiffre que dans le carrousel.`} />
             <Ratio label="PEG (÷ croiss. CA)" value={fmt(row.peg_ratio, 2)} />
             <Ratio label="PEG (÷ croiss. résultat)" value={fmt(row.peg_earnings_ratio, 2)} />
             <Ratio label="P/B" value={fmt(row.price_to_book, 2)} />
@@ -912,7 +930,8 @@ export function FundamentalsDetailPanel({ row, valuationQuery }: { row: Fundamen
           </RatioGroup>
 
           <RatioGroup title="Dividende">
-            <Ratio label="Rendement" value={pct(row.dividend_yield_percent)} />
+            <Ratio label="Rendement à la date du rapport" value={pct(row.dividend_yield_percent)} title={`Calculé avec le cours du ${row.market_context_date ?? 'jour de l’analyse'}.`} />
+            <Ratio label="Rendement net officiel BRVM" value={official?.yield_percent != null ? `${fmt(official.yield_percent, 2)} %` : '—'} title={`Dernier bulletin BRVM${officialDate} — même chiffre que dans le carrousel.`} />
             <Ratio label="Taux de distribution (payout)" value={pct(row.payout_ratio_percent)} />
             <Ratio label="Taux de rétention" value={pct(row.retention_ratio_percent)} />
             <Ratio label="Couverture du dividende" value={fmt(row.dividend_coverage, 2)} title="Résultat net / dividendes versés" />

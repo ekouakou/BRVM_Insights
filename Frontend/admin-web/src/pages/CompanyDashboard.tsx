@@ -1,28 +1,34 @@
+import { lazy, Suspense } from 'react'
 import { CompanyBanner } from '../components/company/CompanyBanner'
+import { CompanyDossierExport } from '../components/company/CompanyDossierExport'
 import { DocumentModal } from '../components/company/DocumentModal'
 import { TABS, type TabId } from '../components/company/dashboardTabs'
 import { useCompanyDashboard, type CompanyDashboardData, type TabProps } from '../components/company/hooks/useCompanyDashboard'
-import { AnnouncementsTab } from '../components/company/tabs/AnnouncementsTab'
-import { BacktestTab } from '../components/company/tabs/BacktestTab'
-import { BulletinTab } from '../components/company/tabs/BulletinTab'
-import { ChatTab } from '../components/company/tabs/ChatTab'
-import { CombinedAnalysisTab } from '../components/company/tabs/CombinedAnalysisTab'
-import { EventsTab } from '../components/company/tabs/EventsTab'
-import { FlowTab } from '../components/company/tabs/FlowTab'
-import { GlobalAnalysisTab } from '../components/company/tabs/GlobalAnalysisTab'
-import { OperationsTab } from '../components/company/tabs/OperationsTab'
-import { OrderBookTab } from '../components/company/tabs/OrderBookTab'
-import { QuotesTab } from '../components/company/tabs/QuotesTab'
-import { RankingTab } from '../components/company/tabs/RankingTab'
-import { ReportsTab } from '../components/company/tabs/ReportsTab'
-import { RiskTab } from '../components/company/tabs/RiskTab'
-import { StudyTab } from '../components/company/tabs/StudyTab'
-import { CompanyFinancialStatements } from '../components/CompanyFinancialStatements'
-import { CompanyFundamentals } from '../components/CompanyFundamentals'
 import { QueryState } from '../components/QueryState'
-import { Card, Input, Tabs } from '../components/ui'
+import { Card, Input, LoadingState, Tabs } from '../components/ui'
 import { CompanyCarousel } from '../components/CompanyCarousel'
 import { todayIso } from '../lib/format'
+
+// Le code de chaque onglet n'est téléchargé qu'à sa première ouverture : la fiche s'affiche sans attendre les dix-huit autres.
+const AnnouncementsTab = lazy(() => import('../components/company/tabs/AnnouncementsTab').then((m) => ({ default: m.AnnouncementsTab })))
+const BacktestTab = lazy(() => import('../components/company/tabs/BacktestTab').then((m) => ({ default: m.BacktestTab })))
+const BulletinTab = lazy(() => import('../components/company/tabs/BulletinTab').then((m) => ({ default: m.BulletinTab })))
+const ChatTab = lazy(() => import('../components/company/tabs/ChatTab').then((m) => ({ default: m.ChatTab })))
+const CombinedAnalysisTab = lazy(() => import('../components/company/tabs/CombinedAnalysisTab').then((m) => ({ default: m.CombinedAnalysisTab })))
+const MarketFactorsTab = lazy(() => import('../components/company/tabs/MarketFactorsTab').then((m) => ({ default: m.MarketFactorsTab })))
+const EventsTab = lazy(() => import('../components/company/tabs/EventsTab').then((m) => ({ default: m.EventsTab })))
+const FlowTab = lazy(() => import('../components/company/tabs/FlowTab').then((m) => ({ default: m.FlowTab })))
+const GlobalAnalysisTab = lazy(() => import('../components/company/tabs/GlobalAnalysisTab').then((m) => ({ default: m.GlobalAnalysisTab })))
+const OperationsTab = lazy(() => import('../components/company/tabs/OperationsTab').then((m) => ({ default: m.OperationsTab })))
+const OrderBookTab = lazy(() => import('../components/company/tabs/OrderBookTab').then((m) => ({ default: m.OrderBookTab })))
+const QuotesTab = lazy(() => import('../components/company/tabs/QuotesTab').then((m) => ({ default: m.QuotesTab })))
+const RankingTab = lazy(() => import('../components/company/tabs/RankingTab').then((m) => ({ default: m.RankingTab })))
+const ReportsTab = lazy(() => import('../components/company/tabs/ReportsTab').then((m) => ({ default: m.ReportsTab })))
+const RiskTab = lazy(() => import('../components/company/tabs/RiskTab').then((m) => ({ default: m.RiskTab })))
+const StudyTab = lazy(() => import('../components/company/tabs/StudyTab').then((m) => ({ default: m.StudyTab })))
+const CompanyFinancialStatements = lazy(() => import('../components/CompanyFinancialStatements').then((m) => ({ default: m.CompanyFinancialStatements })))
+const CompanyExternalAnalyses = lazy(() => import('../components/CompanyExternalAnalyses').then((m) => ({ default: m.CompanyExternalAnalyses })))
+const CompanyFundamentals = lazy(() => import('../components/CompanyFundamentals').then((m) => ({ default: m.CompanyFundamentals })))
 
 function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: CompanyDashboardData }) {
   switch (tab) {
@@ -44,6 +50,8 @@ function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: 
       return <OrderBookTab {...common} />
     case 'evenements':
       return <EventsTab {...common} />
+    case 'facteurs':
+      return <MarketFactorsTab companyId={common.companyId} />
     case 'annonces':
       return <AnnouncementsTab {...common} />
     case 'operations':
@@ -60,6 +68,8 @@ function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: 
       return <RankingTab {...common} banner={data.banner} market={data.market} />
     case 'bulletin':
       return <BulletinTab {...common} banner={data.banner} quotes={data.quotes} global={data.global} market={data.market} bulletin={data.bulletin} />
+    case 'historique-analyses':
+      return <CompanyExternalAnalyses companyId={common.companyId} symbol={common.selectedCompany.symbol} startDate={common.startDate} endDate={common.endDate} />
   }
 }
 
@@ -98,6 +108,11 @@ export function CompanyDashboard() {
               <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Date de fin</span>
               <Input type="date" value={endDate} min={startDate} max={todayIso()} onChange={(e) => setEndDate(e.target.value)} />
             </label>
+            {selectedCompany && (
+              <div className="sm:ml-auto">
+                <CompanyDossierExport company={selectedCompany} startDate={startDate} endDate={endDate} />
+              </div>
+            )}
           </div>
         </div>
         {startDate > endDate && (
@@ -114,7 +129,9 @@ export function CompanyDashboard() {
         <>
           <CompanyBanner {...common} banner={data.banner} setActiveTab={setActiveTab} />
           <Tabs tabs={[...TABS]} active={activeTab} onChange={(id) => setActiveTab(id as TabId)} />
-          <ActiveTab tab={activeTab} common={common} data={data} />
+          <Suspense fallback={<LoadingState label="Chargement de l'onglet…" />}>
+            <ActiveTab tab={activeTab} common={common} data={data} />
+          </Suspense>
         </>
       )}
 

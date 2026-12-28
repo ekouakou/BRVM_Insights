@@ -26,6 +26,8 @@ import type {
   PressureResult,
 } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, Select, StatTile } from './ui'
+import { LazyMount } from './progressive'
+import { useProgressiveRows, useRecentPoints } from './useProgressive'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
 import { SellSimulator } from './SellSimulator'
 
@@ -245,7 +247,7 @@ export function ExecutionFlowPanel({
     enabled: !!companyId,
   })
 
-  const intervals = flowQuery.data?.intervals ?? []
+  const intervals = useMemo(() => flowQuery.data?.intervals ?? [], [flowQuery.data])
   const singleDay = useMemo(() => new Set(intervals.map((i) => i.trading_date)).size <= 1, [intervals])
 
   const chartData = useMemo(
@@ -261,6 +263,12 @@ export function ExecutionFlowPanel({
       })),
     [intervals, singleDay],
   )
+
+  // Longue période = des milliers d'intervalles : graphique et tableau s'affichent par tranches.
+  const chart = useRecentPoints(chartData, 400)
+  // Tableau : les intervalles les plus récents d'abord.
+  const recentIntervals = useMemo(() => [...intervals].reverse(), [intervals])
+  const intervalRows = useProgressiveRows(recentIntervals, 100)
 
   const totalExecuted = intervals.reduce((s, iv) => s + iv.executed_volume, 0)
   const hasLive = intervals.some((iv) => iv.live === 1)
@@ -374,7 +382,7 @@ export function ExecutionFlowPanel({
         {intervals.length > 0 && (
           <>
             <ResponsiveContainer width="100%" height={300}>
-              <ComposedChart data={chartData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+              <ComposedChart data={chart.visible} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-muted)" strokeOpacity={0.3} />
                 <XAxis dataKey="label" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
                 <YAxis yAxisId="vol" tick={{ fontSize: 10 }} width={70} tickFormatter={(v) => nf.format(v)} />
@@ -396,7 +404,7 @@ export function ExecutionFlowPanel({
                   }}
                 />
                 <Bar yAxisId="vol" dataKey="executed_volume" name="Volume exécuté">
-                  {chartData.map((d, i) => (
+                  {chart.visible.map((d, i) => (
                     <Cell
                       key={i}
                       fill={
@@ -414,6 +422,7 @@ export function ExecutionFlowPanel({
                 <Line yAxisId="price" dataKey="price" name="Cours" stroke="var(--chart-1)" dot={false} strokeWidth={1.5} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
+            {chart.note}
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               Barres : <Swatch color="var(--chart-positive)" /> pression acheteuse <Nature kind="estime" /> ·{' '}
               <Swatch color="var(--chart-negative)" /> pression vendeuse <Nature kind="estime" /> ·{' '}
@@ -475,7 +484,11 @@ export function ExecutionFlowPanel({
         </div>
         {heatmapQuery.isLoading && <LoadingState />}
         {heatmapQuery.error && <ErrorState message={(heatmapQuery.error as Error).message} />}
-        {heatmapQuery.data && <HeatmapGrid data={heatmapQuery.data} metric={heatmapMetric} />}
+        {heatmapQuery.data && (
+          <LazyMount minHeight={300}>
+            <HeatmapGrid data={heatmapQuery.data} metric={heatmapMetric} />
+          </LazyMount>
+        )}
       </Card>
 
       <Card title="Détail des intervalles">
@@ -492,7 +505,7 @@ export function ExecutionFlowPanel({
                 </tr>
               </thead>
               <tbody>
-                {intervals.map((iv, i) => (
+                {intervalRows.visible.map((iv, i) => (
                   <tr key={i} className="border-t border-gray-100 dark:border-gray-800">
                     <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums">
                       {iv.trading_date} {iv.is_closing_auction ? '— fixing de clôture' : `${iv.interval_start.slice(11, 16)} → ${iv.interval_end.slice(11, 16)}`}
@@ -510,6 +523,7 @@ export function ExecutionFlowPanel({
                 ))}
               </tbody>
             </table>
+            {intervalRows.footer}
           </div>
         ) : (
           <p className="text-sm text-gray-500 dark:text-gray-400">Aucun intervalle sur la sélection.</p>
@@ -808,6 +822,9 @@ export function OrderBookLiquidityPanel({
   })
 
   const snapshots = snapshotsQuery.data?.snapshots ?? []
+  // Frise : des milliers d'événements sur une longue période, affichés par tranches.
+  const timelineEvents = useMemo(() => timelineQuery.data?.events ?? [], [timelineQuery.data])
+  const timelineRows = useProgressiveRows(timelineEvents, 100)
   const lastSnapshot = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null
   const chartData = useMemo(
     () =>
@@ -1026,7 +1043,7 @@ export function OrderBookLiquidityPanel({
         )}
         {timelineQuery.data && timelineQuery.data.events.length > 0 && (
           <ul className="max-h-80 overflow-y-auto flex flex-col gap-1 text-sm">
-            {timelineQuery.data.events.map((e, i) => (
+            {timelineRows.visible.map((e, i) => (
               <li key={i} className="flex items-baseline gap-2 text-gray-700 dark:text-gray-300">
                 <span className="whitespace-nowrap tabular-nums text-xs text-gray-400 dark:text-gray-500">
                   {e.datetime.slice(0, 16)}
@@ -1038,6 +1055,7 @@ export function OrderBookLiquidityPanel({
                 </span>
               </li>
             ))}
+            {timelineRows.footer && <li>{timelineRows.footer}</li>}
           </ul>
         )}
       </Card>

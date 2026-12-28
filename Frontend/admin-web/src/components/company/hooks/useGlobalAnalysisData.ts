@@ -96,6 +96,8 @@ export function useGlobalAnalysisData(
     backtest_default_rule: backtestQuery.data
       ? {
           rule: backtestQuery.data.rule,
+          start_date: backtest.settings.startDate,
+          end_date: backtest.settings.endDate,
           total_trades: backtestQuery.data.total_trades,
           win_rate_percent: backtestQuery.data.win_rate_percent,
           strategy_return_percent: backtestQuery.data.strategy_return_percent,

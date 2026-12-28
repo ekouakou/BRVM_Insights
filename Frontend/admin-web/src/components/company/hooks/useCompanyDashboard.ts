@@ -4,7 +4,7 @@ import { useBacktestData } from './useBacktestData'
 import { useBannerData } from './useBannerData'
 import { useBulletinData } from './useBulletinData'
 import { useCombinedAnalysisData } from './useCombinedAnalysisData'
-import { useDashboardPeriod } from './useDashboardPeriod'
+import { usePeriod } from '../../../lib/usePeriod'
 import { useDashboardSelection } from './useDashboardSelection'
 import { useGlobalAnalysisData } from './useGlobalAnalysisData'
 import { useMarketData } from './useMarketData'
@@ -31,7 +31,7 @@ export interface DashboardContext {
  */
 export function useCompanyDashboard() {
   const selection = useDashboardSelection()
-  const period = useDashboardPeriod()
+  const period = usePeriod()
   const context: DashboardContext = {
     companyId: selection.companyId,
     selectedCompany: selection.selectedCompany,

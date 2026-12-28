@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { bulletinDownloadUrl, callApi, uploadFile } from '../lib/apiClient'
+import { bulletinFilePath, callApi, uploadFile } from '../lib/apiClient'
+import { OpenPdfButton } from '../components/FileButtons'
 import type {
   BulletinAnalysis,
   BulletinAnalysisStats,
@@ -689,14 +690,7 @@ export function Bulletins() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href={bulletinDownloadUrl(viewQuery.data.id)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex w-fit items-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                >
-                  <EyeIcon /> Ouvrir le PDF original
-                </a>
+                <OpenPdfButton path={bulletinFilePath(viewQuery.data.id)} externalUrl={viewQuery.data.file_url} />
                 {viewQuery.data.text_extracted && viewQuery.data.markdown_status !== 'success' && viewQuery.data.markdown_status !== 'processing' && (
                   <Button variant="secondary" onClick={() => formatMarkdownMutation.mutate(viewQuery.data!.id)} disabled={formatMarkdownMutation.isPending}>
                     <span className="flex items-center gap-2">

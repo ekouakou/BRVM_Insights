@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
-import type { Company, CompositeScoreRow, ScreenerRow } from '../lib/types'
+import { useCompanies } from '../lib/useCompanies'
+import type { CompositeScoreRow, ScreenerRow } from '../lib/types'
 import { Card, ErrorState, InfoPanel, Input, LoadingState, SearchableSelect, Select, SortableTh, Tabs } from '../components/ui'
 import { ChartAiAnalysis } from '../components/ChartAiAnalysis'
-import { fmt as fmtDecimal, todayIso, daysAgoIso } from '../lib/format'
+import { fmt as fmtDecimal, todayIso } from '../lib/format'
+import { usePeriod } from '../lib/usePeriod'
 import { compareNullable, type SortDir } from '../lib/sort'
 
 const LIQUIDITY_LEVELS = ['Élevée', 'Moyenne', 'Faible', 'Illiquide'] as const
@@ -56,8 +58,7 @@ function fmtSub(n: number | null): string {
 
 export function Screener() {
   const [activeTab, setActiveTab] = useState<'filters' | 'composite_score'>('filters')
-  const [startDate, setStartDate] = useState(daysAgoIso(30))
-  const [endDate, setEndDate] = useState(todayIso())
+  const { startDate, setStartDate, endDate, setEndDate } = usePeriod()
   const [sectorId, setSectorId] = useState('')
   const [minScore, setMinScore] = useState('')
   const [maxScore, setMaxScore] = useState('')
@@ -71,10 +72,7 @@ export function Screener() {
   const [screenerSort, setScreenerSort] = useState<{ key: ScreenerSortKey; dir: SortDir } | null>(null)
   const [compositeSort, setCompositeSort] = useState<{ key: CompositeSortKey; dir: SortDir } | null>(null)
 
-  const companiesQuery = useQuery({
-    queryKey: ['companies-list'],
-    queryFn: () => callApi<Company[]>('api_companies.php', 'list', { per_page: 200, active: 1 }),
-  })
+  const companiesQuery = useCompanies()
 
   const sectorOptions = useMemo(() => {
     const byId = new Map<number, string>()
@@ -356,14 +354,14 @@ export function Screener() {
                       />
                       <SortableTh
                         label="Rang secteur"
-                        help="Position de l'entreprise dans son propre secteur, classée par performance de cours sur la période choisie (1 = la meilleure performance du secteur). Une entreprise à +5 % dans un secteur qui recule en moyenne est plus significative qu'une entreprise à +5 % dans un secteur déjà en forte hausse — ce rang te dit si la performance vient du titre lui-même ou de tout son secteur."
+                        help="Position de l'entreprise dans son propre secteur, classée par performance (dividendes compris) sur la période choisie (1 = la meilleure performance du secteur). Une entreprise à +5 % dans un secteur qui recule en moyenne est plus significative qu'une entreprise à +5 % dans un secteur déjà en forte hausse — ce rang te dit si la performance vient du titre lui-même ou de tout son secteur."
                         active={screenerSort?.key === 'sector_rank'}
                         dir={screenerSort?.dir ?? 'desc'}
                         onClick={() => toggleScreenerSort('sector_rank')}
                       />
                       <SortableTh
                         label="Perf. période"
-                        help="Variation du cours entre le premier et le dernier jour de la période sélectionnée en haut de page (pas la veille). Sert à repérer une tendance qui s'installe, pas un mouvement d'un seul jour — élargis ou réduis la période selon l'horizon qui t'intéresse."
+                        help="Performance entre le premier et le dernier jour de la période choisie, dividendes nets compris et divisions d'actions corrigées. Sert à repérer une tendance qui s'installe, pas un mouvement d'un seul jour."
                         active={screenerSort?.key === 'period_performance_percent'}
                         dir={screenerSort?.dir ?? 'desc'}
                         onClick={() => toggleScreenerSort('period_performance_percent')}
@@ -399,7 +397,7 @@ export function Screener() {
                       <SortableTh
                         label="Liquidité"
                         align="left"
-                        help="Facilité à acheter ou revendre ce titre rapidement sans faire bouger le cours, estimée à partir du volume et du carnet d'ordres récents. Illiquide/Faible = position difficile à sortir vite même avec un bon signal — à manier avec précaution, surtout pour de gros montants."
+                        help="Facilité à acheter ou revendre ce titre rapidement sans faire bouger le cours, estimée à partir des montants échangés en FCFA lors d'une séance ordinaire et du nombre de séances sans échange. Illiquide/Faible = position difficile à sortir vite même avec un bon signal — à manier avec précaution, surtout pour de gros montants."
                         active={screenerSort?.key === 'liquidity'}
                         dir={screenerSort?.dir ?? 'desc'}
                         onClick={() => toggleScreenerSort('liquidity')}
@@ -495,27 +493,33 @@ export function Screener() {
           <InfoPanel>
             <p>
               <strong>À quoi sert cet onglet.</strong> Un score de synthèse 0-100 par entreprise, combinant en une
-              seule note pondérée les 6 dimensions déjà présentes séparément ailleurs dans l'application :
-              Fondamental (30%), Technique (25%), Momentum (15%), Liquidité (10%), Secteur (10%), Marché (10%).
+              seule note pondérée 6 dimensions qui reposent chacune sur une information différente :
+              Fondamental (30%), Technique (25%), Momentum (15%), Liquidité (10%), Prix vs secteur (10%),
+              Stabilité (10%).
               Ce n'est PAS un signal d'achat/vente ni une prédiction — un outil de tri rapide parmi de nombreuses
               entreprises, pas une recommandation.
             </p>
             <p>
-              <strong>Fondamental.</strong> Moyenne de plusieurs ratios déjà extraits par IA des rapports financiers
-              (PER, rendement du dividende, ROE, croissance du chiffre d'affaires, marge nette — page Fondamentaux),
-              chacun ramené sur une échelle 0-100 par un barème simple. Vide si aucun rapport financier n'a encore
-              été traité avec succès pour cette entreprise.
+              <strong>Fondamental.</strong> Moyenne de cinq ratios ramenés sur 0-100 : PER et rendement du
+              dividende (bulletin officiel de la BRVM), ROE, croissance annuelle du chiffre d'affaires et marge nette
+              (rapports financiers). Sans rapport traité, seuls le PER et le rendement comptent.
             </p>
             <p>
               <strong>Technique.</strong> Le même score composite -2/+2 que les pages Cotations/Screener (RSI/MACD/
               tendance/Bollinger), simplement ramené sur une échelle 0-100.
             </p>
             <p>
-              <strong>Momentum / Marché.</strong> Momentum = performance de cours sur la période sélectionnée.
-              Marché = cette même performance comparée à celle de BRVM-COMPOSITE sur la même période
-              (surperformance ou sous-performance relative) — deux mesures liées mais différentes : un titre peut
-              avoir un bon Momentum (il monte) tout en ayant un Marché faible (il monte moins vite que l'ensemble
-              du marché).
+              <strong>Momentum.</strong> Performance du titre, dividendes compris, moins celle de l'indice sur la
+              même période : 50 = comme l'indice, 100 = 20 points de mieux, 0 = 20 points de moins. C'est la seule
+              dimension qui regarde la performance.
+            </p>
+            <p>
+              <strong>Prix vs secteur.</strong> PER et rendement comparés à la médiane du secteur : 50 = dans la
+              moyenne, plus haut = moins cher ou plus généreux que ses pairs.
+            </p>
+            <p>
+              <strong>Stabilité.</strong> Classement par volatilité : 100 = le titre le plus calme de la cote. Un
+              titre très peu échangé paraît calme : regarde aussi sa liquidité.
             </p>
             <p>
               <strong>Couverture.</strong> Une entreprise sans fondamentaux disponibles n'est pas pénalisée par un
@@ -566,7 +570,7 @@ export function Screener() {
               <div className="mb-3 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
                 <span>
                   {compositeRows.length} entreprise(s) · pondérations : Fondamental 30% · Technique 25% · Momentum
-                  15% · Liquidité 10% · Secteur 10% · Marché 10%
+                  15% · Liquidité 10% · Prix vs secteur 10% · Stabilité 10%
                 </span>
                 <span className="ml-auto italic">Clique un en-tête de colonne pour trier.</span>
               </div>
@@ -600,7 +604,7 @@ export function Screener() {
                       />
                       <SortableTh
                         label="Fondam."
-                        help="Moyenne de plusieurs ratios financiers déjà extraits par IA des rapports (PER, rendement du dividende, ROE, croissance du chiffre d'affaires, marge nette — page Fondamentaux), ramenée sur une échelle 0-100. Vide (—) si aucun rapport financier n'a encore été analysé avec succès pour cette entreprise."
+                        help="Moyenne du PER et du rendement (bulletin officiel BRVM), du ROE, de la croissance annuelle du chiffre d'affaires et de la marge nette (rapports financiers), chacun ramené sur 0-100."
                         active={compositeSort?.key === 'fundamental'}
                         dir={compositeSort?.dir ?? 'desc'}
                         onClick={() => toggleCompositeSort('fundamental')}
@@ -614,7 +618,7 @@ export function Screener() {
                       />
                       <SortableTh
                         label="Moment."
-                        help="Performance du cours sur la période sélectionnée, ramenée sur une échelle 0-100 — plus le titre a progressé sur la période, plus ce sous-score est élevé."
+                        help="Performance dividendes compris moins celle de l'indice sur la période : 50 = comme l'indice, 100 = 20 points de mieux, 0 = 20 points de moins."
                         active={compositeSort?.key === 'momentum'}
                         dir={compositeSort?.dir ?? 'desc'}
                         onClick={() => toggleCompositeSort('momentum')}
@@ -627,15 +631,15 @@ export function Screener() {
                         onClick={() => toggleCompositeSort('liquidity')}
                       />
                       <SortableTh
-                        label="Rang secteur"
-                        help="Rang de l'entreprise dans son secteur par performance de cours sur la période, ramené sur une échelle 0-100 (meilleure performance du secteur = note proche de 100)."
+                        label="Prix/sect."
+                        help="PER et rendement comparés à la médiane du secteur : 50 = dans la moyenne, au-dessus = moins cher ou plus généreux que ses pairs."
                         active={compositeSort?.key === 'sector_sub'}
                         dir={compositeSort?.dir ?? 'desc'}
                         onClick={() => toggleCompositeSort('sector_sub')}
                       />
                       <SortableTh
-                        label="Marché"
-                        help="Performance du titre comparée à celle de l'indice BRVM-COMPOSITE sur la même période (surperformance ou sous-performance relative au marché), ramenée sur une échelle 0-100."
+                        label="Stabilité"
+                        help="Classement par volatilité : 100 = le titre le plus calme de la cote. Un titre très peu échangé paraît calme, regarde aussi sa liquidité."
                         active={compositeSort?.key === 'market'}
                         dir={compositeSort?.dir ?? 'desc'}
                         onClick={() => toggleCompositeSort('market')}

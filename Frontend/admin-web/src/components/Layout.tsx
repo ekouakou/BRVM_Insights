@@ -68,6 +68,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
       { to: '/analysis', label: 'Analyse IA' },
       { to: '/comparison', label: 'Comparaison & statistiques' },
       { to: '/market-insights', label: 'Analyses BRVM' },
+      { to: '/market-factors', label: 'Facteurs de marché' },
       { to: '/backtest', label: 'Backtest marché' },
     ],
   },
@@ -81,11 +82,16 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; end?:
   {
     section: 'Admin & données',
     items: [
+      { to: '/data-reliability', label: 'Fiabilité des données' },
       { to: '/sync', label: 'Synchronisation' },
       { to: '/reports', label: 'Rapports' },
       { to: '/bulletins', label: 'Bulletins' },
       { to: '/ocr', label: 'OCR rapports scannés' },
     ],
+  },
+  {
+    section: 'Aide',
+    items: [{ to: '/dictionnaire', label: 'Dictionnaire' }],
   },
 ]
 
