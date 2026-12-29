@@ -42,6 +42,21 @@ function sentimentColor(sentiment: string) {
   }
 }
 
+/** Énumère les jours ouvrés (lun–ven) entre deux dates YYYY-MM-DD incluses. */
+function enumerateWeekdays(start: string, end: string): string[] {
+  const dates: string[] = []
+  const cursor = new Date(`${start}T00:00:00Z`)
+  const endDate = new Date(`${end}T00:00:00Z`)
+  while (cursor <= endDate) {
+    const day = cursor.getUTCDay()
+    if (day !== 0 && day !== 6) {
+      dates.push(cursor.toISOString().slice(0, 10))
+    }
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
+  }
+  return dates
+}
+
 export function Bulletins() {
   const [results, setResults] = useState<Record<number, BulletinProcessResult>>({})
   const [pendingId, setPendingId] = useState<number | null>(null)
@@ -58,6 +73,21 @@ export function Bulletins() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showComparison, setShowComparison] = useState(false)
   const [lookupDate, setLookupDate] = useState('')
+  const [rangeStart, setRangeStart] = useState('')
+  const [rangeEnd, setRangeEnd] = useState('')
+  const [rangeSearching, setRangeSearching] = useState(false)
+  const [rangeProgress, setRangeProgress] = useState<{
+    done: number
+    total: number
+    currentDate: string
+    added: number
+    alreadyKnown: number
+    notFound: number
+    failed: number
+    cancelled?: boolean
+  } | null>(null)
+  const [rangeError, setRangeError] = useState<string | null>(null)
+  const rangeCancelRef = useRef(false)
   const [showRawText, setShowRawText] = useState(false)
   const [isEditingMarkdown, setIsEditingMarkdown] = useState(false)
   const [editedMarkdown, setEditedMarkdown] = useState('')
@@ -170,6 +200,81 @@ export function Bulletins() {
       }
     },
   })
+
+  async function runRangeLookup() {
+    if (!rangeStart || !rangeEnd || rangeStart > rangeEnd || rangeSearching) return
+    const dates = enumerateWeekdays(rangeStart, rangeEnd)
+    setRangeError(null)
+    if (dates.length === 0) {
+      setRangeProgress({
+        done: 0,
+        total: 0,
+        currentDate: '',
+        added: 0,
+        alreadyKnown: 0,
+        notFound: 0,
+        failed: 0,
+      })
+      return
+    }
+
+    const knownDates = new Set((listQuery.data ?? []).map((b) => b.publish_date))
+    rangeCancelRef.current = false
+    setRangeSearching(true)
+    const progress = {
+      done: 0,
+      total: dates.length,
+      currentDate: dates[0],
+      added: 0,
+      alreadyKnown: 0,
+      notFound: 0,
+      failed: 0,
+      cancelled: false,
+    }
+    setRangeProgress({ ...progress })
+
+    for (const date of dates) {
+      if (rangeCancelRef.current) {
+        progress.cancelled = true
+        setRangeProgress({ ...progress })
+        break
+      }
+
+      progress.currentDate = date
+      setRangeProgress({ ...progress })
+
+      if (knownDates.has(date)) {
+        progress.alreadyKnown += 1
+        progress.done += 1
+        setRangeProgress({ ...progress })
+        continue
+      }
+
+      try {
+        const result = await callApi<BulletinLookupResult>('api_bulletins.php', 'lookup_by_date', { date })
+        if (result.found) {
+          if (result.already_known) {
+            progress.alreadyKnown += 1
+          } else {
+            progress.added += 1
+            knownDates.add(date)
+            queryClient.invalidateQueries({ queryKey: ['bulletins-list'] })
+            queryClient.invalidateQueries({ queryKey: ['bulletin-stats'] })
+          }
+        } else {
+          progress.notFound += 1
+        }
+      } catch (err) {
+        progress.failed += 1
+        setRangeError((err as Error).message)
+      }
+
+      progress.done += 1
+      setRangeProgress({ ...progress })
+    }
+
+    setRangeSearching(false)
+  }
 
   const compareMutation = useMutation({
     mutationFn: (forceRefresh: boolean) =>
@@ -502,25 +607,88 @@ export function Bulletins() {
           </div>
         </div>
 
-        <div className="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-gray-200 p-3 dark:border-gray-800">
-          <label className="w-44">
-            <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Rechercher une date précise</span>
-            <Input type="date" value={lookupDate} onChange={(e) => setLookupDate(e.target.value)} />
-          </label>
-          <Button
-            variant="secondary"
-            onClick={() => lookupMutation.mutate(lookupDate)}
-            disabled={!lookupDate || lookupMutation.isPending}
-          >
-            <span className="flex items-center gap-2">
-              <RetryIcon spinning={lookupMutation.isPending} />
-              {lookupMutation.isPending ? 'Recherche…' : 'Rechercher sur brvm.org'}
-            </span>
-          </Button>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Utile pour un bulletin plus ancien que les ~10-11 derniers jours (fiable depuis fin 2021 environ — le site utilisait un autre format d'URL avant).
-          </p>
+        <div className="mb-3 space-y-3 rounded-md border border-gray-200 p-3 dark:border-gray-800">
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="w-44">
+              <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Rechercher une date précise</span>
+              <Input type="date" value={lookupDate} onChange={(e) => setLookupDate(e.target.value)} />
+            </label>
+            <Button
+              variant="secondary"
+              onClick={() => lookupMutation.mutate(lookupDate)}
+              disabled={!lookupDate || lookupMutation.isPending || rangeSearching}
+            >
+              <span className="flex items-center gap-2">
+                <RetryIcon spinning={lookupMutation.isPending} />
+                {lookupMutation.isPending ? 'Recherche…' : 'Rechercher sur brvm.org'}
+              </span>
+            </Button>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Utile pour un bulletin plus ancien que les ~10-11 derniers jours (fiable depuis fin 2021 environ — le site utilisait un autre format d'URL avant).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-800">
+            <label className="w-44">
+              <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Période — Du</span>
+              <Input
+                type="date"
+                value={rangeStart}
+                max={rangeEnd || undefined}
+                disabled={rangeSearching}
+                onChange={(e) => setRangeStart(e.target.value)}
+              />
+            </label>
+            <label className="w-44">
+              <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Au</span>
+              <Input
+                type="date"
+                value={rangeEnd}
+                min={rangeStart || undefined}
+                disabled={rangeSearching}
+                onChange={(e) => setRangeEnd(e.target.value)}
+              />
+            </label>
+            <Button
+              variant="secondary"
+              onClick={runRangeLookup}
+              disabled={!rangeStart || !rangeEnd || rangeStart > rangeEnd || rangeSearching || lookupMutation.isPending}
+            >
+              <span className="flex items-center gap-2">
+                <RetryIcon spinning={rangeSearching} />
+                {rangeSearching && rangeProgress
+                  ? `Recherche… (${rangeProgress.done}/${rangeProgress.total}) — ${rangeProgress.currentDate}`
+                  : 'Rechercher sur la période'}
+              </span>
+            </Button>
+            {rangeSearching && (
+              <Button variant="secondary" onClick={() => { rangeCancelRef.current = true }}>
+                Arrêter
+              </Button>
+            )}
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              Parcourt la période jour ouvré par jour ouvré (lun–ven) et ajoute chaque bulletin trouvé.
+            </p>
+          </div>
+          {rangeStart && rangeEnd && rangeStart > rangeEnd && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              La date de début doit être antérieure ou égale à la date de fin.
+            </p>
+          )}
         </div>
+
+        {rangeError && (
+          <div className="mb-3">
+            <ErrorState message={rangeError} />
+          </div>
+        )}
+        {rangeProgress && (
+          <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+            {rangeProgress.total === 0
+              ? 'Aucun jour ouvré (lun–ven) dans la période sélectionnée.'
+              : `Recherche sur la période ${rangeSearching ? 'en cours' : rangeProgress.cancelled ? 'interrompue' : 'terminée'} (${rangeProgress.done}/${rangeProgress.total} jour(s)) : ${rangeProgress.added} ajouté(s), ${rangeProgress.alreadyKnown} déjà connu(s), ${rangeProgress.notFound} introuvable(s)${rangeProgress.failed ? `, ${rangeProgress.failed} erreur(s)` : ''}.`}
+          </p>
+        )}
 
         {lookupMutation.isError && (
           <div className="mb-3">
