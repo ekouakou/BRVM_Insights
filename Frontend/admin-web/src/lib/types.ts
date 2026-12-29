@@ -2548,6 +2548,34 @@ export interface DividendCalendarResult {
   note: string
 }
 
+export interface DividendForecast {
+  company_id: number
+  symbol: string
+  name: string
+  estimated_date: string
+  window_start: string
+  window_end: string
+  days_from_today: number
+  status: 'annonce' | 'attendu_bientot' | 'a_venir' | 'en_retard'
+  confidence: 'regulier' | 'modere' | 'faible'
+  years_count: number
+  payments_count: number
+  spread_days: number
+  last_date: string
+  last_amount: number
+  avg_amount: number
+  last_price: number | null
+  estimated_yield_percent: number | null
+  announced_amount: number | null
+  history: { event_date: string; amount: number; description: string | null }[]
+}
+
+export interface DividendForecastResult {
+  as_of: string
+  forecasts: DividendForecast[]
+  coverage: DividendCoverage
+}
+
 export interface VolatilityRow {
   company_id: number
   symbol: string

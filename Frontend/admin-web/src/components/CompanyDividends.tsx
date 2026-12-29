@@ -6,6 +6,7 @@ import { nf } from '../lib/format'
 import type { DividendCoverage, DividendRankingResult } from '../lib/types'
 import { Card, ErrorState, LoadingState, StatTile } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
+import { DividendForecastCard } from './DividendForecastCard'
 
 /**
  * Onglet « Dividendes » du tableau de bord entreprise : l'historique des
@@ -58,6 +59,7 @@ export function CompanyDividends({ companyId, symbol }: { companyId: number; sym
 
   return (
     <div className="flex flex-col gap-4">
+      <DividendForecastCard companyId={companyId} symbol={symbol} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Versements connus" value={history.payments} />
         <StatTile label="Dernier rendement" value={lastYield !== null ? `${lastYield}%` : '—'} tone={lastYield !== null && lastYield >= 5 ? 'positive' : 'default'} />

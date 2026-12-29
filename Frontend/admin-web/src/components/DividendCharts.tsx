@@ -6,6 +6,7 @@ import { nf } from '../lib/format'
 import type { DividendCalendarResult, DividendRankingResult } from '../lib/types'
 import { Card, ErrorState, LoadingState, Select, StatTile } from './ui'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
+import { DividendForecastCard } from './DividendForecastCard'
 
 /**
  * Graphes de dividendes : rendement par entreprise, calendrier des
@@ -82,6 +83,8 @@ export function DividendCharts() {
           </div>
         </div>
       </Card>
+
+      <DividendForecastCard />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Entreprises avec dividende connu" value={ranking.rows.length} />
