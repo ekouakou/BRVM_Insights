@@ -77,6 +77,9 @@ class ReportsAPI {
                 case 'match_companies':
                     return $this->matchCompanies($input);
 
+                case 'publication_calendar':
+                    return $this->getPublicationCalendar($input);
+
                 case 'download':
                     $this->downloadReport($input); // termine par exit(), ne renvoie jamais de JSON
                     return null;
@@ -783,6 +786,283 @@ class ReportsAPI {
                 'new_reports' => $newReports,
             ],
         ];
+    }
+
+    private function getPublicationCalendar($input) {
+        $companyId = (int) ($input['company_id'] ?? $_GET['company_id'] ?? 0);
+        if ($companyId <= 0) {
+            throw new Exception("company_id requis");
+        }
+
+        $company = $this->crud->findById('companies', $companyId);
+        if (!$company) {
+            throw new Exception("Entreprise introuvable");
+        }
+
+        $rows = $this->crud->executeCustomQuery(
+            "SELECT id, report_type, title, publish_date
+             FROM company_reports
+             WHERE company_id = ? AND publish_date IS NOT NULL
+             ORDER BY publish_date ASC",
+            [$companyId]
+        ) ?: [];
+
+        // Règles calendaires BRVM / SYSCOHADA (exercice du 01/01 au 31/12).
+        $specs = [
+            'T1' => [
+                'label' => '1er Trimestre (T1)',
+                'publication_label' => 'Rapport d’activités du 1er trimestre',
+                'period_start_mmdd' => '01-01',
+                'period_end_mmdd' => '03-31',
+                'default_min_days' => 30,
+                'default_max_days' => 45,
+                'default_median_days' => 37,
+                'max_valid_days' => 150,
+            ],
+            'S1' => [
+                'label' => '1er Semestre (S1 / T2)',
+                'publication_label' => 'Rapport semestriel (cumul S1)',
+                'period_start_mmdd' => '01-01',
+                'period_end_mmdd' => '06-30',
+                'default_min_days' => 30,
+                'default_max_days' => 120,
+                'default_median_days' => 62,
+                'max_valid_days' => 200,
+            ],
+            'T3' => [
+                'label' => '3e Trimestre (T3)',
+                'publication_label' => 'Rapport d’activités du 3e trimestre (9 mois)',
+                'period_start_mmdd' => '01-01',
+                'period_end_mmdd' => '09-30',
+                'default_min_days' => 30,
+                'default_max_days' => 45,
+                'default_median_days' => 37,
+                'max_valid_days' => 150,
+            ],
+            'ANNUEL' => [
+                'label' => 'États financiers annuels (T4)',
+                'publication_label' => 'États financiers annuels (bilan complet)',
+                'period_start_mmdd' => '01-01',
+                'period_end_mmdd' => '12-31',
+                'default_min_days' => 60,
+                'default_max_days' => 120,
+                'default_median_days' => 105,
+                'max_valid_days' => 240,
+            ],
+        ];
+
+        $delaysByPeriod = ['T1' => [], 'S1' => [], 'T3' => [], 'ANNUEL' => []];
+        $matchedByPeriodYear = [];
+
+        foreach ($rows as $row) {
+            $classified = $this->classifyReportPeriod($row['report_type'] ?? '', $row['title'] ?? '', $row['publish_date']);
+            if ($classified === null) {
+                continue;
+            }
+            [$periodKey, $fiscalYear] = $classified;
+            $key = $periodKey . ':' . $fiscalYear;
+
+            // On garde le premier rapport principal trouvé (ou on privilégie etats_financiers / annuel sur attestation_cac).
+            if (!isset($matchedByPeriodYear[$key])) {
+                $matchedByPeriodYear[$key] = [
+                    'id' => (int) $row['id'],
+                    'title' => $row['title'],
+                    'publish_date' => $row['publish_date'],
+                    'report_type' => $row['report_type'],
+                ];
+            }
+
+            $periodEnd = sprintf('%04d-%s', $fiscalYear, $specs[$periodKey]['period_end_mmdd']);
+            $delayDays = (int) round((strtotime($row['publish_date']) - strtotime($periodEnd)) / 86400);
+            if ($delayDays >= 5 && $delayDays <= $specs[$periodKey]['max_valid_days']) {
+                $delaysByPeriod[$periodKey][] = $delayDays;
+            }
+        }
+
+        // Statistiques historiques par période (médiane + min/max bornés).
+        $statsByPeriod = [];
+        foreach ($specs as $periodKey => $spec) {
+            $delays = $delaysByPeriod[$periodKey];
+            sort($delays);
+            $count = count($delays);
+            if ($count > 0) {
+                $mid = intdiv($count, 2);
+                $median = $count % 2 === 1 ? $delays[$mid] : (int) round(($delays[$mid - 1] + $delays[$mid]) / 2);
+                $minDelay = $count >= 2 ? max($spec['default_min_days'] - 10, min($delays)) : max(15, $median - 10);
+                $maxDelay = $count >= 2 ? min($spec['max_valid_days'], max($delays)) : min($spec['max_valid_days'], $median + 10);
+                $statsByPeriod[$periodKey] = [
+                    'median_days' => $median,
+                    'min_days' => min($minDelay, $median),
+                    'max_days' => max($maxDelay, $median),
+                    'sample_count' => $count,
+                    'source' => $count >= 2 ? 'historique' : 'historique_partiel',
+                ];
+            } else {
+                $statsByPeriod[$periodKey] = [
+                    'median_days' => $spec['default_median_days'],
+                    'min_days' => $spec['default_min_days'],
+                    'max_days' => $spec['default_max_days'],
+                    'sample_count' => 0,
+                    'source' => 'reglementaire',
+                ];
+            }
+        }
+
+        $today = date('Y-m-d');
+        $currentYear = (int) date('Y');
+        $currentMonth = (int) date('n');
+
+        $targets = [];
+        // Inclure l'annuel N-1 s'il n'est pas encore publié ou si on est au 1er semestre.
+        if ($currentMonth <= 6 || !isset($matchedByPeriodYear['ANNUEL:' . ($currentYear - 1)])) {
+            $targets[] = ['ANNUEL', $currentYear - 1];
+        }
+        $targets[] = ['T1', $currentYear];
+        $targets[] = ['S1', $currentYear];
+        $targets[] = ['T3', $currentYear];
+        $targets[] = ['ANNUEL', $currentYear];
+        if ($currentMonth >= 10) {
+            $targets[] = ['T1', $currentYear + 1];
+        }
+
+        $items = [];
+        foreach ($targets as [$periodKey, $fiscalYear]) {
+            $spec = $specs[$periodKey];
+            $stat = $statsByPeriod[$periodKey];
+            $periodStart = sprintf('%04d-%s', $fiscalYear, $spec['period_start_mmdd']);
+            $periodEnd = sprintf('%04d-%s', $fiscalYear, $spec['period_end_mmdd']);
+
+            $estimatedDate = date('Y-m-d', strtotime($periodEnd . ' +' . $stat['median_days'] . ' days'));
+            $windowStart = date('Y-m-d', strtotime($periodEnd . ' +' . $stat['min_days'] . ' days'));
+            $windowEnd = date('Y-m-d', strtotime($periodEnd . ' +' . $stat['max_days'] . ' days'));
+
+            $matched = $matchedByPeriodYear[$periodKey . ':' . $fiscalYear] ?? null;
+            if ($matched !== null) {
+                $status = 'publie';
+            } elseif ($today > $windowEnd) {
+                $status = 'en_retard';
+            } elseif ($today >= $periodEnd || $today >= date('Y-m-d', strtotime($windowStart . ' -14 days'))) {
+                $status = 'attendu_bientot';
+            } else {
+                $status = 'a_venir';
+            }
+
+            $items[] = [
+                'period_key' => $periodKey,
+                'fiscal_year' => $fiscalYear,
+                'label' => $spec['label'],
+                'publication_label' => $spec['publication_label'],
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'estimated_date' => $estimatedDate,
+                'window_start' => $windowStart,
+                'window_end' => $windowEnd,
+                'median_delay_days' => $stat['median_days'],
+                'sample_count' => $stat['sample_count'],
+                'source' => $stat['source'],
+                'status' => $status,
+                'matched_report' => $matched,
+            ];
+        }
+
+        usort($items, function ($a, $b) {
+            return strcmp($a['estimated_date'], $b['estimated_date']);
+        });
+
+        return [
+            'success' => true,
+            'data' => [
+                'company_id' => (int) $company['id'],
+                'symbol' => $company['symbol'],
+                'as_of' => $today,
+                'history_reports_count' => count($rows),
+                'items' => $items,
+            ],
+        ];
+    }
+
+    /**
+     * Associe un rapport historique à une période SYSCOHADA ('T1', 'S1', 'T3', 'ANNUEL') et un exercice fiscal.
+     */
+    private function classifyReportPeriod(string $reportType, string $title, string $publishDate): ?array {
+        $pubYear = (int) substr($publishDate, 0, 4);
+        $pubMonth = (int) substr($publishDate, 5, 2);
+        $t = mb_strtolower($title, 'UTF-8');
+
+        // Extraire une éventuelle année explicite dans le titre (ex: "2025").
+        $titleYear = null;
+        if (preg_match('/\b(20[1-3]\d)\b/', $t, $m)) {
+            $titleYear = (int) $m[1];
+        }
+
+        // États financiers / rapport annuel -> ANNUEL
+        if (
+            $reportType === 'annuel' ||
+            $reportType === 'etats_financiers' ||
+            str_contains($t, 'annuel') ||
+            str_contains($t, 'etats financiers') ||
+            str_contains($t, 'états financiers') ||
+            str_contains($t, '31 décembre') ||
+            str_contains($t, '31 decembre')
+        ) {
+            $fy = ($titleYear !== null && $titleYear <= $pubYear && $titleYear >= $pubYear - 2)
+                ? $titleYear
+                : ($pubMonth <= 9 ? $pubYear - 1 : $pubYear);
+            return ['ANNUEL', $fy];
+        }
+
+        // Semestriel -> S1
+        if (
+            $reportType === 'semestriel' ||
+            str_contains($t, 'semestr') ||
+            str_contains($t, '30 juin') ||
+            preg_match('/\bs1\b/', $t)
+        ) {
+            $fy = ($titleYear !== null && $titleYear <= $pubYear && $titleYear >= $pubYear - 1)
+                ? $titleYear
+                : ($pubMonth <= 3 ? $pubYear - 1 : $pubYear);
+            return ['S1', $fy];
+        }
+
+        // Trimestriel -> T1 ou T3 (pas de T2/T4 isolé à la BRVM)
+        if ($reportType === 'trimestriel' || str_contains($t, 'trimestr')) {
+            if (
+                str_contains($t, '1er') ||
+                str_contains($t, 'premier') ||
+                str_contains($t, '31 mars') ||
+                preg_match('/\bt1\b/', $t)
+            ) {
+                $fy = ($titleYear !== null && $titleYear <= $pubYear && $titleYear >= $pubYear - 1)
+                    ? $titleYear
+                    : $pubYear;
+                return ['T1', $fy];
+            }
+            if (
+                str_contains($t, '3e') ||
+                str_contains($t, '3ème') ||
+                str_contains($t, 'troisi') ||
+                str_contains($t, '30 septembre') ||
+                str_contains($t, '9 mois') ||
+                preg_match('/\bt3\b/', $t)
+            ) {
+                $fy = ($titleYear !== null && $titleYear <= $pubYear && $titleYear >= $pubYear - 1)
+                    ? $titleYear
+                    : ($pubMonth <= 3 ? $pubYear - 1 : $pubYear);
+                return ['T3', $fy];
+            }
+            // Fallback sur le mois de publication
+            if ($pubMonth >= 4 && $pubMonth <= 7) {
+                return ['T1', $pubYear];
+            }
+            if ($pubMonth >= 10) {
+                return ['T3', $pubYear];
+            }
+            if ($pubMonth <= 2) {
+                return ['T3', $pubYear - 1];
+            }
+        }
+
+        return null;
     }
 
     private function inferReportType($title) {
