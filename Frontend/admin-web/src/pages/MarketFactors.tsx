@@ -175,6 +175,24 @@ function FactorsTab({ data }: { data: MarketFactorsOverview }) {
         {dollar && <NewsLink filter="factor" value={dollar.code} count={dollar.news_count} label="Actualité du dollar" />}
       </p>
 
+      <Card title="Taux BCEAO & change — sociétés exposées">
+        <Table headers={['Facteur', 'Dernier niveau', 'Date', 'Sociétés exposées', 'Presse']}>
+          {[...rates, ...(dollar ? [dollar] : [])].map((f) => (
+            <tr key={f.code}>
+              <td className="px-3 py-2 font-medium">{f.name}</td>
+              <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                {f.last_value !== null ? `${fmt(f.last_value)} ${f.unit}` : '—'}
+              </td>
+              <td className="px-3 py-2 tabular-nums text-gray-500 dark:text-gray-400">{frDate(f.last_date)}</td>
+              <td className="px-3 py-2 text-gray-600 dark:text-gray-300">{exposedBy.get(f.code)?.join(', ') ?? '—'}</td>
+              <td className="px-3 py-2">
+                <NewsLink filter="factor" value={f.code} count={f.news_count} />
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+
       <Card title="Matières premières">
         <Table headers={['Matière première', 'Dernier prix', 'Mois', '1 mois', '3 mois', '12 mois', '3 mois en FCFA', 'Sociétés exposées', 'Presse']}>
           {commodities.map((f) => (
@@ -238,8 +256,8 @@ function ExposuresTab({ exposures }: { exposures: FactorExposure[] }) {
           dire que le facteur ne compte pas, seulement que le cours ne l'a pas encore montré.
         </p>
         <p>
-          Les sociétés absentes de cette liste (banques, télécoms, services) dépendent surtout de leur marché local, des taux
-          et de la réglementation.
+          L'exposition combine les facteurs propres à chaque société et ceux de son secteur (banques, télécoms, distribution,
+          industrie, énergie, agriculture, services, transport, immobilier).
         </p>
       </InfoPanel>
       <Card>
@@ -289,9 +307,14 @@ function HistoryTab({ data }: { data: MarketFactorsOverview }) {
   const factorCode = factors.some((f) => f.code === searchParams.get('factor')) ? searchParams.get('factor')! : (factors.find((f) => f.category === 'matiere_premiere')?.code ?? factors[0]?.code ?? '')
   const months = PERIODS.some((p) => p.value === searchParams.get('months')) ? searchParams.get('months')! : '24'
   const companies = useCompanies()
+  const exposedSymbols = useMemo(
+    () => new Set(data.exposures.filter((e) => e.factor_code === factorCode).map((e) => e.symbol)),
+    [data.exposures, factorCode],
+  )
   // Par défaut, la première société exposée à ce facteur : c'est la comparaison qui a un sens.
   const requestedSymbol = searchParams.get('company')
-  const symbol = requestedSymbol ?? data.exposures.find((e) => e.factor_code === factorCode)?.symbol ?? ''
+  const validRequested = requestedSymbol === '' || (requestedSymbol !== null && exposedSymbols.has(requestedSymbol))
+  const symbol = validRequested ? requestedSymbol : (data.exposures.find((e) => e.factor_code === factorCode)?.symbol ?? '')
   const company = symbol ? companies.data?.find((c) => c.symbol === symbol) : undefined
   const ready = !symbol || companies.data !== undefined
 
@@ -315,9 +338,10 @@ function HistoryTab({ data }: { data: MarketFactorsOverview }) {
   const companyOptions = useMemo(
     () =>
       [...(companies.data ?? [])]
+        .filter((c) => exposedSymbols.has(c.symbol))
         .sort((a, b) => a.symbol.localeCompare(b.symbol))
         .map((c) => ({ value: c.symbol, label: `${c.symbol} — ${c.name}` })),
-    [companies.data],
+    [companies.data, exposedSymbols],
   )
   const h = history.data
 
@@ -379,7 +403,7 @@ function HistoryTab({ data }: { data: MarketFactorsOverview }) {
 
           <Card title={`${h.factor.name} — moyenne mensuelle, en ${h.stats_unit}`}>
             <ResponsiveContainer width="100%" height={260}>
-              <LineChart data={h.series}>
+              <LineChart data={h.series.filter((p) => p.value !== null)}>
                 <CartesianGrid vertical={false} className="stroke-gray-200 dark:stroke-gray-800" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={40} />
                 <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11 }} width={70} tickFormatter={(v) => fmt(Number(v), 0)} />
@@ -395,7 +419,7 @@ function HistoryTab({ data }: { data: MarketFactorsOverview }) {
               {h.series.some((p) => p.stock_index !== null) ? (
                 <>
                   <ResponsiveContainer width="100%" height={280}>
-                    <LineChart data={h.series.filter((p) => p.factor_index !== null)}>
+                    <LineChart data={h.series.filter((p) => p.factor_index !== null || p.stock_index !== null)}>
                       <CartesianGrid vertical={false} className="stroke-gray-200 dark:stroke-gray-800" />
                       <XAxis dataKey="month" tick={{ fontSize: 11 }} minTickGap={40} />
                       <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11 }} width={50} />

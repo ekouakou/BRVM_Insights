@@ -125,12 +125,31 @@ class MarketFactorsAPI {
     }
 
     private function exposures(?int $companyId = null): array {
-        return $this->crud->executeCustomQuery(
-            'SELECT x.company_id, x.factor_id, x.role, x.direction, x.rationale, c.symbol, c.name
+        $where = 'c.active = 1' . ($companyId ? ' AND c.id = ?' : '');
+        $params = $companyId ? [$companyId] : [];
+        $companyRows = $this->crud->executeCustomQuery(
+            "SELECT x.company_id, x.factor_id, x.role, x.direction, x.rationale, c.symbol, c.name
              FROM company_market_factors x JOIN companies c ON c.id = x.company_id
-             WHERE c.active = 1' . ($companyId ? ' AND x.company_id = ?' : '') . ' ORDER BY c.symbol',
-            $companyId ? [$companyId] : []
+             WHERE $where ORDER BY c.symbol",
+            $params
         ) ?: [];
+        $sectorRows = $this->crud->executeCustomQuery(
+            "SELECT c.id AS company_id, s.factor_id, s.role, s.direction, s.rationale, c.symbol, c.name
+             FROM companies c
+             JOIN sector_market_factors s ON s.sector_id = c.sector_id
+             WHERE $where ORDER BY c.symbol",
+            $params
+        ) ?: [];
+
+        // Les expositions spécifiques à une société priment sur celles de son secteur.
+        $merged = [];
+        foreach ($sectorRows as $row) {
+            $merged[$row['company_id'] . ':' . $row['factor_id']] = $row;
+        }
+        foreach ($companyRows as $row) {
+            $merged[$row['company_id'] . ':' . $row['factor_id']] = $row;
+        }
+        return array_values($merged);
     }
 
     /** @return array<int, array<string, float>> société => ['AAAA-MM' => cours moyen] */
@@ -162,6 +181,10 @@ class MarketFactorsAPI {
             $series = self::xofSeries($factor, $usdXof);
             $change3m = MarketFactorAnalytics::changePercent($series, 3);
             $sensitivity = MarketFactorAnalytics::sensitivity($stocks[(int) $exposure['company_id']] ?? [], $series);
+            $direction = (int) $exposure['direction'];
+            $pressure = $factor['frequency'] === 'decision'
+                ? MarketFactorAnalytics::ratePressure(MarketFactorAnalytics::rateChange($factor['values'], date('Y-m-d')), $direction)
+                : MarketFactorAnalytics::pressure($change3m, $direction);
             $result[] = [
                 'company_id' => (int) $exposure['company_id'],
                 'symbol' => $exposure['symbol'],
@@ -169,11 +192,11 @@ class MarketFactorsAPI {
                 'factor_code' => $factor['code'],
                 'factor_name' => $factor['name'],
                 'role' => $exposure['role'],
-                'direction' => (int) $exposure['direction'],
+                'direction' => $direction,
                 'rationale' => $exposure['rationale'],
                 'change_3m_percent' => $change3m,
                 'change_12m_percent' => MarketFactorAnalytics::changePercent($series, 12),
-                'pressure' => MarketFactorAnalytics::pressure($change3m, (int) $exposure['direction']),
+                'pressure' => $pressure,
                 'correlation' => $sensitivity['lags'][0],
                 'best_lag' => $sensitivity['best_lag'],
                 'best_correlation' => $sensitivity['best_lag'] !== null ? $sensitivity['lags'][$sensitivity['best_lag']] : null,
@@ -361,6 +384,7 @@ class MarketFactorsAPI {
         $reference = $inXof ? $xof : $native;
 
         $company = null;
+        $allStock = [];
         $stock = [];
         if ($companyId > 0) {
             $row = $this->crud->executeCustomQuery('SELECT id, symbol, name FROM companies WHERE id = ?', [$companyId]);
@@ -379,17 +403,24 @@ class MarketFactorsAPI {
             }
         }
         // Base 100 au premier mois où les deux séries existent : avant, la comparaison n'a pas de sens.
+        // Pour le cours du titre, on prolonge jusqu'au dernier mois disponible (ex: mois en cours avant publication Pink Sheet).
         $common = array_keys(array_intersect_key($reference, $stock));
+        $stockForIndex = $common
+            ? array_filter($allStock, function ($m) use ($common) { return $m >= $common[0]; }, ARRAY_FILTER_USE_KEY)
+            : [];
         $factorIndex = $common ? MarketFactorAnalytics::rebase($reference, $common[0]) : [];
-        $stockIndex = $common ? MarketFactorAnalytics::rebase($stock, $common[0]) : [];
+        $stockIndex = $common ? MarketFactorAnalytics::rebase($stockForIndex, $common[0]) : [];
+
+        $allMonths = array_unique(array_merge(array_keys($native), array_keys($stockForIndex)));
+        sort($allMonths);
 
         $series = [];
-        foreach ($native as $month => $value) {
+        foreach ($allMonths as $month) {
             $series[] = [
                 'month' => $month,
-                'value' => round($value, 4),
+                'value' => isset($native[$month]) ? round($native[$month], 4) : null,
                 'value_xof' => isset($xof[$month]) ? round($xof[$month], 2) : null,
-                'stock' => isset($stock[$month]) ? round($stock[$month], 2) : null,
+                'stock' => isset($stockForIndex[$month]) ? round($stockForIndex[$month], 2) : null,
                 'factor_index' => $common && $month >= $common[0] ? ($factorIndex[$month] ?? null) : null,
                 'stock_index' => $common && $month >= $common[0] ? ($stockIndex[$month] ?? null) : null,
             ];

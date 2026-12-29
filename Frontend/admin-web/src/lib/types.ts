@@ -2907,7 +2907,7 @@ export interface MarketFactorHistory {
   factor: Pick<MarketFactor, 'code' | 'name' | 'category' | 'unit' | 'frequency' | 'source_name'>
   decisions: { date: string; value: number }[]
   news_by_month: { month: string; count: number }[]
-  series: { month: string; value: number; value_xof: number | null; stock: number | null; factor_index: number | null; stock_index: number | null }[]
+  series: { month: string; value: number | null; value_xof: number | null; stock: number | null; factor_index: number | null; stock_index: number | null }[]
   stats: FactorSeriesStats | null
   stats_unit: string
   company: {
