@@ -77,15 +77,19 @@ const show = (ui: ReactNode, url = '/market-factors') =>
     </QueryClientProvider>,
   )
 
+/** L'écran a deux tableaux (taux et change, puis matières premières) : la ligne du caoutchouc, où qu'elle soit. */
+const rubberRow = async () => (await screen.findAllByRole('row')).find((r) => r.textContent?.includes('Caoutchouc naturel TSR20'))!
+
 it('facteurs : taux, dollar et matières premières avec les sociétés exposées', async () => {
   show(<MarketFactors />)
-  const row = within(await screen.findByRole('table')).getAllByRole('row')[1]
+  const row = await rubberRow()
   expect(row.textContent).toContain('Caoutchouc naturel TSR20')
   expect(row.textContent).toContain('+13.2%')
   expect(row.textContent).toContain('SPHC')
-  expect(screen.getByText('3 %')).toBeTruthy()
-  expect(screen.getByText(/depuis le 16\/03\/2026/)).toBeTruthy()
-  expect(screen.getByText('+6.8%')).toBeTruthy()
+  // Le taux et le dollar sont à la fois dans les tuiles du haut et dans leur tableau.
+  expect(screen.getAllByText('3 %').length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/depuis le 16\/03\/2026/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText('+6.8%').length).toBeGreaterThan(0)
 })
 
 it('sociétés exposées : les pressions défavorables en premier, lien observé affiché sans le surinterpréter', async () => {
@@ -110,7 +114,7 @@ it('actualité : liens vers l’éditeur et société rattachée', async () => {
 
 it('chaque donnée mène à son actualité : lien filtré avec le nombre d’articles, texte seul s’il n’y en a pas', async () => {
   show(<MarketFactors />)
-  const row = within(await screen.findByRole('table')).getAllByRole('row')[1]
+  const row = await rubberRow()
   expect(within(row).getByRole('link', { name: 'Actualité (4)' }).getAttribute('href')).toBe('/market-factors?tab=actualite&factor=CAOUTCHOUC')
   expect(screen.getByRole('link', { name: 'Actualité des taux BCEAO (4)' })).toBeTruthy()
   expect(screen.queryByRole('link', { name: /Actualité du dollar/ })).toBeNull()
@@ -144,10 +148,11 @@ it('historique : statistiques de la période, société exposée comparée par d
   expect(screen.getByRole('link', { name: 'Lire les articles (3)' })).toBeTruthy()
 })
 
+// Seule une société exposée au facteur peut être demandée : SPHC l'est au caoutchouc.
 it('historique : facteur et période demandés dans l’adresse', async () => {
-  show(<MarketFactors />, '/market-factors?tab=historique&factor=USD_XOF&months=0&company=SNTS')
+  show(<MarketFactors />, '/market-factors?tab=historique&factor=CAOUTCHOUC&months=0&company=SPHC')
   await screen.findByText('96 %')
-  expect(vi.mocked(callApi).mock.calls.filter((c) => c[1] === 'history').at(-1)?.[2]).toEqual({ factor_code: 'USD_XOF', company_id: 39, months: 0 })
+  expect(vi.mocked(callApi).mock.calls.filter((c) => c[1] === 'history').at(-1)?.[2]).toEqual({ factor_code: 'CAOUTCHOUC', company_id: 41, months: 0 })
 })
 
 it('actualiser : le résultat de chaque source est affiché, échec compris', async () => {
