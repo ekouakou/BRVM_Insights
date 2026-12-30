@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit;
 }
-foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService'] as $class) {
+foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService', 'PriceForecast'] as $class) {
     require_once __DIR__ . "/../class/$class.php";
 }
 
@@ -668,6 +668,38 @@ $merged = FundamentalAccountLines::merge([['id' => 8, 'label' => 'Total trésore
     'values' => [['period_end_date' => '2024-12-31', 'value' => 3e9, 'source' => 'rapport', 'source_report_id' => 11]]]], array_merge($ifrs, $syscohada));
 check('comparaison : deux normes, deux lignes', [['2023-12-31' => 77e9], ['2025-12-31' => 81e9]], [$seriesOf($merged, "Chiffre d'affaires"), $seriesOf($merged, "Chiffre d'affaires (SYSCOHADA)")]);
 check('comparaison : autre nom de la même ligne reconnu dans sa norme', ['2024-12-31' => 3e9, '2025-12-31' => 2e9], $seriesOf($merged, 'Total trésorerie-actif (SYSCOHADA)'));
+
+// --- Prévisions de cours -------------------------------------------------
+$days = [];
+$rising = [];
+for ($i = 0; $i < 400; $i++) {
+    $days[] = date('Y-m-d', strtotime('2025-01-01') + $i * 86400);
+    // Hausse régulière avec un léger va-et-vient : jamais deux variations égales.
+    $rising[] = 1000 * pow(1.003, $i) * (1 + 0.004 * (($i % 3) - 1));
+}
+$weekly = PriceForecast::outcomes($days, $rising, 7);
+check('prévision : échéance à 7 jours', 7, $weekly[0]['end']);
+check('prévision : variation jusqu\'à l\'échéance', $rising[7] / $rising[0] - 1, $weekly[0]['ret']);
+check('prévision : pas de résultat tant que l\'échéance n\'est pas passée', false, isset($weekly[395]));
+// Historique à trous (bulletins anciens) : la dernière séance avant l'échéance sert, si elle n'en est pas trop loin.
+$gapped = PriceForecast::outcomes(['2024-01-01', '2024-01-05', '2024-01-12', '2024-02-20'], [100, 110, 120, 130], 7);
+check('prévision : séance la plus proche avant l\'échéance', 1, $gapped[0]['end']);
+check('prévision : rien si la séance suivante est trop loin', false, isset($gapped[2]));
+check('prévision : centile interpolé', 2.5, PriceForecast::quantile([1.0, 2.0, 3.0, 4.0], 0.5));
+$call = PriceForecast::direction([30, 20, 5], [100, 50, 40]);
+check('prévision : hausse annoncée à partir de 55 % des cas', ['hausse', 0.625, true], [$call['direction'], $call['up'], $call['similar']]);
+$rare = PriceForecast::direction([5, 5, 0], [100, 50, 40]);
+check('prévision : trop peu de cas semblables, tout le passé sert', [false, 100, 'neutre'], [$rare['similar'], $rare['cases'], $rare['direction']]);
+check('prévision : pas de repères sans 50 séances', null, PriceForecast::features($rising, 30));
+check('prévision : repères d\'une hausse', 'dessus|monte|', substr(PriceForecast::features($rising, 100)['key'], 0, 13));
+$played = PriceForecast::evaluate($days, $rising, 7);
+check('prévision : hausse régulière annoncée', 'hausse', $played['current']['direction']);
+check('prévision : rejouée sur le passé, toujours juste', 100.0, $played['backtest']['hit_rate']);
+// Deviner aussi bien que « toujours le sens habituel » n'est pas un mérite : jamais « utile ».
+check('prévision : pas mieux que le repère, donc pas « utile »', 'moyenne', $played['backtest']['verdict']);
+check('prévision : fourchette ordonnée', true, $played['current']['low'] < $played['current']['mid'] && $played['current']['mid'] < $played['current']['high']);
+check('prévision : chaque prévision passée porte son résultat', true, count($played['past']) === $played['backtest']['evaluations'] && $played['past'][0]['date'] < $played['past'][1]['date']);
+check('prévision : trop court, rien', null, PriceForecast::evaluate(array_slice($days, 0, 60), array_slice($rising, 0, 60), 7)['current']);
 
 echo $failures ? "$failures échec(s) sur $count\n" : "$count tests réussis\n";
 exit($failures ? 1 : 0);

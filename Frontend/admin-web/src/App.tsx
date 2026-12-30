@@ -37,6 +37,7 @@ const Glossary = lazy(() => import('./pages/Glossary').then((m) => ({ default: m
 const StudyGuides = lazy(() => import('./pages/StudyGuides').then((m) => ({ default: m.StudyGuides })))
 const SectorLeaders = lazy(() => import('./pages/SectorLeaders').then((m) => ({ default: m.SectorLeaders })))
 const InvestorProfiles = lazy(() => import('./pages/InvestorProfiles').then((m) => ({ default: m.InvestorProfiles })))
+const Forecasts = lazy(() => import('./pages/Forecasts').then((m) => ({ default: m.Forecasts })))
 const NotFound = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFound })))
 
 function Protected({ children }: { children: ReactNode }) {
@@ -73,6 +74,7 @@ export default function App() {
         <Route path="/price-alerts" element={<Protected><PriceAlerts /></Protected>} />
         <Route path="/sector-leaders" element={<Protected><SectorLeaders /></Protected>} />
         <Route path="/investor-profiles" element={<Protected><InvestorProfiles /></Protected>} />
+        <Route path="/forecasts" element={<Protected><Forecasts /></Protected>} />
         <Route path="/screener" element={<Protected><Screener /></Protected>} />
         <Route path="/fundamentals" element={<Protected><Fundamentals /></Protected>} />
         <Route path="/backtest" element={<Protected><Backtest /></Protected>} />
