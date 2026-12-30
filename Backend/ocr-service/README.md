@@ -221,3 +221,20 @@ cogner le quota Gemini). Paramètre `limit` (10 par défaut).
   chiffres sont en revanche très fiables sur les documents testés.
 - Les tâches sont en mémoire : pour un traitement massif et reprenable, il
   faudrait les persister en base.
+
+## Bulletins en Markdown, sans IA
+
+`app/bulletin_markdown.py` transforme le texte d'un Bulletin Officiel de la Cote
+en tableaux Markdown par règles (aucun appel à une IA, moins d'une seconde par
+bulletin).
+
+```bash
+./.venv/bin/python format_bulletins.py --date 2026-12-24      # un bulletin
+./.venv/bin/python format_bulletins.py --tous --sans-telechargement   # tous ceux dont le texte est déjà là
+./.venv/bin/python format_bulletins.py --fichier chemin/vers/texte.txt --sortie resultat.md
+```
+
+Un bulletin déjà mis en forme (par l'IA ou à la main) n'est jamais remplacé,
+sauf avec `--refaire`. Mêmes traitements par l'API : `POST /bulletins/{id}/sync`
+et `POST /bulletins/sync-batch` avec `engine=python`. Tests :
+`./.venv/bin/python -m unittest discover tests`.

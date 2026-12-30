@@ -238,7 +238,11 @@ class BulletinsAPI {
             throw new Exception("Bulletin non trouvé");
         }
 
-        if (!empty($bulletin['text_extracted'])) {
+        // force=true : relit le PDF même si déjà extrait — utile quand
+        // l'extraction d'origine a laissé des pages vides (OCR local absent
+        // à l'époque, ou service Python arrêté) : readScannedPages() de
+        // PdfTextExtractor ne les comble que si l'OCR est disponible MAINTENANT.
+        if (!empty($bulletin['text_extracted']) && empty($input['force'])) {
             return ['success' => true, 'data' => $this->bulletinStatusPayload($bulletinId, 'success')];
         }
 

@@ -1,20 +1,19 @@
 <?php
 /**
- * Gestion des alertes de prix (TODO_ANALYSES.md point 11)
+ * Alertes de prix : automatiques (class/PriceAlertRules.php, calculées après
+ * chaque synchronisation des cours) et seuils saisis à la main par société.
  * Endpoint: api_price_alerts.php
  *
- * La table `price_alerts` existait déjà dans le schéma mais n'était
- * utilisée par aucun code — ce fichier construit le CRUD + la vérification
- * des seuils. Volontairement PAS branché sur le cron de production
- * (aucune modification de BRVMSyncService.php/cron_sync_brvm.php) : l'action
- * `check` doit être déclenchée manuellement (bouton frontend) pour l'instant.
+ * Actions :
+ *   list / create / update / delete   seuils saisis à la main (table price_alerts)
+ *   overview   {sessions} → {session_date, checked_at, rules[], events[]}
+ *   history    {sessions, company_id?, rule_key?} → {rules[], dates[]} + {quotes[], events[]} pour une société, {sessions[], companies[]} pour toute la cote
+ *   save_rule  {rule_key, enabled, threshold} : règle le seuil puis recalcule
+ *   check      {} : lance le calcul tout de suite, sans notification
  *
- * ⚠️ notification_email / notification_webhook sont acceptés et stockés,
- * mais AUCUN envoi réel n'est implémenté ici (ni email ni webhook) — seul
- * le flag `triggered` est mis à jour. Prochaine étape si ce v1 est validé :
- * brancher l'envoi effectif (ex: via class/OneSignalNotifier.php ou un
- * mailer), une fois qu'on est sûr que les seuils déclenchés sont pertinents
- * en pratique.
+ * notification_email / notification_webhook sont stockés mais inutilisés :
+ * l'envoi se fait par notification push (class/OneSignalNotifier.php), depuis
+ * les tâches planifiées.
  */
 
 header('Content-Type: application/json');
@@ -29,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
 require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
+require_once 'class/PriceAlertService.php';
 AuthGuard::requireAuth();
 
 class PriceAlertsAPI {
@@ -57,7 +57,19 @@ class PriceAlertsAPI {
                     return $this->deleteAlert($input);
 
                 case 'check':
-                    return $this->checkAlerts($input);
+                    return $this->checkAlerts();
+
+                case 'overview':
+                    return ['success' => true, 'data' => (new PriceAlertService($this->crud))->overview((int) ($input['sessions'] ?? 5))];
+
+                case 'history':
+                    $companyId = (int) ($input['company_id'] ?? 0);
+                    return ['success' => true, 'data' => (new PriceAlertService($this->crud))->history(
+                        (int) ($input['sessions'] ?? 120), $companyId ?: null, (string) ($input['rule_key'] ?? '')
+                    )];
+
+                case 'save_rule':
+                    return $this->saveRule($input);
 
                 default:
                     throw new Exception("Action non reconnue: $action");
@@ -160,6 +172,7 @@ class PriceAlertsAPI {
         if (isset($input['triggered'])) {
             $update['triggered'] = (int) $input['triggered'] ? 1 : 0;
             $update['triggered_at'] = $update['triggered'] ? date('Y-m-d H:i:s') : null;
+            $update['notified_at'] = null;
         }
 
         if (empty($update)) {
@@ -182,70 +195,29 @@ class PriceAlertsAPI {
         return ['success' => true];
     }
 
-    /**
-     * Évalue toutes les alertes actives non déclenchées contre le dernier
-     * cours de clôture connu — à appeler manuellement (bouton frontend),
-     * pas automatiquement. Marque `triggered` mais n'envoie aucune
-     * notification (voir avertissement en tête de fichier).
-     */
-    private function checkAlerts($input) {
-        $sql = "
-            SELECT
-                pa.id, pa.company_id, pa.alert_type, pa.target_price, pa.target_percent,
-                c.symbol, c.name,
-                sq.close_price AS current_price, sq.variation_percent AS current_variation
-            FROM price_alerts pa
-            INNER JOIN companies c ON c.id = pa.company_id
-            LEFT JOIN stock_quotes sq ON sq.company_id = pa.company_id
-                AND sq.trading_date = (SELECT MAX(trading_date) FROM stock_quotes WHERE company_id = pa.company_id)
-            WHERE pa.active = 1 AND pa.triggered = 0
-        ";
-        $alerts = $this->crud->executeCustomQuery($sql) ?: [];
-
-        $triggeredNow = [];
-
-        foreach ($alerts as $alert) {
-            if ($alert['current_price'] === null) {
-                continue;
-            }
-
-            $price = (float) $alert['current_price'];
-            $variation = $alert['current_variation'] !== null ? (float) $alert['current_variation'] : null;
-            $fired = false;
-
-            if ($alert['alert_type'] === 'above' && $price >= (float) $alert['target_price']) {
-                $fired = true;
-            } elseif ($alert['alert_type'] === 'below' && $price <= (float) $alert['target_price']) {
-                $fired = true;
-            } elseif ($alert['alert_type'] === 'change_percent' && $variation !== null && abs($variation) >= abs((float) $alert['target_percent'])) {
-                $fired = true;
-            }
-
-            if ($fired) {
-                $this->crud->merge('price_alerts', [
-                    'triggered' => 1,
-                    'triggered_at' => date('Y-m-d H:i:s')
-                ], ['id' => $alert['id']]);
-
-                $triggeredNow[] = [
-                    'id' => $alert['id'],
-                    'symbol' => $alert['symbol'],
-                    'name' => $alert['name'],
-                    'alert_type' => $alert['alert_type'],
-                    'current_price' => $price,
-                    'current_variation' => $variation
-                ];
-            }
+    private function checkAlerts() {
+        $result = (new PriceAlertService($this->crud))->run();
+        if ($result['busy']) {
+            throw new Exception('Un calcul des alertes est déjà en cours, réessaie dans un instant');
         }
-
         return [
             'success' => true,
             'data' => [
-                'triggered' => $triggeredNow,
-                'checked_count' => count($alerts),
-                'triggered_count' => count($triggeredNow)
+                'new_events' => $result['new'],
+                'triggered' => $result['targets']['triggered'],
+                'checked_count' => $result['targets']['checked_count'],
+                'triggered_count' => count($result['targets']['triggered'])
             ]
         ];
+    }
+
+    private function saveRule($input) {
+        $service = new PriceAlertService($this->crud);
+        $threshold = $input['threshold'] ?? null;
+        $service->saveRule((string) ($input['rule_key'] ?? ''), !empty($input['enabled']), is_numeric($threshold) ? (float) $threshold : null);
+        // Tout l'historique affiché suit le même réglage.
+        $service->run(PriceAlertService::HISTORY_SESSIONS);
+        return ['success' => true];
     }
 }
 

@@ -57,22 +57,7 @@ if ! mysql_ready; then
     exit 1
 fi
 
-# Bulletin officiel : cours définitifs, dividendes, PER, divisions et jours
-# fériés. Une fois par séance, le soir, ou le lendemain si la machine était
-# éteinte. Passe avant la synchro : après une interruption, lui seul connaît la
-# vraie date d'une division d'actions.
-BULLETIN_MARK="$PROJECT_DIR/logs/last_bulletin_import"
-TARGET_DATE="$(date +%Y-%m-%d)"
-[ "$(date +%H)" -ge 19 ] || TARGET_DATE="$(date -v-1d +%Y-%m-%d 2>/dev/null || date -d yesterday +%Y-%m-%d)"
-if [ "$(cat "$BULLETIN_MARK" 2>/dev/null)" != "$TARGET_DATE" ]; then
-    log "Import des bulletins officiels"
-    if "$PHP_BIN" "$PROJECT_DIR/scripts/import_bulletin_history.php" >> "$LOG_FILE" 2>&1; then
-        echo "$TARGET_DATE" > "$BULLETIN_MARK"
-    else
-        log "ERREUR: import des bulletins échoué, nouvel essai au prochain passage"
-    fi
-fi
-
+# Importe aussi le bulletin officiel du soir (cours définitifs, dividendes, PER).
 "$PHP_BIN" "$PROJECT_DIR/cron_sync_brvm.php" >> "$LOG_FILE" 2>&1
 EXIT_CODE=$?
 

@@ -45,6 +45,14 @@ class BulletinStockMetricsService {
      */
     public function extract(int $bulletinId, ?string $provider = null, ?string $model = null, bool $forceRefresh = false): array {
         $provider = $provider ?: self::DEFAULT_PROVIDER;
+
+        // Sans IA : lecture par règles, côté service Python (voir
+        // app/stock_metrics.py), toujours synchrone (pas d'appel réseau à un
+        // modèle, donc rien à suivre en tâche de fond).
+        if ($provider === 'python') {
+            return $this->extractPython($bulletinId, $forceRefresh);
+        }
+
         if (!isset(self::PROVIDERS[$provider])) {
             throw new Exception("Fournisseur IA inconnu: $provider. Disponibles: " . implode(', ', array_keys(self::PROVIDERS)));
         }
@@ -268,6 +276,49 @@ class BulletinStockMetricsService {
     private function createClient(string $provider): AiClientInterface {
         $class = self::PROVIDERS[$provider]['class'];
         return new $class();
+    }
+
+    /**
+     * Sans IA : POST synchrone vers le service Python (app/stock_metrics.py),
+     * qui lit le tableau par valeur par règles et écrit lui-même dans les
+     * mêmes tables que ci-dessus (bulletin_stock_metrics,
+     * market_bulletin_contents.stock_metrics_*) — on relit juste le résultat
+     * ensuite, comme pour la voie IA, pour renvoyer une forme identique quel
+     * que soit le moteur qui l'a produite.
+     */
+    private function extractPython(int $bulletinId, bool $forceRefresh): array {
+        $bulletin = $this->crud->findById('market_bulletins', $bulletinId);
+        if (!$bulletin) {
+            throw new Exception("Bulletin non trouvé (id=$bulletinId)");
+        }
+
+        if (!function_exists('curl_init')) {
+            throw new Exception("Extraction sans IA indisponible (curl manquant côté PHP).");
+        }
+
+        $base = rtrim((string) (getenv('OCR_SERVICE_URL') ?: 'http://127.0.0.1:8077'), '/');
+        $ch = curl_init($base . '/bulletins/' . $bulletinId . '/stock-metrics');
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, ['force_refresh' => $forceRefresh ? 'true' : 'false']);
+        $response = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($errno !== 0) {
+            throw new Exception("Service d'extraction sans IA injoignable ($base).");
+        }
+
+        $data = json_decode((string) $response, true);
+        if ($httpCode !== 200) {
+            $detail = is_array($data) ? ($data['detail'] ?? null) : null;
+            throw new Exception($detail ?: "Échec de l'extraction sans IA (HTTP $httpCode).");
+        }
+
+        return $this->getStoredMetrics($bulletinId, $bulletin, (bool) ($data['cached'] ?? false));
     }
 
     private function truncate(string $text): string {

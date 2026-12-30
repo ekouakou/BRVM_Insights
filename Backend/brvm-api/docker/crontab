@@ -9,3 +9,7 @@
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 */10 * * * * www-data cd /var/www/html && php cron_sync_brvm.php >> logs/cron_intraday.log 2>&1
+
+# Alertes de prix sur les cours définitifs du soir (celles de la séance sont
+# déjà calculées par cron_sync_brvm.php ci-dessus).
+30 19 * * 1-5 www-data cd /var/www/html && php cron_price_alerts.php >> logs/price_alerts.log 2>&1

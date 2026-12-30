@@ -10,6 +10,8 @@ class MarketAnalytics {
     /** Séances utilisées pour mesurer la liquidité et la volatilité. */
     public const LIQUIDITY_SESSIONS = 30;
     public const VOLATILITY_SESSIONS = 60;
+    /** En dessous, une position dans l'historique n'a pas de sens. */
+    public const MIN_HISTORY = 60;
 
     private $crud;
 
@@ -185,6 +187,43 @@ class MarketAnalytics {
                 'sector_yield' => count($sector['yield'] ?? []) >= 3 ? self::median($sector['yield']) : null,
                 'date' => $row['trading_date'],
             ];
+        }
+        return $result;
+    }
+
+    /** Situe une valeur dans une série : part des séances où elle était plus basse (0-100). */
+    public static function position(?float $current, array $history): ?array {
+        if ($current === null || count($history) < self::MIN_HISTORY) {
+            return null;
+        }
+        $below = count(array_filter($history, function ($v) use ($current) { return $v < $current; }));
+        return [
+            'percentile' => (int) round($below / count($history) * 100),
+            'median' => round(self::median($history), 2),
+            'min' => round(min($history), 2),
+            'max' => round(max($history), 2),
+            'sessions' => count($history),
+        ];
+    }
+
+    /**
+     * PER et rendement officiels situés dans le passé de chaque titre.
+     * @param array $official résultat de officialValuation()
+     * @return array<int, array{per: ?array, yield: ?array}>
+     */
+    public function valuationPositions(array $official): array {
+        $history = [];
+        foreach ($this->crud->executeCustomQuery('SELECT company_id, per, yield_net_percent FROM stock_daily_metrics') ?: [] as $row) {
+            if ($row['per'] > 0) {
+                $history[(int) $row['company_id']]['per'][] = (float) $row['per'];
+            }
+            if ($row['yield_net_percent'] > 0) {
+                $history[(int) $row['company_id']]['yield'][] = (float) $row['yield_net_percent'];
+            }
+        }
+        $result = [];
+        foreach ($official as $id => $v) {
+            $result[$id] = ['per' => self::position($v['per'], $history[$id]['per'] ?? []), 'yield' => self::position($v['yield'], $history[$id]['yield'] ?? [])];
         }
         return $result;
     }

@@ -21,6 +21,10 @@ require_once 'class/BRVMScraperFixed.php';
 require_once 'class/BRVMSyncService.php';
 require_once 'class/TechnicalIndicatorsCalculator.php';
 require_once 'class/OneSignalNotifier.php';
+require_once 'class/SectorLeaderService.php';
+require_once 'class/SectorLeaderHistory.php';
+require_once 'class/InvestorProfileService.php';
+require_once 'class/PriceAlertService.php';
 
 class BRVMSyncAPI {
     private $crud;
@@ -106,6 +110,24 @@ class BRVMSyncAPI {
             foreach ($quoteStats['touched_company_ids'] as $companyId) {
                 $this->indicatorsCalculator->computeAndPersist($companyId, $today);
                 $result['indicators_recomputed']++;
+            }
+            if ($quoteStats['touched_company_ids']) {
+                try {
+                    (new SectorLeaderService($this->crud))->recompute();
+                    (new SectorLeaderHistory($this->crud))->update();
+                    (new InvestorProfileService($this->crud))->recompute();
+                } catch (Throwable $e) {
+                    // Sans gravité : ces écrans recalculent eux-mêmes si leur classement est en retard.
+                    error_log('Classements : ' . $e->getMessage());
+                }
+                try {
+                    $alerts = new PriceAlertService($this->crud);
+                    $alerts->run();
+                    $alerts->notify($this->notifier);
+                } catch (Throwable $e) {
+                    // Sans gravité : recalculées au prochain passage.
+                    error_log('Alertes de prix : ' . $e->getMessage());
+                }
             }
         } catch (Exception $e) {
             $hadError = true;

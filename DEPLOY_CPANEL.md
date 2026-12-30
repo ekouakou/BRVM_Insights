@@ -27,8 +27,11 @@ Un hébergement mutualisé est beaucoup plus restreint qu'un poste de dev
 (`pdftotext`, `tesseract`) installé par défaut. Deux fonctionnalités de
 l'app en dépendent :
 
-- **Extraction de texte des PDF** (`class/PdfTextExtractor.php`) — rapports
-  et bulletins.
+- **Extraction de texte des PDF** (`class/PdfTextExtractor.php`) — texte des
+  rapports et des bulletins affiché dans l'app. Les **chiffres** du bulletin
+  officiel (cours définitifs, PER, rendement, dividendes) ne sont pas
+  concernés : la tâche planifiée les lit sans aucun de ces outils
+  (`class/BulletinHistoryImporter.php`).
 - **Formatage markdown en arrière-plan** (`format_markdown` dans
   `api_reports.php`/`api_bulletins.php`) — lance un process PHP détaché, un
   pattern déjà signalé comme fragile même sous MAMP.
@@ -171,8 +174,8 @@ exécution (`isMarketOpen()`, voir le code) et s'arrête immédiatement si le
 marché est fermé — indépendamment du fuseau horaire *du serveur*, qu'on ne
 connaît pas forcément à l'avance sur un mutualisé. Le faire tourner toute la
 journée élimine tout risque de mauvais calage horaire et donc de rater
-l'ouverture — le coût est négligeable (le script sort en quelques
-millisecondes hors heures de marché, aucune requête vers brvm.org).
+l'ouverture, et permet d'importer le bulletin officiel, publié le soir — le coût est négligeable (le script sort en quelques
+instants hors heures de marché quand il n'y a rien à récupérer).
 
 **Chemin du binaire PHP** : varie selon l'hébergeur et la version PHP
 choisie pour le compte. Pistes pour le trouver :

@@ -38,8 +38,14 @@ peut resynchroniser ponctuellement (dump SQL) si besoin.
 | Fichier | Rôle |
 |---|---|
 | `cron_sync_brvm.php` | Script de synchro (cotations + indices + indicateurs techniques) |
-| `scripts/run_daily_sync.sh` | Wrapper : démarre MAMP si besoin, importe le bulletin officiel puis lance la synchro, avec logs |
-| `scripts/import_bulletin_history.php` | Importe les bulletins officiels (cours définitifs, dividendes nets, PER, divisions, jours fériés). Lancé une fois par séance après 19 h ; nécessite `pdftotext` (`brew install poppler`) |
+| `class/DocumentHarvestService.php` | Appelé par `cron_sync_brvm.php`, y compris hors séance : repère sur brvm.org les nouveaux bulletins officiels (page relue toutes les 2 h) et les nouveaux rapports des sociétés (2 sociétés par passage, à tour de rôle), puis télécharge le PDF et en extrait le texte. Ne télécharge que les documents des 30 derniers jours ; un document en échec n'est pas retenté (bouton « Traiter » de l'écran). Réglages : constantes `BULLETINS_*` et `REPORTS_*` en tête de `cron_sync_brvm.php` |
+| `class/SectorLeaderService.php` | Après chaque synchro des cours : compare les sociétés de chaque secteur (séance, 5, 21 et 63 séances, dividendes inclus), désigne la plus performante et note les changements de tête (tables `sector_rankings` et `sector_leader_changes`, écran « Leaders par secteur ») |
+| `class/SectorLeaderHistory.php` | Juste après : enregistre la note de chaque société à cette séance (table `sector_score_history`, onglet « Historique »). Le premier passage reconstitue tout le passé à partir des cours ; ensuite seules les séances nouvelles ou corrigées sont calculées |
+| `class/InvestorProfileService.php` | Juste après : choisit les sociétés adaptées à chaque profil d'investisseur (rente, rendement, croissance, bonnes affaires, trading, prudent) et note les entrées et sorties (tables `investor_profile_rankings` et `investor_profile_changes`, écran « Profils d'investisseur »). Règles et poids : `class/InvestorProfileRules.php` |
+| `scripts/run_daily_sync.sh` | Wrapper : démarre MAMP si besoin puis lance la synchro, avec logs |
+| `class/BulletinHistoryImporter.php` | Appelé par `cron_sync_brvm.php`, y compris hors séance : importe les chiffres du bulletin officiel (cours définitifs, dividendes nets, PER, rendement, indices, carnet, divisions, jours fériés). Attendu chaque soir de bourse après 19 h ; tant qu'il n'est pas publié, nouvel essai toutes les heures au plus. Après une interruption, rattrape 21 jours par passage. Sans IA et sans rien à installer : `pdftotext` est utilisé s'il existe, sinon `class/PdfLayoutText.php` lit le PDF en PHP. Suivi : lignes « Bulletin officiel » de `logs/sync_cron.log` |
+| `scripts/import_bulletin_history.php` | Même import, à la main, pour reprendre une période : `--from=2026-01-01 --to=2026-06-30` |
+| `cron_price_alerts.php` | Alertes de prix seules (voir « Alertes de prix » ci-dessous) |
 | `~/Library/LaunchAgents/com.brvm-insights.daily-sync.plist` | Déclencheur planifié (launchd) |
 
 `cron_sync_brvm.php` refuse tout seul de tourner le week-end ou en dehors des
@@ -50,6 +56,25 @@ un *upsert* par entreprise+jour) — chaque nouveau passage dans la journée
 écrase simplement la ligne du jour avec le cours le plus récent, il n'y a pas
 d'historique intrajournalier conservé, seulement une valeur par jour tenue à
 jour plus fréquemment.
+
+## Alertes de prix
+
+`cron_sync_brvm.php` calcule les alertes de prix de toutes les sociétés après
+chaque synchronisation des cours (`class/PriceAlertService.php`) : rien à
+planifier de plus pendant la séance. Les nouvelles alertes du jour partent en
+une seule notification OneSignal ; chacune n'est notifiée qu'une fois.
+
+Le calcul est refait dès que le bulletin officiel a fixé les cours définitifs,
+toujours par `cron_sync_brvm.php`. `cron_price_alerts.php` fait ce même calcul
+seul ; il n'est utile que si tu veux l'heure exacte du passage du soir :
+
+```
+30 19 * * 1-5  php /chemin/vers/cron_price_alerts.php >> /chemin/vers/logs/price_alerts.log 2>&1
+```
+
+Options : `--no-push` (aucune notification), `--sessions=N` (recalcule les N
+dernières séances, 5 par défaut). Prérequis : `php scripts/migrate.php`
+(migration 052). Les seuils se règlent dans l'écran Alertes de prix.
 
 ## Mise en place, étape par étape
 

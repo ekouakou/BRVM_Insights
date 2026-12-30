@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit;
 }
-foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService'] as $class) {
+foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService'] as $class) {
     require_once __DIR__ . "/../class/$class.php";
 }
 
@@ -425,6 +425,249 @@ check('tableau : ratio en pourcentage', ['ratios', 'pourcentage', 44.7], [$byLab
 check('tableau : même ligne redonnée avec une autre valeur = conflit signalé, première valeur gardée', [1, 6], [$accounts['conflicts'], count($accounts['rows'])]);
 check('texte sans tableau : rien', [], AccountTableExtractor::extract("Le résultat net 2026 progresse par rapport à 2025.\nIl atteint 38 954 millions.")['rows']);
 
+// --- Récupération automatique des bulletins et rapports -------------------
+check('tour de rôle : première tranche', [['A', 'B'], 2], DocumentHarvestService::nextBatch(['A', 'B', 'C', 'D', 'E'], 0, 2));
+check('tour de rôle : dernière tranche incomplète, retour au début', [['E'], 0], DocumentHarvestService::nextBatch(['A', 'B', 'C', 'D', 'E'], 4, 2));
+check('tour de rôle : curseur périmé (liste raccourcie)', [['A', 'B'], 2], DocumentHarvestService::nextBatch(['A', 'B', 'C'], 7, 2));
+check('tour de rôle : aucune société', [[], 0], DocumentHarvestService::nextBatch([], 3, 2));
+check('type de rapport : annuel', 'annuel', DocumentHarvestService::inferReportType('Rapport annuel 2025 - SONATEL'));
+check('type de rapport : états financiers accentués', 'etats_financiers', DocumentHarvestService::inferReportType('États financiers 2025'));
+check('type de rapport : trimestriel', 'trimestriel', DocumentHarvestService::inferReportType("Rapport d'activité du 3ème trimestre 2026"));
+check('type de rapport : inconnu', 'autre', DocumentHarvestService::inferReportType('Communiqué'));
+check('date du rapport lue dans le nom du fichier', '2026-10-29', DocumentHarvestService::inferReportDate('https://www.brvm.org/sites/default/files/20261029_-_rapport_t3.pdf'));
+check('date du rapport illisible ou impossible', [null, null], [DocumentHarvestService::inferReportDate('https://www.brvm.org/sites/default/files/rapport.pdf'), DocumentHarvestService::inferReportDate('https://x/20261345_r.pdf')]);
+check('seuil des documents récents', '2026-11-30', DocumentHarvestService::recentCutoff('2026-12-30'));
+
+// --- Leaders par secteur ---------------------------------------------------
+$dates = ['2026-12-21', '2026-12-22', '2026-12-23'];
+check('performance depuis une séance donnée', 10.0, SectorLeaderService::performanceSince($dates, [100.0, 200.0, 220.0], [], '2026-12-22'));
+check('performance : dividende inclus', 15.0, SectorLeaderService::performanceSince($dates, [100.0, 100.0, 100.0], [['date' => '2026-12-22', 'amount' => 15.0]], '2026-12-21'));
+check('performance : dividende antérieur au départ ignoré', 0.0, SectorLeaderService::performanceSince($dates, [100.0, 100.0, 100.0], [['date' => '2026-12-22', 'amount' => 15.0]], '2026-12-22'));
+check('performance : départ un jour sans cours = cours précédent', 120.0, SectorLeaderService::performanceSince($dates, [100.0, 200.0, 220.0], [], '2026-12-21'));
+check('performance : société pas encore cotée au départ', null, SectorLeaderService::performanceSince($dates, [100.0, 200.0, 220.0], [], '2026-12-01'));
+check('part de la cote battue, ex æquo et valeur absente', ['a' => 100.0, 'b' => 25.0, 'c' => 25.0, 'd' => null], array_map(function ($v) { return $v === null ? null : (float) $v; }, SectorLeaderService::percentiles(['a' => 5, 'b' => 1, 'c' => 1, 'd' => null])));
+// Historique des leaders par secteur
+$sessions = [];
+for ($i = 0; $i < 30; $i++) {
+    $sessions[] = date('Y-m-d', strtotime("2026-01-01 +$i days"));
+}
+$steady = function ($rate) use ($sessions) { return array_map(function ($i) use ($rate) { return 100.0 + $rate * $i; }, array_keys($sessions)); };
+$rising = $steady(1.0);
+$jump = $steady(0.0);
+$jump[29] = 1000.0;
+$book = [
+    1 => ['sector_id' => 1, 'dates' => $sessions, 'closes' => $rising],
+    2 => ['sector_id' => 1, 'dates' => $sessions, 'closes' => $jump],
+    3 => ['sector_id' => 2, 'dates' => array_slice($sessions, 28), 'closes' => [50.0, 51.0]],
+];
+$history = SectorLeaderHistory::rankSessions($sessions, 20, $book, []);
+check('historique : une ligne par séance demandée', [$sessions[20], $sessions[29], 10], [array_keys($history)[0], array_keys($history)[9], count($history)]);
+check('historique : pas de note avant 21 séances de recul', [null, 1], [$history[$sessions[20]][1]['score'], $history[$sessions[21]][1]['sector_rank']]);
+check('historique : le leader change le jour du bond, pas avant', [1, 2], [$history[$sessions[28]][1]['sector_rank'], $history[$sessions[29]][1]['sector_rank']]);
+check('historique : société tout juste cotée, sans note', [false, null], [isset($history[$sessions[27]][3]), $history[$sessions[29]][3]['score']]);
+
+// Note fondamentale (Leaders par secteur)
+$accounts = ['period_end_date' => '2025-12-31', 'net_income' => '120', 'net_income_prior_year' => 100, 'revenue' => 1000, 'revenue_prior_year' => 800, 'total_equity' => 600, 'total_debt' => 300];
+check('fondamentaux : éléments tirés des comptes', ['roe' => 20.0, 'income_growth' => 20.0, 'loss' => false, 'after_loss' => null, 'revenue_growth' => 25.0, 'net_margin' => 12.0, 'debt' => 0.5, 'net_debt' => null, 'autonomy' => null, 'liquidity' => null], FundamentalRanking::fromAccounts($accounts, false));
+check('fondamentaux : pas de ratio de dette pour une banque', null, FundamentalRanking::fromAccounts($accounts, true)['debt']);
+check('fondamentaux : pas de ROE si capitaux propres négatifs', null, FundamentalRanking::fromAccounts(['total_equity' => -5] + $accounts, false)['roe']);
+check('fondamentaux : pas de croissance après une perte', null, FundamentalRanking::growth(50.0, -10.0));
+check('fondamentaux : retour au bénéfice, nouvelle perte, première perte, année inconnue', ['profit', 'loss', null, null], [
+    FundamentalRanking::afterLoss(50.0, -10.0), FundamentalRanking::afterLoss(-5.0, -10.0), FundamentalRanking::afterLoss(-5.0, 10.0), FundamentalRanking::afterLoss(5.0, null),
+]);
+$afterLoss = function (?string $state) {
+    $same = ['roe' => 20, 'per' => 8, 'dividend_yield' => 5];
+    return FundamentalRanking::scores([1 => ['roe' => 30, 'income_growth' => null, 'after_loss' => $state] + $same, 2 => $same + ['income_growth' => 40], 3 => $same + ['income_growth' => -40]])[1];
+};
+check('fondamentaux : après une perte, la note baisse au lieu d\'ignorer l\'évolution du bénéfice', [true, true], [$afterLoss('profit') < $afterLoss(null), $afterLoss('loss') < $afterLoss('profit')]);
+$noPer = function (?bool $loss) {
+    $same = ['roe' => 20, 'income_growth' => 5, 'dividend_yield' => 5];
+    return FundamentalRanking::scores([1 => ['per' => null, 'loss' => $loss] + $same, 2 => $same + ['per' => 8], 3 => $same + ['per' => 12]])[1];
+};
+check('fondamentaux : sans PER, une société en perte est au plus bas, une société bénéficiaire n\'est pas pénalisée', [true, true], [$noPer(true) < $noPer(false), $noPer(false) === $noPer(null)]);
+check('fondamentaux : montants dans deux unités différentes', null, FundamentalRanking::growth(1103999.0, 1.0));
+check('fondamentaux : une perte après un bénéfice compte', -300.0, FundamentalRanking::growth(-20.0, 10.0));
+$kept = function (string $label, array $values, string $source = 'rapport') {
+    $cells = [];
+    foreach ($values as $end => $value) { $cells[] = ['period_end_date' => $end, 'value' => (float) $value, 'source' => $source, 'source_report_id' => 1]; }
+    return ['id' => 1, 'label' => $label, 'section' => 'resultat', 'value_kind' => 'montant', 'sort_order' => 1, 'values' => $cells];
+};
+$read = FundamentalRanking::accounts([
+    $kept('Résultat net', ['2024-12-31' => 100, '2025-12-31' => 120, '2025-09-30' => 80, '2026-09-30' => 95], 'manuel'), $kept('CA', ['2024-12-31' => 800, '2025-12-31' => 1000]),
+    $kept('Total capitaux propres', ['2025-12-31' => 600]), $kept('Dette totale', ['2025-12-31' => 300]), $kept('Résultat net (SYSCOHADA)', ['2025-12-31' => 7]),
+]);
+check('fondamentaux : dernier exercice, dernière période publiée depuis, comptes principaux d\'abord', ['', '2025-12-31', '2026-09-30'], [$read['norm'], $read['annual'], $read['interim']]);
+check('fondamentaux : la valeur des Fondamentaux et son année précédente, sous leurs autres noms', ['roe' => 20.0, 'income_growth' => 20.0, 'loss' => false, 'after_loss' => null, 'revenue_growth' => 25.0, 'net_margin' => 12.0, 'debt' => 0.5, 'net_debt' => null, 'autonomy' => null, 'liquidity' => null], FundamentalRanking::fromAccounts($read['figures'], false));
+check('fondamentaux : la norme dont l\'exercice est le plus récent, sans mélange', ['SYSCOHADA', 7.0, null], (function ($r) { return [$r['norm'], $r['figures']['net_income'], $r['figures']['revenue']]; })(FundamentalRanking::accounts([$kept('Résultat net', ['2024-12-31' => 5]), $kept("Chiffre d'affaires", ['2025-12-31' => 9]), $kept('Résultat net (SYSCOHADA)', ['2025-12-31' => 7])])));
+check('fondamentaux : une banque est lue sur son produit net bancaire', 40.0, FundamentalRanking::accounts([$kept('Produit net bancaire', ['2025-12-31' => 40]), $kept('Résultat net', ['2025-12-31' => 9])])['figures']['revenue']);
+check('fondamentaux : aucun compte annuel', null, FundamentalRanking::accounts([$kept('Résultat net', ['2026-09-30' => 9])]));
+check('fondamentaux : comptes de 2024 trop anciens fin 2026', [true, false], [FundamentalRanking::isOutdated('2024-12-31', '2026-12-30'), FundamentalRanking::isOutdated('2025-12-31', '2026-12-30')]);
+$balance = ['total_equity' => 200, 'total_assets' => 1000, 'cash_position' => 50, 'loans' => 80, 'leases' => 10, 'overdrafts' => 60, 'total_debt' => 999, 'circulating' => 400, 'circulating_liabilities' => 240];
+check('fondamentaux : dette nette avec loyers et découverts, autonomie, liquidité', ['net_debt' => 50.0, 'autonomy' => 20.0, 'liquidity' => 1.5], FundamentalRanking::solidity($balance, false));
+check('fondamentaux : sans détail des emprunts, la dette totale sert ; un ratio saisi l\'emporte', ['net_debt' => 25.0, 'autonomy' => 33.0, 'liquidity' => null], FundamentalRanking::solidity(['total_debt' => 100, 'cash_position' => 50, 'total_equity' => 200, 'total_assets' => 1000, 'published_autonomy' => 33], false));
+check('fondamentaux : la solidité d\'une banque n\'est pas notée', ['net_debt' => null, 'autonomy' => null, 'liquidity' => null], FundamentalRanking::solidity($balance, true));
+check('fondamentaux : une banque sans évolution connue reste notée', true, FundamentalRanking::scores([1 => ['roe' => 20, 'per' => 8, 'dividend_yield' => 5], 2 => ['roe' => 10, 'per' => 9, 'dividend_yield' => 4]])[1] !== null);
+check('fondamentaux : poids = 100', 100, array_sum(FundamentalRanking::WEIGHTS));
+check('fondamentaux : PER bas et dette basse préférés, couverture minimale', [1 => 100.0, 2 => 0.0, 3 => null], FundamentalRanking::scores([
+    1 => ['roe' => 20, 'income_growth' => 5, 'per' => 8, 'net_debt' => -20, 'autonomy' => 60],
+    2 => ['roe' => 10, 'income_growth' => 1, 'per' => 15, 'net_debt' => 200, 'autonomy' => 10],
+    3 => ['per' => 12, 'dividend_yield' => 5],
+]));
+
+$perf = function ($s, $w, $m, $q) { return ['session' => $s, 'week' => $w, 'month' => $m, 'quarter' => $q]; };
+$ranking = SectorLeaderService::rank([
+    1 => ['sector_id' => 1, 'perf' => $perf(7.0, 1.0, 1.0, 1.0)],
+    2 => ['sector_id' => 1, 'perf' => $perf(0.0, 5.0, 9.0, 20.0)],
+    3 => ['sector_id' => 2, 'perf' => $perf(-1.0, -1.0, -1.0, -1.0)],
+    4 => ['sector_id' => 2, 'perf' => $perf(9.0, 9.0, null, null)],
+    5 => ['sector_id' => 2, 'perf' => $perf(1.0, 2.0, 2.0, null)],
+]);
+check('leader du secteur : la régularité bat le coup d\'éclat du jour', [1, 2], [$ranking[2]['sector_rank'], $ranking[1]['sector_rank']]);
+check('leader de la cote', 1, $ranking[2]['market_rank']);
+check('société trop récente : ni note ni rang', [null, null, null], [$ranking[4]['score'], $ranking[4]['sector_rank'], $ranking[4]['market_rank']]);
+check('trois mois manquants : notée sur le reste', [true, 1], [$ranking[5]['score'] !== null, $ranking[5]['sector_rank']]);
+
+// --- Profils d'investisseur ---------------------------------------------
+foreach (InvestorProfileRules::profiles() as $key => $definition) {
+    check("profil $key : poids = 100, critères connus", [100, []], [array_sum($definition['weights']), array_diff(array_keys($definition['weights']), array_keys(InvestorProfileRules::PARTS))]);
+}
+$paid = function (array $years) { $d = []; foreach ($years as $y => $a) { $d[] = ['date' => "$y-07-01", 'amount' => (float) $a]; } return $d; };
+check('dividende versé trois ans et en hausse', ['paid_years' => 3, 'hold' => 100.0], array_map(function ($v) { return is_float($v) ? (float) $v : $v; }, InvestorProfileRules::dividendRecord($paid([2024 => 90, 2025 => 100, 2026 => 110]), '2026-12-30')));
+check('dividende divisé par deux', 50.0, InvestorProfileRules::dividendRecord($paid([2024 => 100, 2025 => 100, 2026 => 50]), '2026-12-30')['hold']);
+check('dividende de l’année pas encore dû en mars, manquant en décembre', [3, 2], [InvestorProfileRules::dividendRecord($paid([2023 => 1, 2024 => 1, 2025 => 1]), '2026-03-01')['paid_years'], InvestorProfileRules::dividendRecord($paid([2023 => 1, 2024 => 1, 2025 => 1]), '2026-12-30')['paid_years']]);
+check('jamais de dividende', ['paid_years' => 0, 'hold' => null], InvestorProfileRules::dividendRecord([], '2026-12-30'));
+check('part du bénéfice versée', [80.0, null], [(float) InvestorProfileRules::payout(8.0, 10.0), InvestorProfileRules::payout(8.0, null)]);
+check('prix attractif : deux éléments au moins, rendement exceptionnel ignoré', [80.0, null, 45.0], [InvestorProfileService::priceScore(10, 6.0, 80, 70.0), InvestorProfileService::priceScore(null, 6.0, 80, 70.0), InvestorProfileService::priceScore(80, 40.0, 100, 70.0)]);
+$sound = [
+    'symbol' => 'AAA', 'sector' => 'A', 'score' => 60.0, 'liquidity' => 'Moyenne', 'fundamentals' => 60.0, 'roe' => 15.0, 'income_growth' => 5.0, 'revenue_growth' => 5.0, 'debt' => null, 'per' => 10.0,
+    'dividend_yield' => 6.0, 'payout' => 60.0, 'paid_years' => 3, 'dividend_hold' => 100.0, 'stability' => 80.0, 'median_turnover' => 1e7, 'price' => 60.0, 'signal' => 0, 'rsi' => 50.0, 'at_limit' => false,
+];
+$refused = function (string $profile, array $change) use ($sound) { return InvestorProfileRules::exclusion($profile, $change + $sound, 5.0) !== null; };
+foreach (array_keys(InvestorProfileRules::profiles()) as $key) {
+    check("profil $key : accepte une société saine, refuse un titre illiquide", [false, true], [$refused($key, []), $refused($key, ['liquidity' => 'Illiquide'])]);
+}
+check('refus propres à chaque profil', array_fill(0, 9, true), [
+    $refused('rendement', ['payout' => 130.0]), $refused('rente', ['paid_years' => 2]), $refused('rente', ['payout' => 130.0]), $refused('rendement', ['dividend_yield' => 4.0]), $refused('croissance', ['income_growth' => -3.0]),
+    $refused('valeur', ['fundamentals' => 30.0]), $refused('trading', ['at_limit' => true]), $refused('trading', ['signal' => -1]), $refused('prudent', ['stability' => 30.0]),
+]);
+check('trop de données manquantes : pas de note', [null, 60.0], [InvestorProfileRules::score(['price' => 60, 'fundamentals' => 40], ['price' => 90.0, 'fundamentals' => null]), InvestorProfileRules::score(['price' => 70, 'debt' => 30], ['price' => 60.0, 'debt' => null])]);
+$crowd = [];
+$crowdParts = [];
+foreach ([90, 85, 80, 75, 70, 69, 40] as $i => $value) {
+    $crowd[$i + 1] = ['sector' => $i < 3 ? 'Banques' : "S$i"] + $sound;
+    $crowdParts[$i + 1] = ['price' => (float) $value, 'fundamentals' => (float) $value];
+}
+$picks = function (array $incumbents = []) use ($crowd, $crowdParts) { return array_keys(array_filter(InvestorProfileRules::rank('valeur', $crowd, $crowdParts, $incumbents), function ($r) { return $r['selected']; })); };
+check('proposition : deux par secteur au plus, note minimale', [1, 2, 4, 5, 6], $picks());
+$crowd[8] = ['sector' => 'S8'] + $sound;
+$crowdParts[8] = ['price' => 70.5, 'fundamentals' => 70.5];
+$picks = function (array $incumbents = []) use ($crowd, $crowdParts) { return array_keys(array_filter(InvestorProfileRules::rank('valeur', $crowd, $crowdParts, $incumbents), function ($r) { return $r['selected']; })); };
+check('une société déjà proposée ne sort pas pour un écart minime', [[1, 2, 4, 5, 8], [1, 2, 4, 6, 8]], [$picks(), $picks([6])]);
+
+// --- Alertes de prix ----------------------------------------------------
+$priceSeries = function (array $closes, array $volumes = []) {
+    $dates = $variations = [];
+    foreach (array_values($closes) as $i => $close) {
+        $dates[] = date('Y-m-d', strtotime("2025-01-01 +$i days"));
+        $variations[] = $i ? round(($close / $closes[$i - 1] - 1) * 100, 2) : null;
+    }
+    return ['dates' => $dates, 'closes' => array_map('floatval', $closes), 'volumes' => $volumes ?: array_fill(0, count($closes), 100), 'variations' => $variations];
+};
+$firesOn = function (string $rule, array $series) {
+    $threshold = PriceAlertRules::RULES[$rule]['threshold'];
+    return array_values(array_filter(array_keys($series['closes']), function ($i) use ($rule, $threshold, $series) {
+        return PriceAlertRules::evaluate($series, [$rule => $threshold], $i) !== [];
+    }));
+};
+check('alertes : baisses successives dès la 3e, puis à chaque séance', [3, 4], $firesOn('decline_streak', $priceSeries([1000, 990, 980, 970, 960, 965])));
+check('alertes : un cours stable avec échanges interrompt la série', [], $firesOn('decline_streak', $priceSeries([1000, 990, 980, 980, 970])));
+check('alertes : une séance sans échange n\'interrompt pas la série, et n\'alerte pas', [4], $firesOn('decline_streak', $priceSeries([1000, 990, 980, 980, 970, 970], [9, 9, 9, 0, 9, 0])));
+check('alertes : message des baisses successives', ['decline_streak' => '3 séances de baisse d’affilée : −10,00 % depuis le 01/01 (1 000 → 900 FCFA)'], PriceAlertRules::evaluate($priceSeries([1000, 990, 950, 900]), ['decline_streak' => 3.0], 3));
+check('alertes : dividende signalé dans la baisse', true, strpos(PriceAlertRules::evaluate(['dividends' => [['date' => '2025-01-02', 'amount' => 50.0]]] + $priceSeries([1000, 940]), ['session_drop' => 5.0], 1)['session_drop'], 'dividende de 50 FCFA') !== false);
+check('alertes : hausses successives', [3], $firesOn('rise_streak', $priceSeries([1000, 1010, 1020, 1030])));
+check('alertes : baisse du jour au seuil exact, pas en dessous', [[1], []], [$firesOn('session_drop', $priceSeries([1000, 950])), $firesOn('session_drop', $priceSeries([1000, 951]))]);
+check('alertes : baisse sur 5 séances signalée une fois, pas chaque jour', [5], $firesOn('week_drop', $priceSeries([1000, 1000, 1000, 1000, 1000, 890, 889, 888])));
+$flat = array_fill(0, 130, 1000);
+check('alertes : plus bas sur un an une fois, avec assez de recul', [[130], []], [$firesOn('year_low', $priceSeries(array_merge($flat, [990, 980]))), $firesOn('year_low', $priceSeries([1000, 990, 980]))]);
+check('alertes : 20 % sous le plus haut, au franchissement seulement', [131], $firesOn('drawdown', $priceSeries(array_merge($flat, [850, 800, 790]))));
+check('alertes : moyenne 50 séances franchie', [[130], []], [$firesOn('average_break_down', $priceSeries(array_merge($flat, [900, 899]))), $firesOn('average_break_up', $priceSeries($flat))]);
+check('alertes : survendu après une chute, suracheté après une envolée', [true, true], [$firesOn('oversold', $priceSeries(array_merge(array_slice($flat, 0, 20), [900]))) !== [], $firesOn('overbought', $priceSeries(array_merge(array_slice($flat, 0, 20), [1100]))) !== []]);
+check('alertes : volume anormal, mais pas sur des montants dérisoires', [[20], []], [$firesOn('volume_spike', $priceSeries(array_fill(0, 21, 5000), array_merge(array_fill(0, 20, 100), [500]))), $firesOn('volume_spike', $priceSeries(array_fill(0, 21, 5000), array_merge(array_fill(0, 20, 10), [100])))]);
+check('alertes : seuils saisis à la main', [true, false, true, false], [
+    PriceAlertService::targetReached(['alert_type' => 'above', 'current_price' => 100, 'target_price' => 100]),
+    PriceAlertService::targetReached(['alert_type' => 'below', 'current_price' => 101, 'target_price' => 100]),
+    PriceAlertService::targetReached(['alert_type' => 'change_percent', 'current_price' => 1, 'current_variation' => -4, 'target_percent' => 3]),
+    PriceAlertService::targetReached(['alert_type' => 'change_percent', 'current_price' => 1, 'current_variation' => null, 'target_percent' => 3]),
+]);
+$text = explode("\n", PriceAlertService::notificationText(
+    [['symbol' => 'SNTS', 'alert_type' => 'below', 'target_price' => 25000]],
+    array_merge([['symbol' => 'AAA', 'rule_key' => 'volume_spike', 'message' => 'v']], array_fill(0, 20, ['symbol' => 'ZZZ', 'rule_key' => 'decline_streak', 'message' => 'b']))
+));
+check('alertes : notification triée et bornée', ['SNTS : cours en dessous de 25 000 FCFA', 'ZZZ : b', '… et 7 de plus dans l’écran Alertes de prix', 16], [$text[0], $text[1], $text[15], count($text)]);
+
+// --- Import automatique du bulletin -------------------------------------
+$expected = function ($now) { return BulletinHistoryImporter::expectedDate(new DateTime($now, new DateTimeZone('Africa/Abidjan'))); };
+check('bulletin attendu : la veille avant 19 h, le jour même ensuite', ['2026-12-29', '2026-12-30'], [$expected('2026-12-30 18:59'), $expected('2026-12-30 19:00')]);
+check('bulletin attendu : le vendredi pendant le week-end et le lundi matin', ['2026-12-18', '2026-12-18', '2026-12-18'], [$expected('2026-12-19 20:00'), $expected('2026-12-20 20:00'), $expected('2026-12-21 10:00')]);
+check('jours de semaine', ['2026-12-18', '2026-12-21'], BulletinHistoryImporter::weekdays('2026-12-18', '2026-12-21'));
+
+$pdf = function (string $content, string $trailer = ''): string {
+    $stream = gzcompress($content);
+    return "%PDF-1.4\n1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n"
+        . "3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>\nendobj\n"
+        . "4 0 obj\n<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding/FirstChar 32/LastChar 126/Widths[" . implode(' ', array_fill(0, 95, 600)) . "]>>\nendobj\n"
+        . "5 0 obj\n<</Filter/FlateDecode/Length " . strlen($stream) . ">>\nstream\n$stream\nendstream\nendobj\ntrailer\n<</Root 1 0 R$trailer>>\n%%EOF";
+};
+$lines = array_values(array_filter(array_map('trim', explode("\n", str_replace("\f", '', PdfLayoutText::fromString($pdf('BT /F1 10 Tf 50 700 Td (SNTS) Tj 150 0 Td (28 500) Tj 0 -20 Td (8,64) Tj ET')))))));
+check('lecture PDF : colonnes écartées, nombre gardé entier, lignes séparées', [1, '8,64'], [preg_match('/^SNTS {2,}28 500$/', $lines[0]), $lines[1] ?? null]);
+$refused = function (string $data): bool { try { PdfLayoutText::fromString($data); return false; } catch (RuntimeException $e) { return true; } };
+check('lecture PDF : page web, PDF protégé et page sans texte refusés', [true, true, true], [$refused('<html>404</html>'), $refused($pdf('BT ET', '/Encrypt 9 0 R')), $refused($pdf('0 0 10 10 re f'))]);
+
+// --- Comparaison N / N-1 alimentée par les Fondamentaux ------------------
+require_once __DIR__ . '/../class/FundamentalAccountLines.php';
+$accountReport = function (int $id, string $period, array $figures, string $type = 'etats_financiers') {
+    return ['report_id' => $id, 'report_type' => $type, 'figures' => $figures + ['currency' => 'FCFA', 'period_end_date' => $period]];
+};
+$seriesOf = function (array $lines, string $label): ?array {
+    foreach ($lines as $line) {
+        if ($line['label'] === $label) {
+            return array_column($line['values'], 'value', 'period_end_date');
+        }
+    }
+    return null;
+};
+$accountLines = FundamentalAccountLines::lines([
+    $accountReport(1, '2024-12-31', ['revenue' => 90e9, 'net_income' => 9e9]),
+    $accountReport(2, '2025-12-31', ['revenue' => 100000, 'revenue_prior_year' => 91000, 'net_income' => 12000, 'net_income_prior_year' => 9000, 'total_equity' => 60000, 'roe_percent' => 0.2]),
+], 200e9);
+check('comparaison : montants en millions ramenés en francs, année publiée préférée au N-1', ['2024-12-31' => 90e9, '2025-12-31' => 100e9], $seriesOf($accountLines, "Chiffre d'affaires"));
+check('comparaison : ratio recalculé, pas la fraction enregistrée', ['2025-12-31' => 20.0], $seriesOf($accountLines, 'ROE (%)'));
+$accountLines = FundamentalAccountLines::lines([$accountReport(3, '2025-06-30', ['revenue' => 50e9, 'revenue_prior_year' => 40e9, 'capex' => -2e9], 'semestriel')], 200e9, true);
+check('comparaison : N-1 repris du rapport N, produit net bancaire pour une banque', ['2024-06-30' => 40e9, '2025-06-30' => 50e9], $seriesOf($accountLines, 'Produit net bancaire'));
+check('comparaison : investissements sans signe', ['2025-06-30' => 2e9], $seriesOf($accountLines, 'Investissements'));
+check('comparaison : sans date de clôture ou hors FCFA, rapport écarté', [], FundamentalAccountLines::lines([
+    $accountReport(4, '', ['revenue' => 50e9]), $accountReport(5, '2025-12-31', ['revenue' => 50e9, 'currency' => 'USD']),
+], 200e9));
+$accountLines = FundamentalAccountLines::lines([
+    $accountReport(6, '2025-12-31', ['revenue' => 130e9]), $accountReport(7, '2025-12-31', ['revenue' => 90e9, 'net_income' => 1e9]), $accountReport(8, '2025-12-31', ['revenue' => 300e9], 'semestriel'),
+], 200e9);
+check('comparaison : comptes consolidés de l’année retenus', ['2025-12-31' => 130e9], $seriesOf($accountLines, "Chiffre d'affaires"));
+$savedLine = ['id' => 7, 'label' => 'Produit Net Bancaire', 'section' => 'resultat', 'value_kind' => 'montant', 'sort_order' => 1,
+    'values' => [['period_end_date' => '2025-06-30', 'value' => 51e9, 'source' => 'manuel', 'source_report_id' => null]]];
+$merged = FundamentalAccountLines::merge([$savedLine], FundamentalAccountLines::lines([
+    $accountReport(9, '2025-06-30', ['revenue' => 50e9, 'revenue_prior_year' => 40e9, 'net_income' => 5e9], 'semestriel'),
+], 200e9, true));
+check('comparaison : la valeur saisie est gardée, seule la case vide est remplie', ['2024-06-30' => 40e9, '2025-06-30' => 51e9], $seriesOf($merged, 'Produit Net Bancaire'));
+check('comparaison : lignes ajoutées avec un id négatif, sans doublon', [7, -1, -2], array_column($merged, 'id'));
+check('comparaison : la valeur remplacée reste connue', 50e9, $merged[0]['values'][1]['replaces'] ?? null);
+check('comparaison : rapport de la valeur remplacée conservé', 9, $merged[0]['values'][1]['reference_report_id'] ?? null);
+check('comparaison : le ratio suit le montant modifié', ['2025-06-30' => 9.8], $seriesOf($merged, 'Marge nette (%)'));
+$ifrs = FundamentalAccountLines::lines([$accountReport(10, '2023-12-31', ['revenue' => 77e9, 'net_income' => 2e9])], 40e9);
+$syscohada = FundamentalAccountLines::lines([$accountReport(11, '2025-12-31', ['revenue' => 81e9, 'cash_position' => 2e9])], 40e9, false, 'SYSCOHADA');
+$merged = FundamentalAccountLines::merge([['id' => 8, 'label' => 'Total trésorerie-actif (SYSCOHADA)', 'section' => 'bilan', 'value_kind' => 'montant', 'sort_order' => 1,
+    'values' => [['period_end_date' => '2024-12-31', 'value' => 3e9, 'source' => 'rapport', 'source_report_id' => 11]]]], array_merge($ifrs, $syscohada));
+check('comparaison : deux normes, deux lignes', [['2023-12-31' => 77e9], ['2025-12-31' => 81e9]], [$seriesOf($merged, "Chiffre d'affaires"), $seriesOf($merged, "Chiffre d'affaires (SYSCOHADA)")]);
+check('comparaison : autre nom de la même ligne reconnu dans sa norme', ['2024-12-31' => 3e9, '2025-12-31' => 2e9], $seriesOf($merged, 'Total trésorerie-actif (SYSCOHADA)'));
 
 echo $failures ? "$failures échec(s) sur $count\n" : "$count tests réussis\n";
 exit($failures ? 1 : 0);

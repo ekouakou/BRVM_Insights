@@ -26,9 +26,6 @@ require_once 'class/BacktestEngine.php';
 AuthGuard::requireAuth();
 
 class MarketInsightsAPI {
-    /** En dessous, une position dans l'historique n'a pas de sens. */
-    private const MIN_HISTORY = 60;
-
     private $crud;
     private $analytics;
 
@@ -70,21 +67,6 @@ class MarketInsightsAPI {
         return array_column($rows, null, 'id');
     }
 
-    /** Situe une valeur dans une série : part des séances où elle était plus basse (0-100). */
-    private static function position(?float $current, array $history): ?array {
-        if ($current === null || count($history) < self::MIN_HISTORY) {
-            return null;
-        }
-        $below = count(array_filter($history, function ($v) use ($current) { return $v < $current; }));
-        return [
-            'percentile' => (int) round($below / count($history) * 100),
-            'median' => round(MarketAnalytics::median($history), 2),
-            'min' => round(min($history), 2),
-            'max' => round(max($history), 2),
-            'sessions' => count($history),
-        ];
-    }
-
     /**
      * Capitalisation calculée au dernier cours : companies.market_cap n'est
      * renseignée qu'à la saisie de la fiche et ne suit pas les cotations.
@@ -118,15 +100,7 @@ class MarketInsightsAPI {
 
     private function valuationOverview(): array {
         $official = $this->analytics->officialValuation();
-        $history = [];
-        foreach ($this->crud->executeCustomQuery('SELECT company_id, per, yield_net_percent FROM stock_daily_metrics') ?: [] as $row) {
-            if ($row['per'] > 0) {
-                $history[(int) $row['company_id']]['per'][] = (float) $row['per'];
-            }
-            if ($row['yield_net_percent'] > 0) {
-                $history[(int) $row['company_id']]['yield'][] = (float) $row['yield_net_percent'];
-            }
-        }
+        $positions = $this->analytics->valuationPositions($official);
 
         $rows = [];
         foreach ($this->companies() as $id => $company) {
@@ -140,11 +114,11 @@ class MarketInsightsAPI {
                 'name' => $company['name'],
                 'sector' => $company['sector'],
                 'per' => $v['per'],
-                'per_history' => self::position($v['per'], $history[$id]['per'] ?? []),
+                'per_history' => $positions[$id]['per'],
                 'per_vs_sector_percent' => $v['per'] && $v['sector_per'] ? round(($v['per'] / $v['sector_per'] - 1) * 100, 1) : null,
                 'sector_per' => $v['sector_per'],
                 'yield_percent' => $v['yield'] !== null ? round($v['yield'], 2) : null,
-                'yield_history' => self::position($v['yield'], $history[$id]['yield'] ?? []),
+                'yield_history' => $positions[$id]['yield'],
                 'sector_yield' => $v['sector_yield'] !== null ? round($v['sector_yield'], 2) : null,
             ];
         }

@@ -12,11 +12,14 @@
  * pourcentages et les nombres sont stockés tels quels.
  *
  * Actions :
- *   history      {company_id}                          → {lines[], periods[]} : toutes les lignes et leurs valeurs
+ *   history      {company_id}                          → {lines[], periods[], reports[]} : toutes les lignes, leurs valeurs et les rapports d'où elles viennent,
+ *                                                         complétées par les chiffres des Fondamentaux (source « fondamentaux », jamais recopiés en base)
  *   reports      {company_id}                          → rapports de la société dont le texte est disponible
  *   extract      {report_id}                           → proposition de grille lue dans le rapport (rien n'est enregistré)
  *   save_table   {company_id, unit_multiplier, periods[], rows[{label, section, value_kind, values[]}], source_report_id?}
  *   value_save   {line_id, period_end_date, value}     → corrige une case ; value null l'efface
+ *                {company_id, label, period_end_date, value} → même chose pour une ligne reprise des Fondamentaux : elle est
+ *                                                         enregistrée ici, Fondamentaux ne change pas ; value null rend la valeur d'origine
  *   line_update  {line_id, label, section, value_kind} → renomme ; si le nom existe déjà, les deux lignes sont fusionnées
  *   line_delete  {line_id}                             → supprime la ligne et tout son historique
  *
@@ -36,6 +39,7 @@ require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
 require_once 'class/AccountTableExtractor.php';
+require_once 'class/AccountHistoryReader.php';
 AuthGuard::requireAuth();
 
 class AccountLinesAPI {
@@ -47,9 +51,11 @@ class AccountLinesAPI {
     const MAX_PERIODS = 12;
 
     private $crud;
+    private $reader;
 
     public function __construct() {
         $this->crud = new DynamiqueCrud();
+        $this->reader = new AccountHistoryReader($this->crud);
     }
 
     public function handleRequest() {
@@ -83,38 +89,30 @@ class AccountLinesAPI {
 
     private function history($input) {
         $companyId = $this->companyId($input);
-        $lines = $this->crud->executeCustomQuery(
-            "SELECT id, label, section, value_kind, sort_order FROM account_lines
-             WHERE company_id = ? ORDER BY FIELD(section, 'resultat', 'bilan', 'flux', 'ratios', 'autre'), sort_order, id",
-            [$companyId]
-        ) ?: [];
-        $values = $this->crud->executeCustomQuery(
-            "SELECT v.line_id, v.period_end_date, v.value, v.source, v.source_report_id
-             FROM account_line_values v JOIN account_lines l ON l.id = v.line_id
-             WHERE l.company_id = ? ORDER BY v.period_end_date",
-            [$companyId]
-        ) ?: [];
-
-        $byLine = [];
+        $lines = $this->reader->lines([$companyId])[$companyId] ?? [];
         $periods = [];
-        foreach ($values as $value) {
-            $byLine[(int) $value['line_id']][] = [
-                'period_end_date' => $value['period_end_date'],
-                'value' => (float) $value['value'],
-                'source' => $value['source'],
-                'source_report_id' => $value['source_report_id'] !== null ? (int) $value['source_report_id'] : null,
-            ];
-            $periods[$value['period_end_date']] = true;
+        $reportIds = [];
+        foreach ($lines as $line) {
+            foreach ($line['values'] as $value) {
+                $periods[$value['period_end_date']] = true;
+                $reportIds[(int) ($value['source_report_id'] ?? $value['reference_report_id'] ?? 0)] = true;
+            }
         }
-        foreach ($lines as &$line) {
-            $line['id'] = (int) $line['id'];
-            $line['sort_order'] = (int) $line['sort_order'];
-            $line['values'] = $byLine[$line['id']] ?? [];
-        }
-        unset($line);
         ksort($periods);
+        unset($reportIds[0]);
+        $reports = !$reportIds ? [] : ($this->crud->executeCustomQuery(
+            'SELECT id, title, report_type, publish_date FROM company_reports WHERE id IN (' . implode(',', array_keys($reportIds)) . ') ORDER BY publish_date, id'
+        ) ?: []);
+        foreach ($reports as &$report) {
+            $report['id'] = (int) $report['id'];
+        }
+        unset($report);
 
-        return ['success' => true, 'data' => ['lines' => $lines, 'periods' => array_keys($periods)]];
+        return ['success' => true, 'data' => ['lines' => $lines, 'periods' => array_keys($periods), 'reports' => $reports]];
+    }
+
+    private function fundamentalLines(int $companyId): array {
+        return $this->reader->fundamentalLines([$companyId])[$companyId] ?? [];
     }
 
     private function reports($input) {
@@ -248,16 +246,22 @@ class AccountLinesAPI {
     }
 
     private function saveValue($input) {
-        $line = $this->line($input);
         $period = (string) ($input['period_end_date'] ?? '');
         $this->assertDate($period);
         $value = $input['value'] ?? null;
-        if ($value === null || $value === '') {
-            $this->crud->executeCustomQuery('DELETE FROM account_line_values WHERE line_id = ? AND period_end_date = ?', [$line['id'], $period]);
-            return ['success' => true, 'data' => ['deleted' => true]];
-        }
-        if (!is_numeric($value)) {
+        $clear = $value === null || $value === '';
+        if (!$clear && !is_numeric($value)) {
             throw new Exception("La valeur n'est pas un nombre.");
+        }
+        $line = (int) ($input['line_id'] ?? 0) > 0 ? $this->line($input) : $this->borrowedLine($input);
+        if ($clear) {
+            $this->crud->executeCustomQuery('DELETE FROM account_line_values WHERE line_id = ? AND period_end_date = ?', [$line['id'], $period]);
+            // Plus aucune valeur propre : la ligne redevient une simple reprise des Fondamentaux.
+            $left = $this->crud->executeCustomQuery('SELECT id FROM account_line_values WHERE line_id = ? LIMIT 1', [$line['id']]);
+            if (!$left && FundamentalAccountLines::find($this->fundamentalLines($line['company_id']), $line['label'])) {
+                $this->crud->executeCustomQuery('DELETE FROM account_lines WHERE id = ?', [$line['id']]);
+            }
+            return ['success' => true, 'data' => ['deleted' => true]];
         }
         $this->crud->executeCustomQuery(
             "INSERT INTO account_line_values (line_id, period_end_date, value, source, source_report_id) VALUES (?, ?, ?, 'manuel', NULL)
@@ -322,13 +326,30 @@ class AccountLinesAPI {
     }
 
     private function line($input) {
-        $rows = $this->crud->executeCustomQuery('SELECT id, company_id, section, value_kind FROM account_lines WHERE id = ?', [(int) ($input['line_id'] ?? 0)]);
+        $rows = $this->crud->executeCustomQuery('SELECT id, company_id, label, section, value_kind FROM account_lines WHERE id = ?', [(int) ($input['line_id'] ?? 0)]);
         if (!$rows) {
             throw new Exception('Ligne inconnue.');
         }
         $rows[0]['id'] = (int) $rows[0]['id'];
         $rows[0]['company_id'] = (int) $rows[0]['company_id'];
         return $rows[0];
+    }
+
+    /** Enregistre une ligne jusque-là reprise des Fondamentaux, pour pouvoir y modifier une valeur. */
+    private function borrowedLine($input) {
+        $companyId = $this->companyId($input);
+        $line = FundamentalAccountLines::find($this->fundamentalLines($companyId), $this->label($input['label'] ?? ''));
+        if (!$line) {
+            throw new Exception('Ligne inconnue.');
+        }
+        // La ligne a pu être créée entre-temps (deux cases modifiées de suite) : la clé unique évite le doublon.
+        $pdo = $this->crud->getPdo();
+        $pdo->prepare(
+            'INSERT INTO account_lines (company_id, label, label_key, section, value_kind, sort_order)
+             SELECT ?, ?, ?, ?, ?, COALESCE(MAX(sort_order), 0) + 1 FROM account_lines WHERE company_id = ?
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(account_lines.id)'
+        )->execute([$companyId, $line['label'], AccountTableExtractor::key($line['label']), $line['section'], $line['value_kind'], $companyId]);
+        return $this->line(['line_id' => (int) $pdo->lastInsertId()]);
     }
 
     private function label($value) {

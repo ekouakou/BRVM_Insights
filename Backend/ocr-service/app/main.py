@@ -32,7 +32,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadF
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 
-from . import bulletins, content_markdown, db, ocr
+from . import bulletins, content_markdown, db, ocr, stock_metrics
 
 app = FastAPI(
     title="BRVM Insights — API OCR",
@@ -561,31 +561,55 @@ def bulletins_candidates(limit: int = 100) -> dict:
     return {"count": len(rows), "bulletins": rows}
 
 
-def _run_bulletin_sync_job(job_id: str, bulletin_id: int, model: str | None) -> None:
+def _run_bulletin_sync_job(job_id: str, bulletin_id: int, model: str | None, engine: str = "ia") -> None:
     _update_job(job_id, status="en_cours")
     try:
         def on_progress(step: str) -> None:
             _update_job(job_id, progress={"etape": step})
 
-        result = bulletins.sync_bulletin(bulletin_id, model=model, on_progress=on_progress)
+        result = bulletins.sync_bulletin(bulletin_id, model=model, on_progress=on_progress, engine=engine)
         _update_job(job_id, status="termine", result=result, finished_at=time.time())
     except Exception as exc:
         _update_job(job_id, status="echec", error=str(exc)[:500], finished_at=time.time())
 
 
 @app.post("/bulletins/{bulletin_id}/sync")
-def bulletin_sync(bulletin_id: int, background: BackgroundTasks, model: str | None = Form(None)) -> dict:
+def bulletin_sync(bulletin_id: int, background: BackgroundTasks, model: str | None = Form(None),
+                  engine: str = Form("ia")) -> dict:
     """
-    Télécharge si besoin, extrait si besoin, restructure en markdown (Gemini)
-    et écrit le résultat en base + en fichier .md — toujours en tâche de
-    fond : l'appel IA prend couramment ~2 minutes, suivre via /jobs/{id}.
+    Télécharge si besoin, extrait si besoin, restructure en markdown et écrit
+    le résultat en base + en fichier .md.
+
+    engine=ia (défaut) : Gemini, en tâche de fond (~2 minutes), suivre via /jobs/{id}.
+    engine=python : par règles, sans IA ; moins d'une seconde quand le texte
+    est déjà là, donc la réponse contient directement le résultat.
     """
+    if engine not in bulletins.ENGINES:
+        raise HTTPException(status_code=422, detail="engine doit valoir ia ou python")
+    if engine == "python":
+        try:
+            return {"mode": "synchrone", **bulletins.sync_bulletin(bulletin_id, engine="python")}
+        except bulletins.BulletinSyncError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)[:500])
     job_id = _new_job("bulletin", f"Bulletin #{bulletin_id}")
-    background.add_task(_run_bulletin_sync_job, job_id, bulletin_id, model)
+    background.add_task(_run_bulletin_sync_job, job_id, bulletin_id, model, engine)
     return {"mode": "asynchrone", "job_id": job_id, "bulletin_id": bulletin_id, "suivi": f"/jobs/{job_id}"}
 
 
-def _run_bulletin_batch_job(job_id: str, bulletin_ids: list[int], model: str | None) -> None:
+@app.post("/bulletins/{bulletin_id}/stock-metrics")
+def bulletin_stock_metrics(bulletin_id: int, force_refresh: bool = Form(False)) -> dict:
+    """
+    PER et rendement net du tableau par valeur, lus par règles (voir
+    app/stock_metrics.py) — jamais d'appel réseau, donc toujours synchrone :
+    pas de job à suivre, contrairement à /bulletins/{id}/sync côté IA.
+    """
+    try:
+        return stock_metrics.sync_stock_metrics(bulletin_id, force_refresh=force_refresh)
+    except stock_metrics.StockMetricsError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)[:500])
+
+
+def _run_bulletin_batch_job(job_id: str, bulletin_ids: list[int], model: str | None, engine: str = "ia") -> None:
     _update_job(job_id, status="en_cours")
     done: list[dict] = []
 
@@ -602,7 +626,7 @@ def _run_bulletin_batch_job(job_id: str, bulletin_ids: list[int], model: str | N
                 _update_job(job_id, progress={"bulletin_index": _idx, "bulletin_total": len(bulletin_ids),
                                               "bulletin_id": _bid, "etape": step})
 
-            result = bulletins.sync_bulletin(bulletin_id, model=model, on_progress=on_progress)
+            result = bulletins.sync_bulletin(bulletin_id, model=model, on_progress=on_progress, engine=engine)
             done.append({"id": bulletin_id, "status": "ok", **result})
         except JobCancelled:
             break
@@ -627,23 +651,32 @@ def _run_bulletin_batch_job(job_id: str, bulletin_ids: list[int], model: str | N
 
 
 @app.post("/bulletins/sync-batch")
-def bulletins_sync_batch(background: BackgroundTasks, limit: int = Form(10), model: str | None = Form(None)) -> dict:
+def bulletins_sync_batch(background: BackgroundTasks, limit: int = Form(10), model: str | None = Form(None),
+                         engine: str = Form("ia"), force: bool = Form(False)) -> dict:
     """
-    Reprend les bulletins candidats (voir /bulletins/candidates) et les
-    traite l'un après l'autre en tâche de fond — séquentiel pour ne pas
-    cogner le quota Gemini avec des appels concurrents.
+    Reprend les bulletins sans markdown et les traite l'un après l'autre en
+    tâche de fond — séquentiel pour ne pas cogner le quota Gemini avec des
+    appels concurrents.
+
+    engine=python : par règles, sans IA. La limite monte alors à 2 000 (un
+    bulletin dont le texte est connu prend moins d'une seconde), et force=true
+    refait aussi les bulletins déjà mis en forme.
     """
+    if engine not in bulletins.ENGINES:
+        raise HTTPException(status_code=422, detail="engine doit valoir ia ou python")
     try:
-        candidates = db.list_bulletin_candidates(limit=max(1, min(100, limit)))
+        if engine == "python":
+            bulletin_ids = db.list_bulletin_ids(only_missing=not force, limit=max(1, min(2000, limit)))
+        else:
+            bulletin_ids = [int(c["id"]) for c in db.list_bulletin_candidates(limit=max(1, min(100, limit)))]
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc)[:300])
 
-    bulletin_ids = [int(c["id"]) for c in candidates]
     if not bulletin_ids:
         return {"mode": "rien_a_faire", "count": 0, "message": "Aucun bulletin en attente de markdown."}
 
     job_id = _new_job("bulletin_batch", f"{len(bulletin_ids)} bulletin(s) en attente")
-    background.add_task(_run_bulletin_batch_job, job_id, bulletin_ids, model)
+    background.add_task(_run_bulletin_batch_job, job_id, bulletin_ids, model, engine)
     return {
         "mode": "asynchrone",
         "job_id": job_id,

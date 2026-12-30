@@ -626,7 +626,10 @@ class DataReliabilityService {
     private function checkDividends(): void {
         $dividends = $this->rows('SELECT d.*, (SELECT q.close_price FROM stock_quotes q WHERE q.company_id = d.company_id AND q.trading_date <= d.payment_date ORDER BY q.trading_date DESC LIMIT 1) AS price
             FROM company_dividends d ORDER BY d.payment_date DESC');
-        $bulletins = $this->rows('SELECT b.id, b.publish_date, b.title, b.file_url, b.text_extracted, (SELECT COUNT(*) FROM bulletin_stock_metrics m WHERE m.bulletin_id = b.id) AS metrics FROM market_bulletins b ORDER BY b.publish_date DESC');
+        $bulletins = $this->rows('SELECT b.id, b.publish_date, b.title, b.file_url, b.text_extracted,
+                (SELECT COUNT(*) FROM bulletin_stock_metrics m WHERE m.bulletin_id = b.id) AS metrics,
+                c.stock_metrics_status, c.stock_metrics_error
+            FROM market_bulletins b LEFT JOIN market_bulletin_contents c ON c.bulletin_id = b.id ORDER BY b.publish_date DESC');
         $names = $this->rows("SELECT company_name_raw, COUNT(*) AS n, MAX(description) AS example FROM market_bulletin_corporate_actions
             WHERE company_id IS NULL AND action_type IN ('dividende', 'assemblee_generale', 'augmentation_capital') GROUP BY company_name_raw ORDER BY n DESC");
         $linked = (int) $this->column("SELECT COUNT(DISTINCT company_name_raw) FROM market_bulletin_corporate_actions
@@ -645,10 +648,32 @@ class DataReliabilityService {
         }
         foreach ($bulletins as $b) {
             if (!$b['text_extracted'] || !$b['metrics']) {
+                $id = (int) $b['id'];
+                // Trois causes derrière le même intitulé : texte jamais extrait
+                // (api_bulletins.php, télécharge + extrait le PDF), texte présent
+                // mais PER/rendement jamais extraits (sans IA, voir
+                // BulletinStockMetricsService::extractPython — lecture par règles
+                // du tableau par valeur, via le service Python), ou — constaté le
+                // 30/12/2026 — un texte "extrait" qui ne contient en fait aucune
+                // des pages du tableau par valeur (pages scannées jamais relues
+                // par l'OCR, ex: service Python arrêté lors de la première
+                // extraction) : extractPython le repère déjà (aucune ligne
+                // reconnue) mais le clic "Extraire PER et rendement" ne peut rien
+                // y faire puisque le texte en cause ne change pas ; il faut forcer
+                // une relecture du PDF (api_bulletins.php:process, force=true).
+                // Un même clic ne couvre que l'étape manquante ; l'autre réapparaît
+                // au prochain contrôle une fois la première terminée.
+                $noRowsFound = $b['stock_metrics_status'] === 'error' && strpos((string) $b['stock_metrics_error'], 'Aucune ligne') !== false;
+                $action = !$b['text_extracted']
+                    ? ['endpoint' => 'api_bulletins.php', 'action' => 'process', 'params' => ['id' => $id], 'label' => 'Extraire le texte']
+                    : ($noRowsFound
+                        ? ['endpoint' => 'api_bulletins.php', 'action' => 'process', 'params' => ['id' => $id, 'force' => true], 'label' => 'Relire le PDF (texte incomplet)']
+                        : ['endpoint' => 'api_bulletin_stock_metrics.php', 'action' => 'extract', 'params' => ['bulletin_id' => $id, 'provider' => 'python'], 'label' => 'Extraire PER et rendement']);
                 $this->add([
-                    'check' => 'bulletin_incomplet', 'id' => $b['id'], 'domain' => 'dividendes', 'severity' => 'alerte', 'date' => $b['publish_date'], 'title' => 'Bulletin non exploité',
-                    'detail' => $b['title'] . ' — ' . ($b['text_extracted'] ? 'PER et rendements non extraits.' : 'texte non extrait.'), 
-                    'documents' => [['kind' => 'bulletin', 'id' => (int) $b['id'], 'title' => $b['title'], 'file_url' => $b['file_url']]],
+                    'check' => 'bulletin_incomplet', 'id' => $id, 'domain' => 'dividendes', 'severity' => 'alerte', 'date' => $b['publish_date'], 'title' => 'Bulletin non exploité',
+                    'detail' => $b['title'] . ' — ' . (!$b['text_extracted'] ? 'texte non extrait.' : ($noRowsFound ? 'texte extrait incomplet (tableau par valeur introuvable).' : 'PER et rendements non extraits.')),
+                    'documents' => [['kind' => 'bulletin', 'id' => $id, 'title' => $b['title'], 'file_url' => $b['file_url']]],
+                    'action' => $action,
                 ]);
             }
         }

@@ -34,6 +34,16 @@ define('NEWS_CONTENTS_PER_RUN', 40);
 // Pages société de Sika Finance lues à chaque passage : avec 4 sociétés toutes les 10 minutes, chaque société est revue environ toutes les 2 heures.
 define('NEWS_COMPANIES_PER_RUN', 4);
 define('NEWS_COMPANY_CURSOR_FILE', __DIR__ . '/logs/news_company_cursor');
+// Bulletins officiels : la page de brvm.org est relue toutes les 2 heures.
+define('BULLETIN_IMPORT_MARK_FILE', __DIR__ . '/logs/last_bulletin_import_attempt');
+define('BULLETIN_IMPORT_RETRY_SECONDS', 3600);
+define('BULLETINS_MARK_FILE', __DIR__ . '/logs/last_bulletins_discovery');
+define('BULLETINS_INTERVAL', 2 * 3600);
+define('BULLETINS_PER_RUN', 3);
+// Rapports des sociétés : 2 sociétés par passage, à tour de rôle (48 sociétés toutes les 10 minutes : chacune est revue environ toutes les 4 heures).
+define('REPORTS_COMPANIES_PER_RUN', 2);
+define('REPORTS_PER_RUN', 2);
+define('REPORTS_COMPANY_CURSOR_FILE', __DIR__ . '/logs/reports_company_cursor');
 
 // Créer les répertoires si nécessaire
 @mkdir(dirname(LOG_FILE), 0755, true);
@@ -54,6 +64,16 @@ require_once __DIR__ . '/class/AiClientInterface.php';
 require_once __DIR__ . '/class/AiChatClientInterface.php';
 require_once __DIR__ . '/class/GeminiClient.php';
 require_once __DIR__ . '/class/ReportFieldBackfillService.php';
+require_once __DIR__ . '/class/HttpFetcher.php';
+require_once __DIR__ . '/class/BRVMBulletinsScraper.php';
+require_once __DIR__ . '/class/BRVMReportsScraper.php';
+require_once __DIR__ . '/class/PdfTextExtractor.php';
+require_once __DIR__ . '/class/DocumentHarvestService.php';
+require_once __DIR__ . '/class/SectorLeaderService.php';
+require_once __DIR__ . '/class/SectorLeaderHistory.php';
+require_once __DIR__ . '/class/InvestorProfileService.php';
+require_once __DIR__ . '/class/BulletinHistoryImporter.php';
+require_once __DIR__ . '/class/PriceAlertService.php';
 
 class BRVMCronSync {
     private $crud;
@@ -227,6 +247,9 @@ class BRVMCronSync {
             $this->syncNews();
             $this->recomputeCompanyTagsOnceADay();
             $this->completeReportAnalyses();
+            $this->importOfficialBulletin();
+            $this->harvestBulletins();
+            $this->harvestReports();
 
             // Vérifier si le marché est ouvert
             if (!$this->isMarketOpen()) {
@@ -252,6 +275,11 @@ class BRVMCronSync {
                     $this->log("Cotations non enregistrées : " . $quoteStats['skipped_reason']);
                 }
                 $this->log("Indicateurs techniques recalculés pour " . count($quoteStats['touched_company_ids']) . " entreprise(s)");
+                if ($quoteStats['touched_company_ids']) {
+                    $this->rankSectors();
+                    $this->matchInvestorProfiles();
+                    $this->raisePriceAlerts();
+                }
             } catch (Exception $e) {
                 $overallSuccess = false;
                 $this->logSyncResult('quotes', [], $e->getMessage());
@@ -296,6 +324,159 @@ class BRVMCronSync {
             // Toujours supprimer le lock
             $this->removeLock();
             $this->log("Lock supprimé");
+        }
+    }
+
+    /**
+     * Compare les sociétés de chaque secteur avec les cours qui viennent
+     * d'arriver et note les changements de tête. Ne fait jamais échouer la
+     * synchro des cours.
+     */
+    private function rankSectors() {
+        try {
+            $result = (new SectorLeaderService($this->crud))->recompute();
+            $this->log("Classement par secteur : {$result['ranked']} société(s) classée(s)"
+                . ($result['changes'] ? ' ; nouveau(x) leader(s) — ' . implode(', ', $result['changes']) : ''));
+            $sessions = (new SectorLeaderHistory($this->crud))->update();
+            $this->log("Historique des leaders : $sessions séance(s) calculée(s)");
+        } catch (Throwable $e) {
+            $this->log("Classement par secteur : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
+     * Sociétés proposées à chaque profil d'investisseur, à partir du classement
+     * qui vient d'être calculé. Ne fait jamais échouer la synchro des cours.
+     */
+    private function matchInvestorProfiles() {
+        try {
+            $result = (new InvestorProfileService($this->crud))->recompute();
+            $this->log("Profils d'investisseur : {$result['companies']} société(s) étudiée(s)"
+                . ($result['changes'] ? ' ; ' . implode(', ', $result['changes']) : ''));
+        } catch (Throwable $e) {
+            $this->log("Profils d'investisseur : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
+     * Alertes de prix (baisses successives, forte variation, plus bas sur un
+     * an, seuils saisis à la main...) sur les cours qui viennent d'arriver, puis
+     * une seule notification pour les nouvelles. Ne fait jamais échouer la
+     * synchro des cours.
+     */
+    private function raisePriceAlerts() {
+        try {
+            $service = new PriceAlertService($this->crud);
+            $result = $service->run();
+            if ($result['busy']) {
+                return;
+            }
+            $this->log("Alertes de prix : {$result['new']} nouvelle(s), " . count($result['targets']['triggered']) . " seuil(s) atteint(s)");
+            $push = $service->notify($this->notifier);
+            if ($push['count']) {
+                $this->log($push['success'] ? "Alertes de prix : {$push['count']} notifiée(s)" : "Alertes de prix non notifiées : {$push['error']}", $push['success'] ? 'INFO' : 'WARNING');
+            }
+        } catch (Throwable $e) {
+            $this->log("Alertes de prix : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
+     * Chiffres du bulletin officiel (cours définitifs, PER, rendement,
+     * dividendes, indices) : attendu chaque soir de bourse après 19 h, repris au
+     * passage suivant s'il manque. Tant qu'il n'est pas publié, nouvel essai
+     * toutes les heures au plus. Ne fait jamais échouer la synchro des cours.
+     */
+    private function importOfficialBulletin() {
+        try {
+            $now = new DateTime('now', new DateTimeZone($this->config['timezone'] ?? 'Africa/Abidjan'));
+            $importer = new BulletinHistoryImporter($this->crud, function ($message) { $this->log("Bulletin officiel : $message"); });
+            if (!$importer->isLate($now) || (file_exists(BULLETIN_IMPORT_MARK_FILE) && time() - filemtime(BULLETIN_IMPORT_MARK_FILE) < BULLETIN_IMPORT_RETRY_SECONDS)) {
+                return;
+            }
+            touch(BULLETIN_IMPORT_MARK_FILE);
+            set_time_limit(MAX_EXECUTION_TIME);
+            $partial = $importer->needsSeveralRuns($now);
+            if ($importer->catchUp($now) === 0) {
+                return;
+            }
+            // Beaucoup de retard : le reste au passage suivant, sans attendre une heure ni classer sur des chiffres anciens.
+            if ($partial) {
+                unlink(BULLETIN_IMPORT_MARK_FILE);
+                return;
+            }
+            $this->rankSectors();
+            $this->matchInvestorProfiles();
+            $this->raisePriceAlerts();
+        } catch (Throwable $e) {
+            $this->log("Bulletin officiel : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
+     * Bulletins officiels de la cote : toutes les 2 heures, repère sur
+     * brvm.org ceux qui ne sont pas encore connus ; à chaque passage,
+     * télécharge et lit ceux qui attendent (3 au plus, récents seulement).
+     * Ne fait jamais échouer la synchro des cours.
+     */
+    private function harvestBulletins() {
+        try {
+            $harvest = new DocumentHarvestService($this->crud);
+            if (!file_exists(BULLETINS_MARK_FILE) || time() - filemtime(BULLETINS_MARK_FILE) >= BULLETINS_INTERVAL) {
+                // Marqué avant la lecture : un site en panne n'est pas resollicité à chaque passage.
+                touch(BULLETINS_MARK_FILE);
+                $found = $harvest->discoverBulletins();
+                if (!$found['ok']) {
+                    $this->log("Bulletins : page de brvm.org injoignable", "WARNING");
+                } elseif ($found['added']) {
+                    $this->log("Bulletins : " . count($found['added']) . " nouveau(x) repéré(s) (" . implode(', ', $found['added']) . ")");
+                }
+            }
+            set_time_limit(MAX_EXECUTION_TIME);
+            $done = $harvest->processPendingBulletins(BULLETINS_PER_RUN);
+            if ($done['done'] || $done['failed']) {
+                $this->log("Bulletins : " . count($done['done']) . " téléchargé(s) et lu(s)"
+                    . ($done['done'] ? ' (' . implode(', ', $done['done']) . ')' : '')
+                    . ($done['failed'] ? ' ; échec pour ' . implode(', ', $done['failed']) : '')
+                    . " ; restent {$done['remaining']}", $done['failed'] ? 'WARNING' : 'INFO');
+            }
+        } catch (Throwable $e) {
+            $this->log("Bulletins : " . $e->getMessage(), "WARNING");
+        }
+    }
+
+    /**
+     * Rapports des sociétés cotées : à chaque passage, relit la page brvm.org
+     * de quelques sociétés (à tour de rôle), enregistre les rapports pas
+     * encore connus, puis télécharge et lit ceux qui attendent (2 au plus).
+     * Ne fait jamais échouer la synchro des cours.
+     */
+    private function harvestReports() {
+        try {
+            $harvest = new DocumentHarvestService($this->crud);
+            $cursor = file_exists(REPORTS_COMPANY_CURSOR_FILE) ? (int) file_get_contents(REPORTS_COMPANY_CURSOR_FILE) : 0;
+            list($batch, $next) = DocumentHarvestService::nextBatch($harvest->companiesWithReportPage(), $cursor, REPORTS_COMPANIES_PER_RUN);
+            file_put_contents(REPORTS_COMPANY_CURSOR_FILE, (string) $next);
+            if ($batch) {
+                set_time_limit(MAX_EXECUTION_TIME);
+                $found = $harvest->discoverReports($batch);
+                if ($found['added']) {
+                    $this->log("Rapports : " . count($found['added']) . " nouveau(x) repéré(s) : " . implode(' | ', $found['added']));
+                }
+                if ($found['unreachable']) {
+                    $this->log("Rapports : page injoignable pour " . implode(', ', $found['unreachable']), "WARNING");
+                }
+            }
+            set_time_limit(MAX_EXECUTION_TIME);
+            $done = $harvest->processPendingReports(REPORTS_PER_RUN);
+            if ($done['done'] || $done['failed']) {
+                $this->log("Rapports : " . count($done['done']) . " téléchargé(s) et lu(s)"
+                    . ($done['done'] ? ' : ' . implode(' | ', $done['done']) : '')
+                    . ($done['failed'] ? ' ; échec pour ' . implode(' | ', $done['failed']) : '')
+                    . " ; restent {$done['remaining']}", $done['failed'] ? 'WARNING' : 'INFO');
+            }
+        } catch (Throwable $e) {
+            $this->log("Rapports : " . $e->getMessage(), "WARNING");
         }
     }
 

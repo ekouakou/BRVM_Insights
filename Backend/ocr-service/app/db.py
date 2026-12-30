@@ -256,6 +256,32 @@ def list_bulletin_candidates(limit: int = 100) -> list[dict]:
     return rows
 
 
+def list_bulletin_ids(only_missing: bool = True, limit: int | None = None, publish_date: str | None = None) -> list[int]:
+    """
+    Bulletins à mettre en forme, du plus récent au plus ancien. only_missing :
+    seulement ceux qui n'ont pas encore de markdown réussi (un markdown fait
+    par l'IA n'est donc pas écrasé, sauf demande explicite).
+    """
+    conn = connect()
+    cur = conn.cursor()
+    sql = "SELECT b.id FROM market_bulletins b LEFT JOIN market_bulletin_contents c ON c.bulletin_id = b.id WHERE 1 = 1"
+    params: list = []
+    if only_missing:
+        sql += " AND (c.bulletin_id IS NULL OR c.markdown_status IS NULL OR c.markdown_status <> 'success')"
+    if publish_date:
+        sql += " AND b.publish_date = %s"
+        params.append(publish_date)
+    sql += " ORDER BY b.publish_date DESC"
+    if limit:
+        sql += " LIMIT %s"
+        params.append(int(limit))
+    cur.execute(sql, tuple(params))
+    ids = [int(row[0]) for row in cur.fetchall()]
+    cur.close()
+    conn.close()
+    return ids
+
+
 def save_bulletin_extraction(bulletin_id: int, text: str, method: str) -> None:
     conn = connect()
     cur = conn.cursor()
@@ -310,6 +336,122 @@ def save_bulletin_markdown(bulletin_id: int, markdown: str | None, provider: str
     conn.commit()
     cur.close()
     conn.close()
+
+
+# ---------------------------------------------------------------------------
+# PER et rendement net sans IA (voir app/stock_metrics.py) — mêmes tables que
+# BulletinStockMetricsService.php côté PHP (extraction par IA), pour que la
+# donnée soit identique quel que soit le moteur qui l'a produite.
+# ---------------------------------------------------------------------------
+
+def get_bulletin_stock_metrics_status(bulletin_id: int) -> dict | None:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        "SELECT stock_metrics_status, stock_metrics_error, stock_metrics_provider, "
+        "stock_metrics_model, stock_metrics_updated_at, bulletin_id "
+        "FROM market_bulletin_contents WHERE bulletin_id = %s",
+        (bulletin_id,),
+    )
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    return row
+
+
+def list_active_company_ids_by_symbol() -> dict:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute("SELECT id, symbol FROM companies WHERE active = 1")
+    by_symbol = {str(symbol).strip().upper(): int(company_id) for company_id, symbol in cur.fetchall()}
+    cur.close()
+    conn.close()
+    return by_symbol
+
+
+def save_bulletin_stock_metrics(bulletin_id: int, publish_date: str, rows: list[dict],
+                                 provider: str, model: str) -> None:
+    """
+    Réextraction = source de vérité : repart de zéro pour ce bulletin plutôt
+    que d'accumuler des doublons à chaque relance (même choix que le pendant
+    PHP, BulletinStockMetricsService::extract()).
+    """
+    by_symbol = list_active_company_ids_by_symbol()
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM bulletin_stock_metrics WHERE bulletin_id = %s", (bulletin_id,))
+    for row in rows:
+        symbol = row["symbol"]
+        cur.execute(
+            """
+            INSERT INTO bulletin_stock_metrics
+                (bulletin_id, publish_date, company_id, symbol_raw, company_name_raw,
+                 close_price, per, yield_net_percent)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (bulletin_id, publish_date, by_symbol.get(symbol), symbol, row.get("company_name"),
+             row.get("close_price"), row.get("per"), row.get("yield_net_percent")),
+        )
+    cur.execute(
+        """
+        INSERT INTO market_bulletin_contents
+            (bulletin_id, stock_metrics_status, stock_metrics_error, stock_metrics_provider,
+             stock_metrics_model, stock_metrics_updated_at)
+        VALUES (%s, 'success', NULL, %s, %s, NOW())
+        ON DUPLICATE KEY UPDATE
+            stock_metrics_status = VALUES(stock_metrics_status),
+            stock_metrics_error = VALUES(stock_metrics_error),
+            stock_metrics_provider = VALUES(stock_metrics_provider),
+            stock_metrics_model = VALUES(stock_metrics_model),
+            stock_metrics_updated_at = VALUES(stock_metrics_updated_at)
+        """,
+        (bulletin_id, provider, model),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def save_bulletin_stock_metrics_error(bulletin_id: int, provider: str, model: str, error: str) -> None:
+    conn = connect()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO market_bulletin_contents
+            (bulletin_id, stock_metrics_status, stock_metrics_error, stock_metrics_provider,
+             stock_metrics_model, stock_metrics_updated_at)
+        VALUES (%s, 'error', %s, %s, %s, NOW())
+        ON DUPLICATE KEY UPDATE
+            stock_metrics_status = VALUES(stock_metrics_status),
+            stock_metrics_error = VALUES(stock_metrics_error),
+            stock_metrics_provider = VALUES(stock_metrics_provider),
+            stock_metrics_model = VALUES(stock_metrics_model),
+            stock_metrics_updated_at = VALUES(stock_metrics_updated_at)
+        """,
+        (bulletin_id, error[:1000], provider, model),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def get_bulletin_stock_metrics(bulletin_id: int) -> list[dict]:
+    conn = connect()
+    cur = conn.cursor(dictionary=True)
+    cur.execute(
+        """
+        SELECT m.*, c.symbol AS company_symbol, c.name AS company_name
+        FROM bulletin_stock_metrics m
+        LEFT JOIN companies c ON c.id = m.company_id
+        WHERE m.bulletin_id = %s
+        ORDER BY m.symbol_raw ASC
+        """,
+        (bulletin_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return rows
 
 
 # ---------------------------------------------------------------------------

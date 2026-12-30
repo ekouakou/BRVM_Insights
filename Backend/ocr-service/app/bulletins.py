@@ -22,7 +22,7 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
-from . import ai_client, db, ocr
+from . import ai_client, bulletin_markdown, db, ocr
 
 LIST_URL = "https://www.brvm.org/fr/bulletins-officiels-de-la-cote"
 FILE_BASE_URL = "https://www.brvm.org/sites/default/files"
@@ -32,6 +32,8 @@ USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36
 # un bulletin téléchargé ici doit rester visible/servable par l'admin PHP
 # existant (action 'download' de api_bulletins.php, qui lit local_path).
 STORAGE_PDF = Path(__file__).resolve().parents[2] / "brvm-api" / "storage" / "bulletins"
+# Textes déjà extraits par l'import quotidien des cours (scripts/import_bulletin_history.php), un fichier par séance.
+STORAGE_TEXT = Path(__file__).resolve().parents[2] / "brvm-api" / "storage" / "bulletin_text"
 STORAGE_MD = Path(__file__).resolve().parent.parent / "storage" / "bulletins_markdown"
 STORAGE_PDF.mkdir(parents=True, exist_ok=True)
 STORAGE_MD.mkdir(parents=True, exist_ok=True)
@@ -192,34 +194,73 @@ def _ensure_extracted(bulletin_id: int, pdf_path: Path) -> str:
     return text
 
 
-def sync_bulletin(bulletin_id: int, model: str | None = None, on_progress=None) -> dict:
+ENGINES = ("ia", "python")
+
+
+def _known_text(bulletin: dict) -> str | None:
+    """Texte déjà en base, sinon celui que l'import quotidien des cours a gardé sur disque pour cette séance."""
+    if bulletin.get("extracted_text"):
+        return bulletin["extracted_text"]
+    text_file = STORAGE_TEXT / f"{bulletin['publish_date']}.txt"
+    if text_file.exists():
+        text = text_file.read_text(encoding="utf-8", errors="replace")
+        if len(text.strip()) >= 500:
+            db.save_bulletin_extraction(bulletin["id"], text, "text")
+            return text
+    return None
+
+
+def sync_bulletin(bulletin_id: int, model: str | None = None, on_progress=None, engine: str = "ia",
+                  allow_download: bool = True) -> dict:
     """
     Pipeline complet pour un bulletin : téléchargement si besoin, extraction
-    si besoin, restructuration markdown via Gemini, écriture base + fichier
-    .md. Peut être appelé seul (re-génération) même si les étapes précédentes
-    sont déjà faites, elles sont alors sautées.
+    si besoin, restructuration markdown, écriture base + fichier .md. Peut
+    être appelé seul (re-génération) même si les étapes précédentes sont
+    déjà faites, elles sont alors sautées.
+
+    engine = "ia"     : restructuration par Gemini (lent, payant, peut échouer) ;
+    engine = "python" : restructuration par règles, sans IA (app/bulletin_markdown.py).
     """
+    if engine not in ENGINES:
+        raise BulletinSyncError(f"Méthode inconnue : {engine} (attendu : ia ou python)")
     bulletin = db.get_bulletin(bulletin_id)
     if not bulletin:
         raise BulletinSyncError(f"Bulletin {bulletin_id} introuvable en base")
 
-    if on_progress:
-        on_progress("telechargement")
-    pdf_path = _ensure_downloaded(bulletin)
+    text = _known_text(bulletin)
+    if text is None and not allow_download and not (bulletin.get("local_path") and Path(bulletin["local_path"]).exists()):
+        raise BulletinSyncError("PDF non téléchargé et texte inconnu (relance sans --sans-telechargement)")
+    if text is None:
+        if on_progress:
+            on_progress("telechargement")
+        pdf_path = _ensure_downloaded(bulletin)
 
-    if on_progress:
-        on_progress("extraction")
-    text = _ensure_extracted(bulletin_id, pdf_path)
+        if on_progress:
+            on_progress("extraction")
+        text = _ensure_extracted(bulletin_id, pdf_path)
 
-    if on_progress:
-        on_progress("mise_en_forme_ia")
-    try:
-        markdown = ai_client.format_bulletin_markdown(text, model=model)
-    except ai_client.AiClientError as exc:
-        db.save_bulletin_markdown(bulletin_id, None, "gemini", model or ai_client.DEFAULT_MODEL, "failed", str(exc)[:2000])
-        raise BulletinSyncError(str(exc)) from exc
+    if engine == "python":
+        if on_progress:
+            on_progress("mise_en_forme_python")
+        provider, used_model = bulletin_markdown.ENGINE_NAME, bulletin_markdown.ENGINE_VERSION
+        try:
+            markdown = bulletin_markdown.format_bulletin_text(text)
+            if markdown.count("\n|---") == 0:
+                raise BulletinSyncError("Aucun tableau reconnu dans le texte de ce bulletin")
+        except Exception as exc:
+            db.save_bulletin_markdown(bulletin_id, None, provider, used_model, "failed", str(exc)[:2000])
+            raise BulletinSyncError(str(exc)) from exc
+    else:
+        if on_progress:
+            on_progress("mise_en_forme_ia")
+        provider, used_model = "gemini", model or ai_client.DEFAULT_MODEL
+        try:
+            markdown = ai_client.format_bulletin_markdown(text, model=model)
+        except ai_client.AiClientError as exc:
+            db.save_bulletin_markdown(bulletin_id, None, provider, used_model, "failed", str(exc)[:2000])
+            raise BulletinSyncError(str(exc)) from exc
 
-    db.save_bulletin_markdown(bulletin_id, markdown, "gemini", model or ai_client.DEFAULT_MODEL, "success", None)
+    db.save_bulletin_markdown(bulletin_id, markdown, provider, used_model, "success", None)
 
     md_filename = f"{bulletin['publish_date']}_{bulletin_id}.md"
     md_path = STORAGE_MD / md_filename
@@ -227,6 +268,8 @@ def sync_bulletin(bulletin_id: int, model: str | None = None, on_progress=None) 
 
     return {
         "bulletin_id": bulletin_id,
+        "engine": engine,
+        "tables": markdown.count("\n|---"),
         "publish_date": str(bulletin["publish_date"]),
         "char_count": len(text),
         "markdown_char_count": len(markdown),
