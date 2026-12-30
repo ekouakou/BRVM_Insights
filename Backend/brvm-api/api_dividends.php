@@ -73,6 +73,8 @@ class DividendsAPI {
                     return $this->calendar($input);
                 case 'company_history':
                     return $this->companyHistory($input);
+                case 'forecast_calendar':
+                    return $this->forecastCalendar($input);
                 case 'compare':
                     return $this->compare($input);
                 default:
@@ -217,6 +219,158 @@ class DividendsAPI {
             'coverage' => $this->coverage(),
             'note' => "Le jour du détachement, le cours baisse mécaniquement d'environ le montant du dividende : ce n'est pas une chute du titre. Dates telles qu'annoncées dans les bulletins — un report par l'émetteur n'est visible qu'au bulletin suivant.",
         ]];
+    }
+
+    /**
+     * Calendrier prévisionnel de paiement de dividende basé sur l'historique
+     * (jour de l'année médian + fenêtre min/max des versements passés).
+     * Si company_id > 0 : retourne la prévision + historique pour cette société.
+     * Sinon : retourne les prévisions pour toutes les sociétés actives ayant au moins un dividende connu.
+     */
+    private function forecastCalendar($input) {
+        $companyId = (int) ($input['company_id'] ?? 0);
+        $where = $companyId > 0 ? 'WHERE c.active = 1 AND c.id = ?' : 'WHERE c.active = 1';
+        $params = $companyId > 0 ? [$companyId] : [];
+
+        $rows = $this->crud->executeCustomQuery(
+            "SELECT d.company_id, c.symbol, c.name, d.event_date, d.amount, d.currency, d.description
+             FROM " . self::SOURCE . " d
+             JOIN companies c ON c.id = d.company_id
+             $where
+             ORDER BY c.symbol ASC, d.event_date ASC",
+            $params
+        ) ?: [];
+
+        $prices = $this->latestPrices();
+        $today = date('Y-m-d');
+        $currentYear = (int) date('Y');
+
+        $byCompany = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['company_id'];
+            if (!isset($byCompany[$id])) {
+                $byCompany[$id] = [
+                    'company_id' => $id,
+                    'symbol' => $r['symbol'],
+                    'name' => $r['name'],
+                    'events' => [],
+                ];
+            }
+            $byCompany[$id]['events'][] = [
+                'event_date' => $r['event_date'],
+                'amount' => (float) $r['amount'],
+                'description' => $r['description'],
+            ];
+        }
+
+        $forecasts = [];
+        foreach ($byCompany as $id => $entry) {
+            $events = $entry['events'];
+            $daysOfYear = [];
+            $years = [];
+            $upcomingAnnounced = null;
+            $paidThisYear = false;
+
+            foreach ($events as $ev) {
+                $ts = strtotime($ev['event_date']);
+                $y = (int) date('Y', $ts);
+                $doy = (int) date('z', $ts) + 1; // 1..366
+                $daysOfYear[] = $doy;
+                $years[$y] = true;
+                if ($ev['event_date'] >= $today && $upcomingAnnounced === null) {
+                    $upcomingAnnounced = $ev;
+                }
+                if ($y === $currentYear && $ev['event_date'] < $today) {
+                    $paidThisYear = true;
+                }
+            }
+
+            sort($daysOfYear);
+            $n = count($daysOfYear);
+            $mid = intdiv($n, 2);
+            $medianDoy = $n % 2 === 1 ? $daysOfYear[$mid] : (int) round(($daysOfYear[$mid - 1] + $daysOfYear[$mid]) / 2);
+            $minDoy = min($daysOfYear);
+            $maxDoy = max($daysOfYear);
+            $spreadDays = $maxDoy - $minDoy;
+
+            $lastEvent = $events[count($events) - 1];
+            $lastAmount = $lastEvent['amount'];
+            $avgAmount = round(array_sum(array_column($events, 'amount')) / $n, 2);
+            $price = isset($prices[$id]) ? (float) $prices[$id]['close_price'] : null;
+            $estYield = ($price !== null && $price > 0) ? round($lastAmount / $price * 100, 2) : null;
+
+            if ($upcomingAnnounced !== null) {
+                $estimatedDate = $upcomingAnnounced['event_date'];
+                $windowStart = $estimatedDate;
+                $windowEnd = $estimatedDate;
+                $status = 'annonce';
+            } else {
+                $targetYear = $paidThisYear ? $currentYear + 1 : $currentYear;
+                $candidate = date('Y-m-d', strtotime(sprintf('%04d-01-01 +%d days', $targetYear, max(0, $medianDoy - 1))));
+                $daysDiff = (int) round((strtotime($candidate) - strtotime($today)) / 86400);
+
+                // Si la date médiane est déjà passée de plus de 60 jours sans annonce, on projette sur l'exercice suivant.
+                if ($daysDiff < -60) {
+                    $targetYear = $currentYear + 1;
+                    $candidate = date('Y-m-d', strtotime(sprintf('%04d-01-01 +%d days', $targetYear, max(0, $medianDoy - 1))));
+                    $daysDiff = (int) round((strtotime($candidate) - strtotime($today)) / 86400);
+                }
+
+                $estimatedDate = $candidate;
+                $winMin = $n >= 2 ? $minDoy : max(1, $medianDoy - 15);
+                $winMax = $n >= 2 ? $maxDoy : min(365, $medianDoy + 15);
+                $windowStart = date('Y-m-d', strtotime(sprintf('%04d-01-01 +%d days', $targetYear, max(0, $winMin - 1))));
+                $windowEnd = date('Y-m-d', strtotime(sprintf('%04d-01-01 +%d days', $targetYear, max(0, $winMax - 1))));
+
+                if ($daysDiff < -15) {
+                    $status = 'en_retard';
+                } elseif ($daysDiff <= 30) {
+                    $status = 'attendu_bientot';
+                } else {
+                    $status = 'a_venir';
+                }
+            }
+
+            $yearsCount = count($years);
+            $confidence = $yearsCount >= 2 && $spreadDays <= 25
+                ? 'regulier'
+                : ($yearsCount >= 2 ? 'modere' : 'faible');
+
+            $forecasts[] = [
+                'company_id' => $id,
+                'symbol' => $entry['symbol'],
+                'name' => $entry['name'],
+                'estimated_date' => $estimatedDate,
+                'window_start' => $windowStart,
+                'window_end' => $windowEnd,
+                'days_from_today' => (int) round((strtotime($estimatedDate) - strtotime($today)) / 86400),
+                'status' => $status,
+                'confidence' => $confidence,
+                'years_count' => $yearsCount,
+                'payments_count' => $n,
+                'spread_days' => $spreadDays,
+                'last_date' => $lastEvent['event_date'],
+                'last_amount' => $lastAmount,
+                'avg_amount' => $avgAmount,
+                'last_price' => $price,
+                'estimated_yield_percent' => $estYield,
+                'announced_amount' => $upcomingAnnounced ? $upcomingAnnounced['amount'] : null,
+                'history' => $companyId > 0 ? array_reverse($events) : [],
+            ];
+        }
+
+        usort($forecasts, static function ($a, $b) {
+            return strcmp($a['estimated_date'], $b['estimated_date']);
+        });
+
+        return [
+            'success' => true,
+            'data' => [
+                'as_of' => $today,
+                'forecasts' => $forecasts,
+                'coverage' => $this->coverage(),
+            ],
+        ];
     }
 
     /** Historique des dividendes d'une entreprise (série pour graphe). */

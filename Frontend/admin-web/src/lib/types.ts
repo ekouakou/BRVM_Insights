@@ -1571,6 +1571,39 @@ export interface ReportSummary {
   analyzed_models: string[]
 }
 
+export type PublicationPeriodKey = 'T1' | 'S1' | 'T3' | 'ANNUEL'
+export type PublicationStatus = 'publie' | 'attendu_bientot' | 'a_venir' | 'en_retard'
+
+export interface PublicationCalendarItem {
+  period_key: PublicationPeriodKey
+  fiscal_year: number
+  label: string
+  publication_label: string
+  period_start: string
+  period_end: string
+  estimated_date: string
+  window_start: string
+  window_end: string
+  median_delay_days: number
+  sample_count: number
+  source: 'historique' | 'historique_partiel' | 'reglementaire'
+  status: PublicationStatus
+  matched_report: {
+    id: number
+    title: string
+    publish_date: string
+    report_type: string
+  } | null
+}
+
+export interface PublicationCalendar {
+  company_id: number
+  symbol: string
+  as_of: string
+  history_reports_count: number
+  items: PublicationCalendarItem[]
+}
+
 export interface ReportDetail {
   id: number
   company: { id: number | null; symbol: string | null; name: string | null }
@@ -2516,6 +2549,34 @@ export interface DividendCalendarResult {
   note: string
 }
 
+export interface DividendForecast {
+  company_id: number
+  symbol: string
+  name: string
+  estimated_date: string
+  window_start: string
+  window_end: string
+  days_from_today: number
+  status: 'annonce' | 'attendu_bientot' | 'a_venir' | 'en_retard'
+  confidence: 'regulier' | 'modere' | 'faible'
+  years_count: number
+  payments_count: number
+  spread_days: number
+  last_date: string
+  last_amount: number
+  avg_amount: number
+  last_price: number | null
+  estimated_yield_percent: number | null
+  announced_amount: number | null
+  history: { event_date: string; amount: number; description: string | null }[]
+}
+
+export interface DividendForecastResult {
+  as_of: string
+  forecasts: DividendForecast[]
+  coverage: DividendCoverage
+}
+
 export interface VolatilityRow {
   company_id: number
   symbol: string
@@ -2908,7 +2969,7 @@ export interface MarketFactorHistory {
   factor: Pick<MarketFactor, 'code' | 'name' | 'category' | 'unit' | 'frequency' | 'source_name'>
   decisions: { date: string; value: number }[]
   news_by_month: { month: string; count: number }[]
-  series: { month: string; value: number; value_xof: number | null; stock: number | null; factor_index: number | null; stock_index: number | null }[]
+  series: { month: string; value: number | null; value_xof: number | null; stock: number | null; factor_index: number | null; stock_index: number | null }[]
   stats: FactorSeriesStats | null
   stats_unit: string
   company: {

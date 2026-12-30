@@ -1,16 +1,18 @@
 import { Link } from 'react-router-dom'
 import { fmt } from '../../../lib/format'
 import { ChartAiAnalysis } from '../../ChartAiAnalysis'
+import { DividendForecastCard } from '../../DividendForecastCard'
 import { Card, ErrorState, InfoPanel, LoadingState } from '../../ui'
 import { ACTION_TYPE_LABELS, actionTypeBadgeClass } from '../dashboardFormat'
 import type { CompanyDashboardData, TabProps } from '../hooks/useCompanyDashboard'
 
 /** Onglet « Opérations sur titres ». */
-export function OperationsTab({ companyId, global }: TabProps & Pick<CompanyDashboardData, 'global'>) {
+export function OperationsTab({ companyId, selectedCompany, global }: TabProps & Pick<CompanyDashboardData, 'global'>) {
   const { corporateActionsQuery, corporateActions } = global
 
   return (
     <div className="flex flex-col gap-4">
+      <DividendForecastCard companyId={companyId} symbol={selectedCompany.symbol} />
       <InfoPanel>
         <p>
           Dividendes, augmentations de capital, admissions et assemblées générales concernant cette
