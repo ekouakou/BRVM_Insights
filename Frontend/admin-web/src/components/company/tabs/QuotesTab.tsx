@@ -231,7 +231,7 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
                       x={c.date}
                       y={point.close}
                       r={5}
-                      fill={c.type === 'golden' ? '#1baf7a' : '#e34948'}
+                      fill={c.type === 'golden' ? 'var(--chart-positive)' : 'var(--chart-negative)'}
                       stroke="#fff"
                       strokeWidth={1}
                     />
@@ -369,7 +369,7 @@ export function QuotesTab({ companyId, selectedCompany, startDate, endDate, quot
                             x={d.date}
                             y={point.rsi_14}
                             r={5}
-                            fill={d.type === 'bearish' ? '#e34948' : '#1baf7a'}
+                            fill={d.type === 'bearish' ? 'var(--chart-negative)' : 'var(--chart-positive)'}
                             stroke="#fff"
                             strokeWidth={1}
                           />

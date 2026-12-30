@@ -144,5 +144,5 @@ it('dossier exporté : étiquettes de la société et guide d’étude complet',
   for (const line of [...STUDY_GUIDES.cyclique.study, ...STUDY_GUIDES.cyclique.traps]) expect(markdown).toContain(line)
   expect(markdown).not.toContain('Guide d’étude — Banque')
   // Sans étiquette, la section disparaît au lieu de rester vide.
-  expect(companyDossierToMarkdown(buildCompanyDossier({ ...company, company_id: 7 }, '2026-06-01', '2026-12-28', { tags: overview() }))).not.toContain('Étiquettes et guides')
+  expect(companyDossierToMarkdown(buildCompanyDossier({ ...company, company_id: 7 }, '2026-06-01', '2026-12-28', { tags: overview() }))).not.toMatch(/## \d+\. Étiquettes et guides/)
 })

@@ -841,6 +841,7 @@ export function FundamentalsDetailPanel({ row, valuationQuery }: { row: Fundamen
                 predicate: (query) => String(query.queryKey[0] ?? '').startsWith('fundamentals'),
               })
               queryClient.invalidateQueries({ queryKey: ['report-analysis-latest', editingPoint.report_id] })
+              queryClient.invalidateQueries({ queryKey: ['account-lines', row.company_id] })
             }}
           />
         ))}

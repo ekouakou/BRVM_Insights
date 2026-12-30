@@ -13,11 +13,17 @@ export interface AccountValue {
   period_end_date: string
   /** Montants en francs CFA ; pourcentages et nombres tels quels. */
   value: number
-  source: 'manuel' | 'rapport'
+  /** « fondamentaux » : repris de la vue « Synthèse et ratios », non enregistré comme ligne comptable. */
+  source: 'manuel' | 'rapport' | 'fondamentaux' | 'calcul'
   source_report_id: number | null
+  /** Valeur de « Synthèse et ratios » que celle-ci remplace, quand elles diffèrent. */
+  replaces?: number
+  /** Rapport de la valeur de « Synthèse et ratios » pour cette date, quand celle-ci est saisie à la main. */
+  reference_report_id?: number | null
 }
 
 export interface AccountLine {
+  /** Négatif : ligne venue entièrement des Fondamentaux, enregistrée à sa première modification (voir isBorrowed). */
   id: number
   label: string
   section: AccountSection
@@ -26,9 +32,18 @@ export interface AccountLine {
   values: AccountValue[]
 }
 
+/** Un rapport d'où viennent des valeurs. */
+export interface SourceReport {
+  id: number
+  title: string
+  report_type: string
+  publish_date: string | null
+}
+
 export interface AccountHistory {
   lines: AccountLine[]
   periods: string[]
+  reports: SourceReport[]
 }
 
 export interface AccountReport {
@@ -77,13 +92,54 @@ export const ACCOUNT_UNITS: { value: number; label: string }[] = [
   { value: 1_000_000_000, label: 'Milliards de FCFA' },
 ]
 
+export const SOURCE_LABELS: Record<AccountValue['source'], string> = {
+  rapport: 'Lu dans un rapport',
+  manuel: 'Saisi à la main',
+  fondamentaux: 'Repris de « Synthèse et ratios »',
+  calcul: 'Calculé à partir des autres lignes',
+}
+
+export const isBorrowed = (line: AccountLine): boolean => line.id < 0
+
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 
 /** Une réponse inattendue (panne, ancienne version du serveur) ne doit jamais faire tomber l'écran. */
 export function safeHistory(data: unknown): AccountHistory {
   const value = data as Partial<AccountHistory> | null | undefined
   const lines = Array.isArray(value?.lines) ? value.lines.map((line) => ({ ...line, values: Array.isArray(line.values) ? line.values : [] })) : []
-  return { lines, periods: Array.isArray(value?.periods) ? value.periods : [] }
+  return { lines, periods: Array.isArray(value?.periods) ? value.periods : [], reports: Array.isArray(value?.reports) ? value.reports : [] }
+}
+
+export const reportOf = (value: AccountValue | undefined): number | null => value?.source_report_id ?? value?.reference_report_id ?? null
+
+/** « BICI CI : Rapport d'activités - 1er trimestre 2026 » → sans le nom de la société, déjà affiché à l'écran. */
+export function shortReportTitle(title: string): string {
+  const rest = title.replace(/^[^:]{1,60}:\s*/, '').trim()
+  return rest === '' ? title : rest
+}
+
+export interface PeriodReport {
+  report: SourceReport
+  /** Le rapport couvre l'année suivante : il ne donne cette année-ci qu'en comparaison (colonne N-1). */
+  comparative: boolean
+}
+
+/** Les rapports d'où viennent les chiffres d'une période, celui qui en donne le plus d'abord. */
+export function periodReports(history: AccountHistory, date: string): PeriodReport[] {
+  const nextDate = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`
+  const counts = new Map<number, number>()
+  const covering = new Set<number | null>()
+  for (const line of history.lines) {
+    for (const value of line.values) {
+      const id = reportOf(value)
+      if (value.period_end_date === nextDate) covering.add(id)
+      if (value.period_end_date === date && id !== null) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+  }
+  return history.reports
+    .filter((report) => counts.has(report.id))
+    .map((report) => ({ report, comparative: covering.has(report.id) }))
+    .sort((a, b) => counts.get(b.report.id)! - counts.get(a.report.id)!)
 }
 
 export interface PeriodGroup {

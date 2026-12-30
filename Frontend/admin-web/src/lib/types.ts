@@ -342,6 +342,7 @@ export interface PriceAlert {
 
 /** Résultat de api_price_alerts.php, action check. */
 export interface PriceAlertCheckResult {
+  new_events: number
   triggered: {
     id: number
     symbol: string

@@ -174,7 +174,7 @@ export function ReportAnalysisStatsCard({
                   <Tooltip formatter={(value) => `${Number(value).toLocaleString('fr-FR')} FCFA`} labelFormatter={(_, items) => items[0]?.payload?.source_title ?? ''} />
                   <Bar dataKey="net_income" name="Résultat net" radius={[4, 4, 0, 0]}>
                     {stats.financial_trend.map((f) => (
-                      <Cell key={`${f.source_type}-${f.source_id}`} fill={f.net_income !== null && f.net_income < 0 ? '#dc2626' : '#059669'} />
+                      <Cell key={`${f.source_type}-${f.source_id}`} fill={f.net_income !== null && f.net_income < 0 ? 'var(--chart-negative)' : 'var(--chart-positive)'} />
                     ))}
                   </Bar>
                 </BarChart>

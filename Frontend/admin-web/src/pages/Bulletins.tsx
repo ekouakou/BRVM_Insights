@@ -5,6 +5,8 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { bulletinFilePath, callApi, uploadFile } from '../lib/apiClient'
 import { OpenPdfButton } from '../components/FileButtons'
+import { downloadGeneratedBulletinPdf, loadGeneratedBulletin } from '../lib/generatedBulletin'
+import { formatBulletinWithPython, formatMissingBulletinsWithPython, genericJob, ocrConfigured } from '../lib/ocrClient'
 import type {
   BulletinAnalysis,
   BulletinAnalysisStats,
@@ -32,13 +34,13 @@ const FALLBACK_COLORS = ['#4f46e5', '#0ea5e9', '#f59e0b', '#10b981', '#ec4899', 
 function sentimentColor(sentiment: string) {
   switch (sentiment) {
     case 'haussier':
-      return '#059669'
+      return 'var(--chart-positive)'
     case 'baissier':
-      return '#dc2626'
+      return 'var(--chart-negative)'
     case 'mixte':
       return '#f59e0b'
     default:
-      return '#6b7280'
+      return 'var(--chart-muted)'
   }
 }
 
@@ -55,9 +57,14 @@ export function Bulletins() {
   const [bulkAnalyzeProgress, setBulkAnalyzeProgress] = useState<{ done: number; total: number; failed: number } | null>(null)
   const [bulkFormatting, setBulkFormatting] = useState(false)
   const [bulkFormatProgress, setBulkFormatProgress] = useState<{ done: number; total: number; failed: number } | null>(null)
+  const [pythonBulkProgress, setPythonBulkProgress] = useState<string | null>(null)
+  const [pythonBulkDone, setPythonBulkDone] = useState<string | null>(null)
+  const [pythonBulkError, setPythonBulkError] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [showComparison, setShowComparison] = useState(false)
   const [lookupDate, setLookupDate] = useState('')
+  const [generateDate, setGenerateDate] = useState('')
+  const [downloadingGenerated, setDownloadingGenerated] = useState(false)
   const [showRawText, setShowRawText] = useState(false)
   const [isEditingMarkdown, setIsEditingMarkdown] = useState(false)
   const [editedMarkdown, setEditedMarkdown] = useState('')
@@ -97,6 +104,16 @@ export function Bulletins() {
     mutationFn: (id: number) => callApi<{ id: number; status: string }>('api_bulletins.php', 'format_markdown', { id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bulletin-detail', viewBulletinId] })
+    },
+  })
+
+  // Même résultat (tableaux Markdown) mais par règles, sans IA : c'est le
+  // service Python qui s'en charge, en moins d'une seconde par bulletin.
+  const pythonFormatMutation = useMutation({
+    mutationFn: (id: number) => formatBulletinWithPython(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bulletin-detail', viewBulletinId] })
+      queryClient.invalidateQueries({ queryKey: ['bulletins-list'] })
     },
   })
 
@@ -170,6 +187,23 @@ export function Bulletins() {
       }
     },
   })
+
+  // Reconstitue un bulletin depuis les cotations internes quand la BRVM n'a
+  // publié aucun BOC ce jour-là : lecture seule côté serveur (rien n'est
+  // enregistré), le PDF n'est produit qu'au clic sur « Télécharger le PDF ».
+  const generateBulletinMutation = useMutation({
+    mutationFn: (date: string) => loadGeneratedBulletin(date),
+  })
+
+  async function handleDownloadGeneratedBulletin() {
+    if (!generateBulletinMutation.data) return
+    setDownloadingGenerated(true)
+    try {
+      await downloadGeneratedBulletinPdf(generateBulletinMutation.data)
+    } finally {
+      setDownloadingGenerated(false)
+    }
+  }
 
   const compareMutation = useMutation({
     mutationFn: (forceRefresh: boolean) =>
@@ -291,6 +325,40 @@ export function Bulletins() {
   // au suivant plutôt que de tout lancer en parallèle, pour rester cohérent
   // avec le reste de l'UI — nettement plus lent que les autres boutons "tout"
   // pour beaucoup de bulletins, mais c'est attendu vu le temps par bulletin.
+  async function runBulkPythonFormat() {
+    setPythonBulkError(null)
+    setPythonBulkProgress('Démarrage…')
+    try {
+      const started = await formatMissingBulletinsWithPython()
+      if (started.mode === 'rien_a_faire' || !started.job_id) {
+        setPythonBulkProgress(null)
+        setPythonBulkDone('Tous les bulletins sont déjà mis en forme.')
+        return
+      }
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        const job = await genericJob(started.job_id)
+        const index = Number(job.progress.bulletin_index ?? 0)
+        const total = Number(job.progress.bulletin_total ?? started.count)
+        setPythonBulkProgress(`Sans IA… (${index}/${total})`)
+        if (job.status === 'termine' || job.status === 'echec' || job.status === 'annule') {
+          const rows = ((job.result as { bulletins?: { status: string }[] } | null)?.bulletins) ?? []
+          const failed = rows.filter((r) => r.status !== 'ok').length
+          setPythonBulkDone(
+            job.status === 'echec'
+              ? `Arrêt sur erreur : ${job.error ?? 'inconnue'}`
+              : `${rows.length - failed} bulletin(s) mis en forme sans IA${failed ? `, ${failed} sans texte disponible` : ''}.`,
+          )
+          break
+        }
+      }
+    } catch (error) {
+      setPythonBulkError(error instanceof Error ? error.message : 'Mise en forme impossible.')
+    }
+    setPythonBulkProgress(null)
+    queryClient.invalidateQueries({ queryKey: ['bulletins-list'] })
+  }
+
   async function runBulkFormat() {
     if (analyzableBulletinIds.length === 0) return
     setBulkFormatting(true)
@@ -490,9 +558,25 @@ export function Bulletins() {
                 <RetryIcon spinning={bulkFormatting} />
                 {bulkFormatting && bulkFormatProgress
                   ? `Formatage… (${bulkFormatProgress.done}/${bulkFormatProgress.total}${bulkFormatProgress.failed ? `, ${bulkFormatProgress.failed} échec(s)` : ''})`
-                  : 'Formater tous les bulletins (Markdown)'}
+                  : 'Formater tous les bulletins (IA)'}
               </span>
             </Button>
+            {ocrConfigured && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setPythonBulkDone(null)
+                  runBulkPythonFormat()
+                }}
+                disabled={pythonBulkProgress !== null}
+                title="Met en tableaux les bulletins qui n'ont pas encore de Markdown. Ceux déjà mis en forme ne sont pas touchés."
+              >
+                <span className="flex items-center gap-2">
+                  <RetryIcon spinning={pythonBulkProgress !== null} />
+                  {pythonBulkProgress ?? 'Formater les bulletins restants (sans IA)'}
+                </span>
+              </Button>
+            )}
             <Button onClick={openComparison} disabled={selectedIds.length < 2}>
               <span className="flex items-center gap-2">
                 <BoltIcon />
@@ -501,6 +585,12 @@ export function Bulletins() {
             </Button>
           </div>
         </div>
+
+        {(pythonBulkDone || pythonBulkError) && (
+          <p className={`mb-3 text-sm ${pythonBulkError ? 'text-red-600' : 'text-gray-700 dark:text-gray-300'}`} role="status">
+            {pythonBulkError ?? pythonBulkDone}
+          </p>
+        )}
 
         <div className="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-gray-200 p-3 dark:border-gray-800">
           <label className="w-44">
@@ -535,6 +625,60 @@ export function Bulletins() {
                 : `Bulletin trouvé et ajouté : ${lookupMutation.data.bulletin?.title}.`
               : `Aucun bulletin trouvé sur brvm.org pour le ${lookupDate}.`}
           </p>
+        )}
+
+        <div className="mb-3 flex flex-wrap items-end gap-2 rounded-md border border-gray-200 p-3 dark:border-gray-800">
+          <label className="w-44">
+            <span className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300">Générer un bulletin manquant</span>
+            <Input
+              type="date"
+              value={generateDate}
+              onChange={(e) => {
+                setGenerateDate(e.target.value)
+                generateBulletinMutation.reset()
+              }}
+            />
+          </label>
+          <Button
+            variant="secondary"
+            onClick={() => generateBulletinMutation.mutate(generateDate)}
+            disabled={!generateDate || generateBulletinMutation.isPending}
+          >
+            <span className="flex items-center gap-2">
+              <RetryIcon spinning={generateBulletinMutation.isPending} />
+              {generateBulletinMutation.isPending ? 'Préparation…' : 'Aperçu'}
+            </span>
+          </Button>
+          {generateBulletinMutation.isSuccess && (
+            <Button onClick={handleDownloadGeneratedBulletin} disabled={downloadingGenerated}>
+              {downloadingGenerated ? 'Génération du PDF…' : 'Télécharger le PDF'}
+            </Button>
+          )}
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Pour un jour où la BRVM n'a mis aucun bulletin à disposition : reconstitue un document proche depuis les cotations déjà
+            enregistrées (indices, tableau par valeur, PER/rendement estimés). Les sections propres au PDF officiel (obligations, OPCVM,
+            avis, assemblées, carnet d'ordres) ne sont pas disponibles.
+          </p>
+        </div>
+
+        {generateBulletinMutation.isError && (
+          <div className="mb-3">
+            <ErrorState message={(generateBulletinMutation.error as Error).message} />
+          </div>
+        )}
+        {generateBulletinMutation.isSuccess && (
+          <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+            {generateBulletinMutation.data.already_official && (
+              <p className="mb-1 font-medium">
+                Un bulletin officiel existe déjà pour cette date ({generateBulletinMutation.data.official_title}). Le PDF généré reste
+                une reconstitution indépendante, à comparer avec prudence.
+              </p>
+            )}
+            <p>
+              {generateBulletinMutation.data.rows.length} valeur(s) cotée(s), {generateBulletinMutation.data.indices.length} indice(s)
+              trouvés pour le {generateDate}. PER et rendement net estimés depuis le dernier bulletin officiel connu de chaque valeur.
+            </p>
+          </div>
         )}
 
         {discoverMutation.isError && (
@@ -695,9 +839,20 @@ export function Bulletins() {
                   <Button variant="secondary" onClick={() => formatMarkdownMutation.mutate(viewQuery.data!.id)} disabled={formatMarkdownMutation.isPending}>
                     <span className="flex items-center gap-2">
                       <RetryIcon spinning={formatMarkdownMutation.isPending} />
-                      {viewQuery.data.markdown_status === 'failed' ? 'Réessayer le formatage' : 'Formater en tableaux'}
+                      {viewQuery.data.markdown_status === 'failed' ? 'Réessayer le formatage (IA)' : 'Formater en tableaux (IA)'}
                     </span>
                   </Button>
+                )}
+                {ocrConfigured && viewQuery.data.markdown_status !== 'success' && viewQuery.data.markdown_status !== 'processing' && (
+                  <Button variant="secondary" onClick={() => pythonFormatMutation.mutate(viewQuery.data!.id)} disabled={pythonFormatMutation.isPending}>
+                    <span className="flex items-center gap-2">
+                      <RetryIcon spinning={pythonFormatMutation.isPending} />
+                      Formater en tableaux (sans IA)
+                    </span>
+                  </Button>
+                )}
+                {pythonFormatMutation.isError && (
+                  <span className="text-sm text-red-600">{(pythonFormatMutation.error as Error).message}</span>
                 )}
                 {viewQuery.data.markdown_status === 'success' && viewQuery.data.formatted_markdown && (
                   <Button
@@ -767,7 +922,7 @@ export function Bulletins() {
                     value={editedMarkdown}
                     onChange={(e) => setEditedMarkdown(e.target.value)}
                     rows={20}
-                    className="w-full rounded-md border border-gray-300 p-3 font-mono text-xs focus:border-indigo-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                    className="w-full rounded-md border border-gray-300 p-3 font-mono text-xs focus:border-signal focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                   />
                   <div className="flex items-center gap-2">
                     <Button onClick={saveEditedMarkdown} disabled={uploadMarkdownMutation.isPending || editedMarkdown.trim() === ''}>

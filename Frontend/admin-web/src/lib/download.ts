@@ -15,3 +15,9 @@ export function triggerBlobDownload(filename: string, blob: Blob) {
   // navigateur ait commencé à lire un gros fichier.
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
+
+/** Un rapport en markdown, nommé d'après son titre. */
+export function downloadMarkdown(title: string, markdown: string) {
+  const name = title.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80)
+  triggerBlobDownload(`${name || 'rapport'}.md`, new Blob([markdown], { type: 'text/markdown;charset=utf-8' }))
+}

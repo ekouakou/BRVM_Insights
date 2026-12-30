@@ -702,7 +702,7 @@ export function Comparison() {
 
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Vue</span>
-        <div className="flex gap-1 rounded-md border border-gray-300 p-0.5 dark:border-gray-700">
+        <div className="w-fit flex gap-1 rounded-md border border-gray-300 p-0.5 dark:border-gray-700">
           {(
             [
               { value: 'comparaison', label: 'Comparaison' },

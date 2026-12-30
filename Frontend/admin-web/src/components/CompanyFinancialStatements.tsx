@@ -14,11 +14,9 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import { callApi, reportFilePath, statementTemplatePath, uploadFile } from '../lib/apiClient'
+import { callApi, statementTemplatePath, uploadFile } from '../lib/apiClient'
 import { downloadTemplate } from '../lib/files'
-import { OpenPdfButton } from './FileButtons'
+import { ReportContent } from './ReportContent'
 import { nf } from '../lib/format'
 import {
   Button,
@@ -130,23 +128,6 @@ interface ReportSummary {
   report_type: string
   title: string
   publish_date: string | null
-}
-
-/** Détail d'un rapport (api_reports.php action=get) : PDF + texte + markdown formaté. */
-interface ReportDetail {
-  id: number
-  company: { id: number | null; symbol: string | null; name: string | null }
-  report_type: string
-  title: string
-  publish_date: string | null
-  file_url: string
-  text_extracted: boolean
-  extraction_error: string | null
-  extracted_text: string | null
-  char_count: number | null
-  formatted_markdown: string | null
-  markdown_status: string | null
-  markdown_error: string | null
 }
 
 interface TypeGroup {
@@ -890,7 +871,7 @@ function StatementForm({
             ))}
           </div>
 
-          <div className="lg:sticky lg:top-2 lg:self-start">
+          <div className="lg:sticky lg:top-20 lg:self-start">
             <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
               Sous-totaux calculés — à comparer au document
             </h4>
@@ -1148,10 +1129,9 @@ export function CompanyFinancialStatements({ companyId }: { companyId: number })
           version certifiée.
         </p>
         <p>
-          <strong>PER, P/B, ROE, marge nette ci-dessous</strong> sont recalculés à partir de ces états financiers
-          structurés — un calcul indépendant de celui de l'onglet « Fondamentaux » (qui lit le ratio déjà publié
-          par le rapport analysé, extrait par IA). Les deux peuvent légèrement différer ; en cas d'écart,
-          considérez ceux-ci comme la référence puisqu'ils partent des états bruts saisis ici.
+          <strong>PER, P/B, ROE, marge nette ci-dessous</strong> sont recalculés à partir de ces états : ils servent à
+          contrôler ceux de la vue « Synthèse et ratios », que le reste de l’application utilise. Un écart signale un
+          chiffre à vérifier dans le rapport.
         </p>
       </InfoPanel>
 
@@ -1659,12 +1639,6 @@ export function CompanyFinancialStatements({ companyId }: { companyId: number })
   )
 }
 
-/**
- * Lecture seule : PDF + texte + markdown formaté du rapport source d'un état
- * financier. L'édition du markdown (formatage IA, correction, upload) reste
- * réservée à la page dédiée "Rapports" — dupliquer ces actions ici ajouterait
- * une deuxième source de vérité pour le même contenu.
- */
 function ReportViewerModal({
   statement,
   onClose,
@@ -1675,13 +1649,6 @@ function ReportViewerModal({
   onLinkReport: () => void
 }) {
   const reportId = statement.source_report_id
-  const reportQuery = useQuery({
-    queryKey: ['report-detail', reportId],
-    queryFn: () => callApi<ReportDetail>('api_reports.php', 'get', { id: reportId }),
-    enabled: reportId !== null,
-  })
-  const report = reportQuery.data
-
   return (
     <Modal title="Rapport source" onClose={onClose}>
       {reportId === null ? (
@@ -1696,64 +1663,7 @@ function ReportViewerModal({
           <Button onClick={onLinkReport}>Lier un rapport…</Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {reportQuery.isLoading && <LoadingState />}
-          {reportQuery.error && <ErrorState message={(reportQuery.error as Error).message} />}
-          {report && (
-            <>
-              <div>
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{report.title}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {report.report_type} · {report.publish_date ?? 'date inconnue'}
-                  {report.char_count ? ` · ${report.char_count.toLocaleString('fr-FR')} caractères extraits` : ''}
-                </p>
-              </div>
-
-              <OpenPdfButton path={reportFilePath(report.id)} externalUrl={report.file_url} />
-
-              {report.markdown_status === 'success' && report.formatted_markdown ? (
-                <div className="max-h-[60vh] overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      table: (props) => <table className="mb-3 w-full border-collapse text-xs" {...props} />,
-                      th: (props) => (
-                        <th
-                          className="border border-gray-200 bg-gray-50 px-2 py-1 text-left font-semibold dark:border-gray-700 dark:bg-gray-800"
-                          {...props}
-                        />
-                      ),
-                      td: (props) => <td className="border border-gray-200 px-2 py-1 dark:border-gray-700" {...props} />,
-                      h1: (props) => <h1 className="mb-2 text-lg font-bold" {...props} />,
-                      h2: (props) => <h2 className="mb-2 mt-4 text-base font-semibold" {...props} />,
-                      h3: (props) => <h3 className="mb-1 mt-3 text-sm font-semibold" {...props} />,
-                      h4: (props) => <h4 className="mb-1 mt-2 text-sm font-semibold" {...props} />,
-                      p: (props) => <p className="mb-2 text-sm" {...props} />,
-                    }}
-                  >
-                    {report.formatted_markdown}
-                  </ReactMarkdown>
-                </div>
-              ) : report.text_extracted && report.extracted_text ? (
-                <>
-                  <p className="text-xs text-amber-600 dark:text-amber-400">
-                    Pas encore formaté en markdown — texte brut extrait ci-dessous. Le formatage se fait depuis la
-                    page « Rapports ».
-                  </p>
-                  <pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md bg-gray-50 p-3 text-xs text-gray-800 dark:bg-gray-800 dark:text-gray-200">
-                    {report.extracted_text}
-                  </pre>
-                </>
-              ) : (
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {report.extraction_error
-                    ? `Texte non disponible (${report.extraction_error}). Ouvre le PDF original ci-dessus pour le consulter.`
-                    : "Texte non encore extrait. Ouvre le PDF original ci-dessus pour le consulter."}
-                </p>
-              )}
-            </>
-          )}
-        </div>
+        <ReportContent reportId={reportId} />
       )}
     </Modal>
   )

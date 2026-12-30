@@ -250,7 +250,7 @@ export function Fundamentals() {
                       <td className="py-2">
                         <Link
                           to={`/company?symbol=${r.symbol}&tab=fondamentaux`}
-                          className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
+                          className="text-xs text-signal hover:underline"
                         >
                           Détails →
                         </Link>

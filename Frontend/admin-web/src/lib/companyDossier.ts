@@ -31,7 +31,10 @@ import type {
 import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, percent, promptBlocks, subtitle, table, text } from './dossierModel'
 import { companyPrompt } from './companyPrompt'
 import { STUDY_GUIDES, TAG_FAMILIES } from './companyGuides'
+import { studyCompany, type StudySources } from './companyStudy'
+import { LIMITS, OPINION_LABELS, summarizeStudy } from './studyReport'
 import { assignedTags } from './useCompanyTags'
+import { highlightsOf, withRatios } from './accountRatios'
 import { ACCOUNT_LINES_ENDPOINT, ACCOUNT_SECTIONS, change, formatChange, periodGroups, safeHistory, yearSeries } from './accountLines'
 import type { CompanyDossier, DossierBlock, DossierSection } from './dossierModel'
 import {
@@ -232,7 +235,7 @@ export function buildCompanyDossier(company: Company, startDate: string, endDate
 
   const sections = [
     identitySection(company, data),
-    tagsSection(id, data.tags),
+    tagsSection(company, data, extras, market),
     summarySection(lastQuote, ohlc[ohlc.length - 2], screenerRow, volumeRow, riskRow, data.signal),
     rankingsSection(id, extras, data),
     compositeSection(id, extras),
@@ -325,11 +328,11 @@ function emptySources(data: DossierData, extras: ExtrasData): string[] {
 
 /** Les étiquettes de la société et, pour chacune, son guide d'étude en entier : le dossier doit se suffire. */
 /**
- * Toutes les lignes comptables enregistrées dans l'onglet « Comptes comparés », une table par fin de période
+ * Toutes les lignes de la vue « Comparaison N / N-1 » (onglet Fondamentaux), une table par fin de période
  * (septembre avec septembre, décembre avec décembre). Valeurs exactes, sans arrondi d'affichage : le dossier sert à recalculer.
  */
 function accountsSection(raw: unknown): DossierSection | null {
-  const history = safeHistory(raw)
+  const history = withRatios(safeHistory(raw))
   if (history.lines.length === 0) return null
   const exact = (value: number | undefined, kind: string): string => {
     if (value === undefined) return '—'
@@ -339,7 +342,7 @@ function accountsSection(raw: unknown): DossierSection | null {
   const units: Record<string, string> = { montant: 'M FCFA', pourcentage: '%', nombre: 'nombre' }
   const blocks: DossierBlock[] = [
     paragraph(
-      'Lignes publiées dans les rapports de la société pour la période N et la même période N-1, gardées année après année sous le libellé que la société leur donne. Les montants sont en millions de FCFA (M FCFA), les ratios en %. L’évolution compare les deux dernières années connues quand elles se suivent : en % pour un montant, en points (pt) pour un ratio. Origine : « rapport » = lu dans un rapport puis validé à l’écran, « saisie » = saisi ou corrigé à la main.',
+      'Lignes publiées dans les rapports de la société pour la période N et la même période N-1, gardées année après année sous le libellé que la société leur donne. Les montants sont en millions de FCFA (M FCFA), les ratios en %. L’évolution compare les deux dernières années connues quand elles se suivent : en % pour un montant, en points (pt) pour un ratio. Origine : « rapport » = lu dans un rapport puis validé à l’écran, « saisie » = saisi ou corrigé à la main, « fondamentaux » = repris des chiffres de la section Fondamentaux (dernière analyse de chaque rapport ; montants ramenés en FCFA, ratios recalculés à partir des montants), « calcul » = calculé à partir des autres lignes. « (SYSCOHADA) » après un libellé : norme comptable du rapport, à ne pas comparer aux lignes de l’autre norme.',
     ),
   ]
   for (const group of periodGroups(history.periods)) {
@@ -349,7 +352,7 @@ function accountsSection(raw: unknown): DossierSection | null {
         const series = yearSeries(line, group.monthDay)
         if (series.length === 0) continue
         const byYear = new Map(series.map((point) => [point.year, point.value]))
-        const sources = new Set(series.map((point) => (point.source === 'rapport' ? 'rapport' : 'saisie')))
+        const sources = new Set(series.map((point) => (point.source === 'manuel' ? 'saisie' : point.source)))
         rows.push([
           section.label,
           line.label,
@@ -361,15 +364,48 @@ function accountsSection(raw: unknown): DossierSection | null {
       }
     }
     if (rows.length === 0) continue
-    blocks.push(subtitle(`${group.label} (${group.years.join(', ')})`), table(['Rubrique', 'Ligne', 'Unité', ...group.years.map(String), 'Évolution', 'Origine'], rows))
+    const highlights = highlightsOf(history, group.monthDay)
+    blocks.push(subtitle(`${group.label} (${group.years.join(', ')})`))
+    if (highlights && highlights.items.length > 0) {
+      const tones = { vigilance: 'À surveiller', bon: 'Point fort', info: 'À savoir' }
+      blocks.push(
+        paragraph(`À retenir pour ${highlights.year}${highlights.norm ? ` (${highlights.norm})` : ''}, d’après des repères courants d’analyse financière :`),
+        table(['Lecture', 'Constat'], highlights.items.map((item) => [tones[item.tone], item.text.replace(/[\u00a0\u202f]/g, ' ')])),
+      )
+    }
+    blocks.push(table(['Rubrique', 'Ligne', 'Unité', ...group.years.map(String), 'Évolution', 'Origine'], rows))
   }
   return { title: 'Comptes comparés N / N-1', blocks }
 }
 
-function tagsSection(companyId: number, overview: CompanyTagsOverview | undefined): DossierSection | null {
+function tagsSection(company: Company, data: DossierData, extras: ExtrasData, market: MarketData): DossierSection | null {
+  const overview = data.tags
   if (!overview || !Array.isArray(overview.tags) || !Array.isArray(overview.links)) return null
-  const assigned = assignedTags(overview, companyId)
+  const assigned = assignedTags(overview, company.company_id)
   if (assigned.length === 0) return null
+  const plain = (value: string | null) => (value ?? '—').replace(/[\u00a0\u202f]/g, ' ')
+  const study = studyCompany(
+    {
+      company,
+      accounts: data.accounts,
+      fundamentals: data.fundamentals,
+      keyFigures: extras.keyFigures,
+      valuation: extras.valuationOverview,
+      exit: extras.liquidityExit,
+      risk: data.risk,
+      riskPeriod: 'sur la période du dossier',
+      factors: data.factors,
+      sectorFactors: market.sectorFactors,
+      signal: data.signal,
+      orderBook: extras.orderRanking?.rows as StudySources['orderBook'],
+      dividends: extras.dividendRanking?.rows,
+      turnover: extras.shareTurnover,
+    },
+    assigned,
+    todayIso(),
+  )
+  const { readings } = study
+  const statuses = { vigilance: 'À surveiller', bon: 'Favorable', neutre: 'Neutre' }
   const labelled = (value: string): DossierBlock => paragraph(`${value} :`)
   const familyLabel = (id: string) => TAG_FAMILIES.find((f) => f.id === id)?.label ?? id
   const blocks: DossierBlock[] = [
@@ -379,6 +415,28 @@ function tagsSection(companyId: number, overview: CompanyTagsOverview | undefine
       assigned.map(({ tag, link }) => [tag.label, familyLabel(tag.family), text(tag.description), text(link.note), link.source === 'auto' ? 'Automatique' : 'Choisie']),
     ),
   ]
+  if (readings.length > 0) {
+    const summary = summarizeStudy(study)
+    const points = (list: typeof summary.watch) => list.map((p) => plain(`${p.label} (${p.value}) : ${p.why.join(' ')}`))
+    blocks.push(subtitle('Étude automatique'), paragraph(plain(`Avis : ${OPINION_LABELS[summary.opinion]}. ${summary.why}`)))
+    if (summary.strengths.length > 0) blocks.push(labelled('Points forts'), { type: 'list', items: points(summary.strengths) })
+    if (summary.watch.length > 0) blocks.push(labelled('Points de vigilance'), { type: 'list', items: points(summary.watch) })
+    if (summary.advice.length > 0) blocks.push(labelled('Conseils'), { type: 'list', items: summary.advice.map(plain) })
+    blocks.push(paragraph(LIMITS))
+    blocks.push(
+      subtitle('Lecture guidée : les indicateurs des guides, avec les chiffres de la société'),
+      paragraph('Le même chiffre se lit différemment selon le type de société : la lecture est donnée guide par guide, d’après des repères courants. Un indicateur sans valeur n’a pas de chiffre dans l’application.'),
+      table(
+        ['Indicateur', 'Valeur', 'Précision', 'Lecture selon chaque guide'],
+        readings.map((r) => [
+          r.label,
+          plain(r.value),
+          plain(r.value === null ? r.missing : r.detail),
+          plain(r.guides.flatMap((g) => (g.verdict ? [`${g.tag} : ${statuses[g.verdict.status]}. ${g.verdict.why}`] : [])).join(' / ') || null),
+        ]),
+      ),
+    )
+  }
   for (const { tag } of assigned) {
     const guide = STUDY_GUIDES[tag.code]
     if (!guide) continue
@@ -1012,7 +1070,7 @@ export function companyDossierToMarkdown(dossier: CompanyDossier): string {
       if (block.type === 'paragraph') lines.push(block.text.trim(), '')
       else if (block.type === 'subtitle') lines.push(`### ${block.text}`, '')
       else if (block.type === 'list') lines.push(...block.items.map((item) => `- ${item.replace(/\r?\n+/g, ' ').trim()}`), '')
-      else if (block.rows.length > 0) {
+      else if (block.type === 'table' && block.rows.length > 0) {
         lines.push(`| ${block.headers.map(markdownCell).join(' | ')} |`, `|${block.headers.map(() => '---').join('|')}|`)
         for (const row of block.rows) lines.push(`| ${row.map(markdownCell).join(' | ')} |`)
         lines.push('')

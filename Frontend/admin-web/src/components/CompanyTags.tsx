@@ -102,7 +102,7 @@ function TagManager({ companyId, symbol, onClose }: { companyId: number; symbol:
     <Modal title={`Étiquettes de ${symbol}`} onClose={onClose}>
       <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
         Une étiquette dit comment étudier la société ; chacune ouvre son{' '}
-        <Link to="/guides" className="text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
+        <Link to="/guides" className="text-signal underline-offset-2 hover:underline">
           guide d’étude
         </Link>
         . Celles marquées « automatique » suivent les données et sont recalculées chaque jour. Ce que tu coches ou décoches à la main est gardé tel quel.
@@ -153,7 +153,7 @@ function TagManager({ companyId, symbol, onClose }: { companyId: number; symbol:
                             type="button"
                             disabled={busy}
                             title="Oublie ton choix : la règle automatique décide de nouveau pour cette société."
-                            className="shrink-0 text-xs text-blue-600 hover:underline disabled:opacity-50 dark:text-blue-400"
+                            className="shrink-0 text-xs text-signal hover:underline disabled:opacity-50"
                             onClick={(e) => {
                               e.preventDefault()
                               resetTag.mutate(tag.id)

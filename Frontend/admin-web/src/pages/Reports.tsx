@@ -1,13 +1,13 @@
 import { Fragment, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { BarChart, Bar, LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { callApi, reportFilePath, uploadFile, statementTemplatePath } from '../lib/apiClient'
+import { downloadMarkdown } from '../lib/download'
 import { downloadTemplate } from '../lib/files'
 import { OpenPdfButton } from '../components/FileButtons'
 import type { BackfillCompanyProgress, ComparisonResult, CompanyMatchResult, DiscoverResult, ReportAnalysis, ReportDetail, ReportProcessResult, ReportSummary } from '../lib/types'
+import { LocalFormatPreview, ReportMarkdown } from '../components/ReportMarkdown'
 import { AnalysisBadge, Button, Card, ErrorState, LoadingState, MarkdownBadge, Modal, Select, StatTile, Table } from '../components/ui'
 import { ocrConfigured } from '../lib/ocrClient'
 import { useContentMarkdownJob } from '../lib/useContentMarkdownJob'
@@ -38,6 +38,8 @@ export function Reports() {
   const [bulkFormatProgress, setBulkFormatProgress] = useState<{ done: number; total: number; failed: number } | null>(null)
   const [showRawText, setShowRawText] = useState(false)
   const [isEditingMarkdown, setIsEditingMarkdown] = useState(false)
+  /** Rapport dont l'aperçu mis en forme sans IA est ouvert. */
+  const [formattingId, setFormattingId] = useState<number | null>(null)
   const [editedMarkdown, setEditedMarkdown] = useState('')
   const [bulkAllRunning, setBulkAllRunning] = useState(false)
   const [bulkAllStatus, setBulkAllStatus] = useState<string | null>(null)
@@ -122,17 +124,6 @@ export function Reports() {
       { id: viewQuery.data.id, file },
       { onSuccess: () => setIsEditingMarkdown(false) },
     )
-  }
-
-  function downloadMarkdownFile(title: string, markdown: string) {
-    const safeName = title.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80)
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${safeName || 'rapport'}.md`
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   const discoverMutation = useMutation({
@@ -758,7 +749,7 @@ export function Reports() {
       {viewReportId !== null && (
         <Modal
           title="Consulter le rapport"
-          onClose={() => { setViewReportId(null); setShowRawText(false); setIsEditingMarkdown(false) }}
+          onClose={() => { setViewReportId(null); setShowRawText(false); setIsEditingMarkdown(false); setFormattingId(null) }}
         >
           {viewQuery.isLoading && <LoadingState />}
           {viewQuery.error && <ErrorState message={(viewQuery.error as Error).message} />}
@@ -781,11 +772,16 @@ export function Reports() {
 
               <div className="flex flex-wrap items-center gap-2">
                 <OpenPdfButton path={reportFilePath(viewQuery.data.id)} externalUrl={viewQuery.data.file_url} />
+                {viewQuery.data.extracted_text && !isEditingMarkdown && viewQuery.data.markdown_status !== 'processing' && formattingId !== viewQuery.data.id && (
+                  <Button variant="secondary" onClick={() => setFormattingId(viewQuery.data!.id)}>
+                    {viewQuery.data.markdown_status === 'success' ? 'Reformater sans IA' : 'Formater sans IA'}
+                  </Button>
+                )}
                 {viewQuery.data.text_extracted && viewQuery.data.markdown_status !== 'success' && viewQuery.data.markdown_status !== 'processing' && (
                   <Button variant="secondary" onClick={() => formatMarkdownMutation.mutate(viewQuery.data!.id)} disabled={formatMarkdownMutation.isPending}>
                     <span className="flex items-center gap-2">
                       <RetryIcon spinning={formatMarkdownMutation.isPending} />
-                      {viewQuery.data.markdown_status === 'failed' ? 'Réessayer le formatage' : 'Formater en tableaux'}
+                      {viewQuery.data.markdown_status === 'failed' ? 'Réessayer le formatage (IA)' : 'Formater en tableaux (IA)'}
                     </span>
                   </Button>
                 )}
@@ -797,10 +793,10 @@ export function Reports() {
                     </span>
                   </Button>
                 )}
-                {viewQuery.data.markdown_status === 'success' && viewQuery.data.formatted_markdown && (
+                {viewQuery.data.markdown_status === 'success' && viewQuery.data.formatted_markdown && formattingId !== viewQuery.data.id && (
                   <Button
                     variant="secondary"
-                    onClick={() => downloadMarkdownFile(viewQuery.data!.title, viewQuery.data!.formatted_markdown!)}
+                    onClick={() => downloadMarkdown(viewQuery.data!.title, viewQuery.data!.formatted_markdown!)}
                   >
                     Télécharger le markdown
                   </Button>
@@ -853,7 +849,9 @@ export function Reports() {
                 <ErrorState message={viewQuery.data.markdown_error ?? "Échec du formatage markdown"} />
               )}
 
-              {isEditingMarkdown ? (
+              {formattingId === viewQuery.data.id && viewQuery.data.extracted_text ? (
+                <LocalFormatPreview report={{ ...viewQuery.data, extracted_text: viewQuery.data.extracted_text }} onClose={() => { setFormattingId(null); setShowRawText(false) }} />
+              ) : isEditingMarkdown ? (
                 <div className="flex flex-col gap-2">
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     Corrige directement le texte markdown ci-dessous (tableaux, chiffres, coquilles d'extraction...),
@@ -863,7 +861,7 @@ export function Reports() {
                     value={editedMarkdown}
                     onChange={(e) => setEditedMarkdown(e.target.value)}
                     rows={20}
-                    className="w-full rounded-md border border-gray-300 p-3 font-mono text-xs focus:border-indigo-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                    className="w-full rounded-md border border-gray-300 p-3 font-mono text-xs focus:border-signal focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                   />
                   <div className="flex items-center gap-2">
                     <Button onClick={saveEditedMarkdown} disabled={uploadMarkdownMutation.isPending || editedMarkdown.trim() === ''}>
@@ -875,23 +873,7 @@ export function Reports() {
                   </div>
                 </div>
               ) : viewQuery.data.markdown_status === 'success' && viewQuery.data.formatted_markdown && !showRawText ? (
-                <div className="max-h-[60vh] overflow-y-auto rounded-md border border-gray-200 p-3 dark:border-gray-800">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      table: (props) => <table className="mb-3 w-full border-collapse text-xs" {...props} />,
-                      th: (props) => <th className="border border-gray-200 bg-gray-50 px-2 py-1 text-left font-semibold dark:border-gray-700 dark:bg-gray-800" {...props} />,
-                      td: (props) => <td className="border border-gray-200 px-2 py-1 dark:border-gray-700" {...props} />,
-                      h1: (props) => <h1 className="mb-2 text-lg font-bold" {...props} />,
-                      h2: (props) => <h2 className="mb-2 mt-4 text-base font-semibold" {...props} />,
-                      h3: (props) => <h3 className="mb-1 mt-3 text-sm font-semibold" {...props} />,
-                      h4: (props) => <h4 className="mb-1 mt-2 text-sm font-semibold" {...props} />,
-                      p: (props) => <p className="mb-2 text-sm" {...props} />,
-                    }}
-                  >
-                    {viewQuery.data.formatted_markdown}
-                  </ReactMarkdown>
-                </div>
+                <ReportMarkdown>{viewQuery.data.formatted_markdown}</ReportMarkdown>
               ) : viewQuery.data.text_extracted && viewQuery.data.extracted_text ? (
                 <pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md bg-gray-50 p-3 text-xs text-gray-800 dark:bg-gray-800 dark:text-gray-200">
                   {viewQuery.data.extracted_text}

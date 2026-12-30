@@ -35,6 +35,11 @@ const MISSING = issue({
 })
 const INDEX = issue({ key: 'indice:1', check: 'indice', domain: 'indices', title: 'Indice en double', symbol: null })
 const DISCARDED = issue({ key: 'x:9', check: 'x', title: 'Dividende inhabituel', ignored: true, note: 'confirmé' })
+const bulletinAction = (id: number): ReliabilityIssue['action'] => ({
+  endpoint: 'api_bulletin_stock_metrics.php', action: 'extract', params: { bulletin_id: id, provider: 'python' }, label: 'Extraire PER et rendement',
+})
+const BULLETIN_1 = issue({ key: 'bulletin_incomplet:1', check: 'bulletin_incomplet', domain: 'dividendes', severity: 'alerte', title: 'Bulletin non exploité', symbol: null, action: bulletinAction(1) })
+const BULLETIN_2 = issue({ key: 'bulletin_incomplet:2', check: 'bulletin_incomplet', domain: 'dividendes', severity: 'alerte', title: 'Bulletin non exploité', symbol: null, action: bulletinAction(2) })
 
 let applyResult = { applied: 1, errors: [] as { key: string; message: string }[] }
 beforeEach(() => {
@@ -112,6 +117,18 @@ it('journal : annule une correction', async () => {
   show('/?tab=journal')
   fireEvent.click(await screen.findByRole('button', { name: 'Annuler la correction' }))
   await waitFor(() => expect(params('undo')[0]).toEqual({ id: 7 }))
+})
+
+it('« Traiter tout » exécute en série les actions de tout le groupe', async () => {
+  vi.mocked(callApi).mockImplementation(async (_endpoint, action) =>
+    (action === 'scan'
+      ? { domains: [{ id: 'dividendes', label: 'Dividendes', checked: 2, faulty: 2, reliable_percent: 0 }], issues: [BULLETIN_1, BULLETIN_2] }
+      : []) as never,
+  )
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Traiter tout (2)' }))
+  await waitFor(() => expect(params('extract')).toEqual([{ bulletin_id: 1, provider: 'python' }, { bulletin_id: 2, provider: 'python' }]))
+  await waitFor(() => expect(screen.queryByText(/Traitement :/)).toBeNull())
 })
 
 it("ouvre chaque document cité par l'alerte", async () => {

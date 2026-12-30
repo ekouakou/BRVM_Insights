@@ -109,7 +109,7 @@ export function NewsList({ items, emptyLabel }: { items: MarketNewsItem[]; empty
               <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{SOURCE_LABELS[item.source] ?? item.source}</span>
               {/* La copie reste lisible même si le site retire l'article. */}
               {item.has_content ? (
-                <button type="button" className="ml-2 text-xs text-blue-700 underline underline-offset-2 dark:text-blue-400" onClick={() => setOpenId(item.id)}>
+                <button type="button" className="ml-2 text-xs text-signal underline underline-offset-2" onClick={() => setOpenId(item.id)}>
                   {item.is_partial ? 'Lire l’extrait enregistré' : 'Lire la copie enregistrée'}
                 </button>
               ) : item.content_status === 'echec' ? (

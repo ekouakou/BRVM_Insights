@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { bulletinFilePath, callApi, reportFilePath } from '../lib/apiClient'
@@ -157,6 +157,42 @@ function useReliabilityMutations() {
   }
 }
 
+interface BatchState {
+  total: number
+  done: number
+  errors: number
+}
+
+/** Traite en série les actions (« Extraire le texte », « Extraire PER et rendement »…) d'un groupe entier, un clic au lieu d'un par ligne. */
+function useBatchProcess() {
+  const queryClient = useQueryClient()
+  const [state, setState] = useState<BatchState | null>(null)
+  const cancelRef = useRef(false)
+
+  async function run(issues: ReliabilityIssue[]) {
+    const targets = issues.filter((i): i is ReliabilityIssue & { action: NonNullable<ReliabilityIssue['action']> } => i.action !== null)
+    if (targets.length === 0) return
+    cancelRef.current = false
+    setState({ total: targets.length, done: 0, errors: 0 })
+    let errors = 0
+    for (const issue of targets) {
+      if (cancelRef.current) break
+      try {
+        const { action } = issue
+        const result = await callApi<{ status?: string; extraction_error?: string | null }>(action.endpoint, action.action, action.params)
+        if (result?.status === 'failed') throw new Error(result.extraction_error ?? '')
+      } catch {
+        errors += 1
+      }
+      setState((prev) => (prev ? { ...prev, done: prev.done + 1, errors } : prev))
+    }
+    setState(null)
+    void queryClient.invalidateQueries({ queryKey: ['data-reliability'] })
+  }
+
+  return { state, run, cancel: () => (cancelRef.current = true) }
+}
+
 function IssueList({ issues, ignored }: { issues: ReliabilityIssue[]; ignored: boolean }) {
   const [search, setSearch] = useState('')
   const [severity, setSeverity] = useState<ReliabilitySeverity | ''>('')
@@ -250,7 +286,7 @@ function IssueList({ issues, ignored }: { issues: ReliabilityIssue[]; ignored: b
       </div>
 
       {chosen.length > 0 && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-900 bg-white px-4 py-3 text-sm shadow-sm dark:border-gray-100 dark:bg-gray-950">
+        <div className="sticky top-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-900 bg-white px-4 py-3 text-sm shadow-sm dark:border-gray-100 dark:bg-gray-950">
           <span>{nf.format(chosen.length)} correction(s) sélectionnée(s)</span>
           <span className="flex gap-2">
             <Button variant="secondary" onClick={() => setSelected(new Set())}>
@@ -364,6 +400,8 @@ function IssueGroup({
   const { title, severity } = issues[0]
   const autoKeys = ignored ? [] : issues.filter((i) => i.auto).map((i) => i.key)
   const allSelected = autoKeys.length > 0 && autoKeys.every((key) => selected.has(key))
+  const batch = useBatchProcess()
+  const actionable = ignored ? [] : issues.filter((i) => i.action)
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
@@ -380,6 +418,20 @@ function IssueGroup({
             {autoKeys.length > 1 ? `Sélectionner les ${nf.format(autoKeys.length)} corrections proposées` : 'Sélectionner la correction proposée'}
           </label>
         )}
+        {actionable.length > 1 &&
+          (batch.state ? (
+            <span className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+              Traitement : {nf.format(batch.state.done)} / {nf.format(batch.state.total)}
+              {batch.state.errors > 0 && ` (${nf.format(batch.state.errors)} erreur(s))`}
+              <button type="button" className={LINK_CLASS} onClick={batch.cancel}>
+                Annuler
+              </button>
+            </span>
+          ) : (
+            <button type="button" className={LINK_CLASS} onClick={() => void batch.run(actionable)}>
+              Traiter tout ({nf.format(actionable.length)})
+            </button>
+          ))}
       </div>
 
       {open && (
@@ -435,7 +487,7 @@ function IssueGroup({
                 ) : (
                   <>
                     {issue.action && (
-                      <button type="button" className={LINK_CLASS} disabled={busyAction !== null} onClick={() => onProcess(issue)}>
+                      <button type="button" className={LINK_CLASS} disabled={busyAction !== null || batch.state !== null} onClick={() => onProcess(issue)}>
                         {busyAction === issue.action ? 'Traitement…' : issue.action.label}
                       </button>
                     )}

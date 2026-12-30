@@ -2,70 +2,13 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
 import { Link, useLocation } from 'react-router-dom'
-import { STUDY_GUIDES, TAG_FAMILIES, type StudyGuide } from '../lib/companyGuides'
+import { STUDY_GUIDES, TAG_FAMILIES } from '../lib/companyGuides'
 import { errorMessage, reportActionError } from '../lib/toast'
 import type { CompanyTag, CompanyTagLink } from '../lib/types'
 import { COMPANY_TAGS_ENDPOINT, COMPANY_TAGS_KEY, useCompanyTags } from '../lib/useCompanyTags'
 import { TagBadge } from '../components/CompanyTags'
+import { StudyGuideContent } from '../components/StudyGuideContent'
 import { Button, Card, ErrorState, LoadingState } from '../components/ui'
-
-function Bullets({ title, items, tone = '' }: { title: string; items: string[]; tone?: string }) {
-  return (
-    <div className={tone}>
-      <p className="text-sm font-medium">{title}</p>
-      <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-gray-700 dark:text-gray-300">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function Guide({ guide }: { guide: StudyGuide }) {
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-gray-800 dark:text-gray-200">{guide.essence}</p>
-      <Bullets title="À quoi on la reconnaît" items={guide.recognize} />
-      <div>
-        <p className="text-sm font-medium">Les questions à se poser, dans l’ordre</p>
-        <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-gray-700 dark:text-gray-300">
-          {guide.study.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ol>
-      </div>
-      <div>
-        <p className="text-sm font-medium">Les indicateurs qui comptent</p>
-        <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-300">
-          {guide.indicators.map((indicator) => (
-            <li key={indicator.label}>
-              {indicator.glossaryId ? (
-                <Link to={`/dictionnaire#${indicator.glossaryId}`} className="font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
-                  {indicator.label}
-                </Link>
-              ) : (
-                <span className="font-medium">{indicator.label}</span>
-              )}{' '}
-              — {indicator.hint}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Bullets title="Quand s’y intéresser" items={guide.buy} />
-        <Bullets title="Quand s’en méfier ou alléger" items={guide.sell} />
-      </div>
-      <div className="rounded-md bg-amber-50 px-3 py-2 dark:bg-amber-950/40">
-        <Bullets title="Les pièges" items={guide.traps} />
-      </div>
-      <p className="text-sm text-gray-700 dark:text-gray-300">
-        <span className="font-medium">Sur notre marché : </span>
-        {guide.brvm}
-      </p>
-    </div>
-  )
-}
 
 function TagCard({ tag, links }: { tag: CompanyTag; links: CompanyTagLink[] }) {
   const guide = STUDY_GUIDES[tag.code]
@@ -103,9 +46,9 @@ function TagCard({ tag, links }: { tag: CompanyTag; links: CompanyTagLink[] }) {
       )}
       {guide ? (
         <details className="mt-3">
-          <summary className="cursor-pointer text-sm font-medium text-blue-600 dark:text-blue-400">Guide d’étude</summary>
+          <summary className="cursor-pointer text-sm font-medium text-signal">Guide d’étude</summary>
           <div className="mt-3">
-            <Guide guide={guide} />
+            <StudyGuideContent guide={guide} />
           </div>
         </details>
       ) : (
@@ -158,7 +101,7 @@ export function StudyGuides() {
         <p className="text-sm font-medium">Comment s’en servir</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-gray-700 dark:text-gray-300">
           <li>
-            Ouvre une société dans le <Link to="/company" className="text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">Tableau de bord entreprise</Link> : ses
+            Ouvre une société dans le <Link to="/company" className="text-signal underline-offset-2 hover:underline">Tableau de bord entreprise</Link> : ses
             étiquettes sont sous son nom. Certaines sont proposées d’office à partir de sa fiche ; ajoute, retire ou crée les tiennes.
           </li>
           <li>Lis le guide de chacune de ses étiquettes. Une société en porte souvent plusieurs : une plantation est à la fois cyclique, liée à une matière première et saisonnière.</li>

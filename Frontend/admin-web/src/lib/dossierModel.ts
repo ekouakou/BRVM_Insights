@@ -14,6 +14,8 @@ export type DossierBlock =
   /** pdfMaxRows : le PDF s'arrête à ce nombre de lignes et renvoie au Markdown, qui garde tout. */
   /** dense : lignes serrées dans le PDF, pour tenir toute la cote sur une page. */
   | { type: 'table'; headers: string[]; rows: string[][]; pdfMaxRows?: number; dense?: boolean }
+  /** Barres empilées, dessinées dans le PDF seulement : le tableau qui suit doit porter les mêmes chiffres. */
+  | { type: 'bars'; title: string; series: { name: string; fill: [number, number, number]; ink: [number, number, number] }[]; bars: { label: string; values: number[] }[] }
 
 export interface DossierSection {
   title: string
@@ -26,6 +28,8 @@ export interface CompanyDossier {
   startDate: string
   endDate: string
   generatedOn: string
+  /** Nature du document quand ce n'est pas un dossier sur une période, ex. « étude automatique du 2026-12-30 ». */
+  label?: string
   meta: string[]
   sections: DossierSection[]
   /** Cours de clôture de la période, pour la courbe du PDF. */

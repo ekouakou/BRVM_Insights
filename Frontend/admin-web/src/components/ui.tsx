@@ -66,10 +66,20 @@ export function SortableTh({
 
 export function Card({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-950 ${className}`}>
-      {title && <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">{title}</h2>}
+    <div className={`rounded-lg border border-line bg-surface p-4 shadow-sm md:p-5 ${className}`}>
+      {title && <h2 className="mb-4 text-base font-semibold text-ink">{title}</h2>}
       {children}
     </div>
+  )
+}
+
+/** Carré graphite de la marque, avec son point vert citron. */
+export function BrandMark() {
+  return (
+    <span aria-hidden="true" className="relative grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-primary font-bold text-on-primary shadow-sm">
+      E
+      <span className="absolute right-1.5 top-1.5 h-[6px] w-[6px] rounded-[2px] bg-signal-bright" />
+    </span>
   )
 }
 
@@ -123,14 +133,14 @@ export function StatTile({
 
   return (
     <div
-      className={`rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-950 ${tooltip ? 'cursor-help' : ''}`}
+      className={`rounded-lg border border-line bg-surface p-4 shadow-sm ${tooltip ? 'cursor-help' : ''}`}
       title={tooltip}
     >
       <div className="text-xs text-gray-500 dark:text-gray-400">
         {label}
         {tooltip && <span className="ml-1 text-gray-400 dark:text-gray-500">ⓘ</span>}
       </div>
-      <div className={`mt-1 text-xl font-semibold ${toneClass}`}>{value}</div>
+      <div className={`mt-1 text-2xl font-bold leading-tight tracking-tight tabular-nums ${toneClass}`}>{value}</div>
     </div>
   )
 }
@@ -149,10 +159,10 @@ export function ErrorState({ message }: { message: string }) {
 
 export function Table({ headers, children }: { headers: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-[12px] border border-line">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-gray-200 text-gray-500 dark:border-gray-800 dark:text-gray-400">
+          <tr className="border-b border-line bg-surface-2 text-xs text-ink-3">
             {headers.map((h) => (
               <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">
                 {h}
@@ -181,11 +191,11 @@ export function Button({
   type?: 'button' | 'submit'
   title?: string
 }) {
-  const base = 'rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50'
+  const base = 'rounded-md px-4 py-2 text-sm transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50'
   const styles =
     variant === 'primary'
-      ? 'bg-gray-900 dark:bg-gray-100 dark:text-gray-900 text-white hover:bg-gray-700'
-      : 'border border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800'
+      ? 'border border-primary bg-primary font-semibold text-on-primary shadow-sm hover:opacity-90'
+      : 'border border-line bg-surface font-medium text-ink shadow-sm hover:border-gray-300 hover:bg-surface-2 dark:hover:border-gray-700'
 
   return (
     <button type={type} onClick={onClick} disabled={disabled} title={title} className={`${base} ${styles}`}>
@@ -198,20 +208,20 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-900 dark:focus:border-gray-300 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 ${props.className ?? ''}`}
+      className={`w-full rounded-md border border-gray-300 bg-surface px-3 py-2 text-sm text-ink focus:border-signal dark:border-gray-700 dark:bg-surface-2 ${props.className ?? ''}`}
     />
   )
 }
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-5 shadow-xl dark:bg-gray-900"
+        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-xl md:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
+          <h2 className="text-lg font-semibold text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -271,7 +281,7 @@ export function StarRating({
   )
 }
 
-/** Barre d'onglets simple (soulignement de l'onglet actif) — bascule entre plusieurs vues au sein d'une même page, sans changer de route. */
+/** Barre d'onglets simple (onglet actif posé en relief) — bascule entre plusieurs vues au sein d'une même page, sans changer de route. */
 export function Tabs({
   tabs,
   active,
@@ -301,7 +311,7 @@ export function Tabs({
     <div
       ref={listRef}
       role="tablist"
-      className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800 md:flex-wrap md:overflow-x-visible"
+      className="flex gap-0.5 overflow-x-auto rounded-[12px] border border-line bg-sunken p-1 md:flex-wrap md:overflow-x-visible"
     >
       {tabs.map((tab) => (
         <button
@@ -310,12 +320,12 @@ export function Tabs({
           role="tab"
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+          className={`flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm transition-colors ${
             active === tab.id
-              ? 'border-gray-900 text-gray-700 underline-offset-2 dark:border-white dark:text-gray-200'
+              ? 'border-line bg-surface font-semibold text-ink shadow-sm'
               : tab.highlight
-                ? 'border-transparent text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+                ? 'border-transparent font-medium text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300'
+                : 'border-transparent font-medium text-ink-3 hover:text-ink'
           }`}
         >
           {tab.highlight && <span aria-hidden="true">★</span>}
@@ -335,9 +345,9 @@ export function Tabs({
  */
 export function InfoPanel({ title = 'Comment lire cet écran ?', children }: { title?: string; children: ReactNode }) {
   return (
-    <details className="group rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/40">
+    <details className="group rounded-lg border border-line bg-surface-2">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 marker:content-none dark:text-gray-300">
-        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gray-300 text-[10px] font-bold text-white dark:bg-gray-600">
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-signal-line bg-signal-soft text-[10px] font-bold text-signal">
           ?
         </span>
         {title}
@@ -435,8 +445,8 @@ export interface SearchableSelectOption {
 /** Styles partagés Select/SearchableSelect (react-select unstyled + Tailwind, mode sombre compris). */
 const selectClassNames = {
   control: ({ isFocused }: { isFocused: boolean }) =>
-    `w-full rounded-md border px-3 py-1 text-sm bg-white dark:bg-gray-800 dark:text-gray-100 ${
-      isFocused ? 'border-gray-900 dark:border-gray-300' : 'border-gray-300 dark:border-gray-700'
+    `w-full rounded-md border px-3 py-1 text-sm bg-surface dark:bg-surface-2 dark:text-gray-100 ${
+      isFocused ? 'border-signal ring-3 ring-signal-soft' : 'border-gray-300 dark:border-gray-700'
     }`,
   placeholder: () => 'text-gray-400 dark:text-gray-500',
   input: () => 'text-sm dark:text-gray-100',

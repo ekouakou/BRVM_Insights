@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useCompanies } from '../../../lib/useCompanies'
-import { DEFAULT_TAB, isTabId, type TabId } from '../dashboardTabs'
+import { DEFAULT_TAB, FORMER_TABS, isTabId, type TabId } from '../dashboardTabs'
 
 const LAST_COMPANY_KEY = 'brvm_dashboard_last_company'
 
@@ -26,10 +26,11 @@ export function useDashboardSelection() {
     return bySymbol(symbolParam) ?? bySymbol(localStorage.getItem(LAST_COMPANY_KEY)) ?? companies[0] ?? null
   }, [companies, symbolParam])
 
-  const activeTab: TabId = isTabId(tabParam) ? tabParam : DEFAULT_TAB
+  const formerView = tabParam !== null && Object.hasOwn(FORMER_TABS, tabParam) ? FORMER_TABS[tabParam] : null
+  const activeTab: TabId = formerView ? 'fondamentaux' : isTabId(tabParam) ? tabParam : DEFAULT_TAB
 
   // Aligne l'URL sur ce qui est réellement affiché (symbole absent ou inconnu,
-  // onglet invalide), sans créer d'entrée d'historique.
+  // onglet invalide ou renommé), sans créer d'entrée d'historique.
   const displayedSymbol = selectedCompany?.symbol
   const invalidTab = tabParam !== null && !isTabId(tabParam)
   useEffect(() => {
@@ -38,18 +39,23 @@ export function useDashboardSelection() {
       (previous) => {
         const next = new URLSearchParams(previous)
         next.set('symbol', displayedSymbol)
-        if (invalidTab) next.delete('tab')
+        if (formerView) {
+          next.set('tab', 'fondamentaux')
+          next.set('vue', formerView)
+        } else if (invalidTab) next.delete('tab')
         return next
       },
       { replace: true },
     )
-  }, [displayedSymbol, symbolParam, invalidTab, setSearchParams])
+  }, [displayedSymbol, symbolParam, invalidTab, formerView, setSearchParams])
 
   const navigateTo = useCallback(
     (key: 'symbol' | 'tab', value: string) =>
       setSearchParams((previous) => {
         const next = new URLSearchParams(previous)
         next.set(key, value)
+        // La vue n'a de sens que dans l'onglet où elle a été choisie.
+        if (key === 'tab') next.delete('vue')
         return next
       }),
     [setSearchParams],

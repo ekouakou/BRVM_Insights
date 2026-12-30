@@ -61,6 +61,23 @@ function TopList({
   )
 }
 
+function signedPercent(value: string | number): string {
+  const num = typeof value === 'string' ? parseFloat(value) : value
+  return `${num > 0 ? '+' : ''}${fmt(num)} %`
+}
+
+function HeroStat({ label, symbol, value, negative = false }: { label: string; symbol: string; value: string; negative?: boolean }) {
+  return (
+    <div className="rounded-[12px] border border-white/10 bg-white/5 px-4 py-3">
+      <div className="text-xs text-[#ecece8]/65">{label}</div>
+      <div className="mt-0.5 flex items-baseline justify-between gap-2">
+        <span className="font-semibold text-white">{symbol}</span>
+        <span className={`font-semibold tabular-nums ${negative ? 'text-[#ff7a6c]' : 'text-[#c6f03a]'}`}>{value}</span>
+      </div>
+    </div>
+  )
+}
+
 export function Overview() {
   const [selectedSymbols, setSelectedSymbols] = useState<string[]>([])
 
@@ -81,12 +98,23 @@ export function Overview() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-xl font-semibold">Vue d’ensemble du marché</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Séance du {data.date}</p>
-      </div>
+      <section className="hero px-6 py-7 md:px-9 md:py-9">
+        <span className="inline-flex h-6 items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-2.5 text-xs font-semibold">
+          <span aria-hidden="true" className="h-[7px] w-[7px] rounded-[2px] bg-[#c6f03a]" />
+          Séance du {new Date(`${data.date}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+        </span>
+        <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-white md:text-4xl">Vue d’ensemble du marché</h2>
+        <p className="mt-2 max-w-xl text-[15px] text-[#ecece8]/75">
+          {s.gainers_count} titres en hausse, {s.losers_count} en baisse et {s.unchanged_count} inchangés sur {s.total_companies} sociétés cotées.
+        </p>
+        <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
+          {data.top_gainers[0] && <HeroStat label="Plus forte hausse" symbol={data.top_gainers[0].symbol} value={signedPercent(data.top_gainers[0].variation_percent)} />}
+          {data.top_losers[0] && <HeroStat negative label="Plus forte baisse" symbol={data.top_losers[0].symbol} value={signedPercent(data.top_losers[0].variation_percent)} />}
+          {data.volume_leaders[0] && <HeroStat label="Plus gros volume" symbol={data.volume_leaders[0].symbol} value={`${fmt(data.volume_leaders[0].volume, 0)} titres`} />}
+        </div>
+      </section>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <StatTile label="Entreprises cotées" value={s.total_companies} />
         <StatTile label="Hausses" value={s.gainers_count} tone="positive" />
         <StatTile label="Baisses" value={s.losers_count} tone="negative" />

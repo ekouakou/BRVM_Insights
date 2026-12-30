@@ -74,7 +74,7 @@ function Entry({ entry, open, onToggle }: { entry: GlossaryEntry; open: boolean;
         {entry.where && (
           <p className="text-gray-600 dark:text-gray-400">
             Où le voir :{' '}
-            <Link to={entry.where.to} className="font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400">
+            <Link to={entry.where.to} className="font-medium text-signal underline-offset-2 hover:underline">
               {entry.where.label}
             </Link>
           </p>
@@ -123,7 +123,7 @@ export function Glossary() {
   const chip = (active: boolean) =>
     `rounded-full border px-3 py-1 text-sm ${
       active
-        ? 'border-blue-600 bg-blue-600 text-white'
+        ? 'border-primary bg-primary text-on-primary'
         : 'border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
     }`
 

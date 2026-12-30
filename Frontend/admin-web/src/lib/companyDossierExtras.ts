@@ -3,6 +3,7 @@ import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, perce
 import type { DossierBlock, DossierSection, Value } from './dossierModel'
 import { documentBlocks } from './dossierText'
 import type {
+  CompanyKeyFigures,
   AbsorptionResult,
   BacktestResult,
   Company,
@@ -175,6 +176,7 @@ export interface ExtrasBase {
 
 /** Une clé absente = la requête a échoué (elle figure alors dans les avertissements). */
 export interface ExtrasData {
+  keyFigures?: CompanyKeyFigures[]
   valuationOverview?: ValuationOverview
   valuationHistory?: ValuationHistory
   limitStreaks?: LimitStreaks
@@ -213,6 +215,7 @@ export interface ExtrasData {
 }
 
 export const EXTRAS_LABELS: Record<keyof ExtrasData, string> = {
+  keyFigures: 'Chiffres clés du marché',
   valuationOverview: 'Analyses BRVM — valorisation',
   valuationHistory: 'Analyses BRVM — historique de valorisation',
   limitStreaks: 'Analyses BRVM — séries de variations limites',
@@ -300,6 +303,7 @@ export async function loadDossierExtras(company: Company, startDate: string, end
 
   return settleRequests<ExtrasData>(
     {
+      keyFigures: () => callApi('api_market_insights.php', 'key_figures', {}),
       valuationOverview: () => callApi('api_market_insights.php', 'valuation_overview', {}),
       valuationHistory: () => callApi('api_market_insights.php', 'valuation_history', { company_id: id }),
       limitStreaks: () => callApi('api_market_insights.php', 'limit_streaks', { sessions: 250 }),

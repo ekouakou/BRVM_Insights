@@ -421,7 +421,7 @@ export function VolumeRanking() {
                   <Tooltip formatter={(value) => [`${fmt(value as number, 2)}%`, 'Variation']} />
                   <Bar dataKey="variation" radius={[0, 4, 4, 0]}>
                     {perfChartData.map((d) => (
-                      <Cell key={d.symbol} fill={d.variation >= 0 ? '#059669' : '#dc2626'} />
+                      <Cell key={d.symbol} fill={d.variation >= 0 ? 'var(--chart-positive)' : 'var(--chart-negative)'} />
                     ))}
                     <LabelList dataKey="variation" position="right" formatter={(v) => `${fmt(v as number, 1)}%`} className="fill-gray-500 text-[10px] dark:fill-gray-400" />
                   </Bar>

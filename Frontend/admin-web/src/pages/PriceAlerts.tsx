@@ -3,11 +3,67 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { callApi } from '../lib/apiClient'
 import { useCompanies } from '../lib/useCompanies'
 import type { PriceAlert, PriceAlertCheckResult } from '../lib/types'
-import { Button, Card, ErrorState, Input, LoadingState, SearchableSelect, Select, Table } from '../components/ui'
+import { Button, Card, ErrorState, Input, LoadingState, SearchableSelect, Select, Table, Tabs } from '../components/ui'
+import { AutomaticPriceAlerts } from '../components/AutomaticPriceAlerts'
+import { PriceAlertHistory } from '../components/PriceAlertHistory'
+import { PriceAlertRules } from '../components/PriceAlertRules'
 
 type AlertType = 'above' | 'below' | 'change_percent'
 
+const TABS = [
+  { id: 'auto', label: 'Alertes automatiques' },
+  { id: 'historique', label: 'Historique' },
+  { id: 'seuils', label: 'Mes seuils' },
+  { id: 'reglages', label: 'Réglages' },
+]
+
 export function PriceAlerts() {
+  const queryClient = useQueryClient()
+  const [tab, setTab] = useState('auto')
+  const [historyCompany, setHistoryCompany] = useState('')
+  const checkMutation = useMutation({
+    mutationFn: () => callApi<PriceAlertCheckResult>('api_price_alerts.php', 'check', {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['price-alerts'] }),
+  })
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-semibold">Alertes de prix</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Baisses successives, fortes variations, plus bas sur un an… calculés pour chaque entreprise après chaque synchronisation des cours.
+          </p>
+        </div>
+        <Button variant="secondary" onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}>
+          {checkMutation.isPending ? 'Calcul…' : 'Calculer maintenant'}
+        </Button>
+      </div>
+      {checkMutation.isSuccess && (
+        <p role="status" className="text-sm text-gray-500 dark:text-gray-400">
+          {`${checkMutation.data.new_events} nouvelle(s) alerte(s) automatique(s), ${checkMutation.data.triggered_count} seuil(s) atteint(s) sur ${checkMutation.data.checked_count} surveillé(s).`}
+        </p>
+      )}
+      {checkMutation.isError && <ErrorState message={(checkMutation.error as Error).message} />}
+
+      <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      {tab === 'auto' && (
+        <AutomaticPriceAlerts
+          onHistory={(companyId) => {
+            setHistoryCompany(String(companyId))
+            setTab('historique')
+          }}
+        />
+      )}
+      {tab === 'historique' && <PriceAlertHistory companyId={historyCompany} onCompany={setHistoryCompany} />}
+      {tab === 'seuils' && <ManualAlerts />}
+      {tab === 'reglages' && <PriceAlertRules />}
+    </div>
+  )
+}
+
+/** Seuils saisis à la main, une entreprise à la fois. */
+function ManualAlerts() {
   const queryClient = useQueryClient()
 
   const [companyId, setCompanyId] = useState<number | ''>('')
@@ -49,11 +105,6 @@ export function PriceAlerts() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['price-alerts'] }),
   })
 
-  const checkMutation = useMutation({
-    mutationFn: () => callApi<PriceAlertCheckResult>('api_price_alerts.php', 'check', {}),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['price-alerts'] }),
-  })
-
   const companies = companiesQuery.data ?? []
 
   function alertLabel(a: PriceAlert) {
@@ -64,14 +115,10 @@ export function PriceAlerts() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h2 className="text-xl font-semibold">Alertes de prix</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Définis des seuils de prix ou de variation par entreprise. La vérification est manuelle pour l'instant (bouton
-          "Vérifier maintenant" ci-dessous, contre la dernière clôture connue) — aucun email ni webhook n'est envoyé
-          automatiquement, seul le statut "déclenchée" est mis à jour.
-        </p>
-      </div>
+      <p className="text-sm text-gray-500 dark:text-gray-400">
+        Définis un cours ou une variation à surveiller pour une entreprise. Le seuil est vérifié après chaque synchronisation des cours ; une fois
+        atteint, l’alerte est notifiée puis ne se répète pas.
+      </p>
 
       <Card title="Nouvelle alerte">
         <div className="flex flex-wrap items-end gap-4">
@@ -119,21 +166,7 @@ export function PriceAlerts() {
         {createMutation.isError && <ErrorState message={(createMutation.error as Error).message} />}
       </Card>
 
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Alertes existantes</h3>
-        <Button variant="secondary" onClick={() => checkMutation.mutate()} disabled={checkMutation.isPending}>
-          {checkMutation.isPending ? 'Vérification…' : 'Vérifier maintenant'}
-        </Button>
-      </div>
-
-      {checkMutation.isSuccess && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {checkMutation.data.triggered_count > 0
-            ? `${checkMutation.data.triggered_count} alerte(s) déclenchée(s) sur ${checkMutation.data.checked_count} vérifiée(s).`
-            : `Aucune alerte déclenchée (${checkMutation.data.checked_count} vérifiée(s)).`}
-        </p>
-      )}
-      {checkMutation.isError && <ErrorState message={(checkMutation.error as Error).message} />}
+      <h3 className="text-lg font-semibold">Alertes existantes</h3>
 
       {alertsQuery.isLoading && <LoadingState />}
       {alertsQuery.error && <ErrorState message={(alertsQuery.error as Error).message} />}

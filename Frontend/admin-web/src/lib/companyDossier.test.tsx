@@ -352,6 +352,18 @@ it('le prompt d’analyse est dans le dossier, avant les limites, et prévoit le
   expect(md).toContain("- Entreprise / code : SAPH COTE D'IVOIRE / SPHC")
   expect(md).toContain('3. Recalcule toi-même')
   expect(md).toContain('Si tu ne peux pas créer de fichiers')
+  expect(md).toContain('Résumé et conseil')
+  expect(md).toContain('ne prends pas l\'un pour l\'autre')
+})
+
+it('chaque rubrique citée par le prompt existe dans le code du dossier', async () => {
+  const { PROMPT_SECTIONS } = await import('./companyPrompt')
+  const sources = Object.values(import.meta.glob('./companyDossier*.ts', { query: '?raw', import: 'default', eager: true })).join('\n')
+  const prompt = (await import('./companyPrompt')).companyPrompt('A', 'B', 'c', 'd')
+  for (const title of PROMPT_SECTIONS) {
+    expect(prompt, title).toContain(`« ${title} »`)
+    expect(sources, title).toContain(`'${title}'`)
+  }
 })
 
 it('le bouton copie le prompt de l’entreprise', async () => {

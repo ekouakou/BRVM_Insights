@@ -303,3 +303,40 @@ export interface GenericJob {
 export function genericJob(jobId: string): Promise<GenericJob> {
   return request(`/jobs/${jobId}`)
 }
+
+// ---------------------------------------------------------------------------
+// Bulletins : mise en forme Markdown par règles, sans IA
+// (Backend/ocr-service/app/bulletin_markdown.py)
+// ---------------------------------------------------------------------------
+
+export interface BulletinPythonResult {
+  mode: 'synchrone'
+  engine: string
+  tables: number
+}
+
+/** Met en forme un bulletin en tableaux Markdown, sans IA. Réponse immédiate. */
+export function formatBulletinWithPython(bulletinId: number): Promise<BulletinPythonResult> {
+  const form = new FormData()
+  form.append('engine', 'python')
+  return request(`/bulletins/${bulletinId}/sync`, { method: 'POST', body: form })
+}
+
+export interface BulletinBatchStarted {
+  mode: 'asynchrone' | 'rien_a_faire'
+  job_id?: string
+  count: number
+  message: string
+}
+
+/**
+ * Met en forme, sans IA, tous les bulletins qui n'ont pas encore de Markdown.
+ * Ceux déjà mis en forme (par l'IA ou à la main) ne sont jamais touchés.
+ * Tâche de fond : suivre avec genericJob(job_id).
+ */
+export function formatMissingBulletinsWithPython(): Promise<BulletinBatchStarted> {
+  const form = new FormData()
+  form.append('engine', 'python')
+  form.append('limit', '2000')
+  return request('/bulletins/sync-batch', { method: 'POST', body: form })
+}

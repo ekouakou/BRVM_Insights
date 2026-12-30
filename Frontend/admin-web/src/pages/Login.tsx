@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { Button, ErrorState, Input } from '../components/ui'
+import { BrandMark, Button, ErrorState, Input } from '../components/ui'
 
 export function Login() {
   const { isAuthenticated, login } = useAuth()
@@ -28,12 +28,13 @@ export function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-white dark:bg-black">
+    <div className="flex min-h-screen items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-950"
+        className="w-full glass max-w-sm rounded-xl p-7"
       >
-        <h1 className="mb-1 text-lg font-semibold text-gray-900 dark:text-gray-100">EpiqNation</h1>
+        <div className="mb-5"><BrandMark /></div>
+        <h1 className="mb-1 text-2xl font-bold tracking-tight">EpiqNation</h1>
         <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">Connecte-toi pour continuer</p>
 
         {error && (

@@ -63,6 +63,7 @@ export function CompanyFundamentals({ companyId }: { companyId: number }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['fundamentals-history', companyId] })
       queryClient.invalidateQueries({ queryKey: ['fundamentals-list'] })
+      queryClient.invalidateQueries({ queryKey: ['account-lines', companyId] })
       setConfirmDelete(null)
       setSelectedIndex(null)
     },
@@ -71,6 +72,7 @@ export function CompanyFundamentals({ companyId }: { companyId: number }) {
   function refreshAfterSave() {
     queryClient.invalidateQueries({ queryKey: ['fundamentals-history', companyId] })
     queryClient.invalidateQueries({ queryKey: ['fundamentals-list'] })
+    queryClient.invalidateQueries({ queryKey: ['account-lines', companyId] })
     setFormTarget(null)
   }
 
@@ -83,11 +85,8 @@ export function CompanyFundamentals({ companyId }: { companyId: number }) {
           et graphes ci-dessous, et restent modifiables ou supprimables à tout moment.
         </p>
         <p>
-          <strong>À ne pas confondre avec l'onglet « États financiers ».</strong> Celui-ci recalcule PER, P/B, ROE et
-          marge nette directement depuis le bilan et le compte de résultat structurés — un calcul indépendant qui
-          peut légèrement différer de celui-ci (extrait du texte du rapport par IA). En cas d'écart, l'onglet États
-          financiers fait foi pour le PER officiel BRVM. L'historique de rendement du dividende de l'onglet « Étude »
-          vient lui aussi d'une source distincte (saisie manuelle/IA dédiée au suivi de la politique de distribution).
+          Ce sont les chiffres de référence de l’application : classements, profils d’investisseur et étiquettes les utilisent. La vue
+          « Comparaison N / N-1 » les reprend automatiquement ; un chiffre corrigé ici y est donc corrigé aussi.
         </p>
       </InfoPanel>
 

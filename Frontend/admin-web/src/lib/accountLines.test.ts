@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { change, formatChange, formatValue, parseAmount, parsePastedRows, periodGroups, periodLabel, previousYear, safeHistory, yearSeries, type AccountLine } from './accountLines'
+import { change, formatChange, formatValue, parseAmount, parsePastedRows, periodGroups, periodLabel, periodReports, previousYear, safeHistory, shortReportTitle, yearSeries, type AccountLine } from './accountLines'
 
 const line = (values: [string, number][], kind: AccountLine['value_kind'] = 'montant'): AccountLine => ({
   id: 1,
@@ -81,6 +81,20 @@ test('un tableau collé remplit libellés et colonnes, et ignore les titres', ()
 })
 
 test('une réponse inattendue du serveur donne un historique vide', () => {
-  expect(safeHistory(null)).toEqual({ lines: [], periods: [] })
+  expect(safeHistory(null)).toEqual({ lines: [], periods: [], reports: [] })
   expect(safeHistory({ lines: [{ id: 1 }] }).lines[0].values).toEqual([])
+})
+
+test('rapports d’une période : le plus utilisé d’abord, et ceux qui ne donnent l’année qu’en rappel', () => {
+  const report = (id: number) => ({ id, title: `R${id}`, report_type: 'trimestriel', publish_date: null })
+  const value = (year: number, id: number | null, reference?: number) => ({ period_end_date: `${year}-03-31`, value: 1, source: 'manuel' as const, source_report_id: id, reference_report_id: reference })
+  const line = (id: number, values: ReturnType<typeof value>[]) => ({ id, label: `L${id}`, section: 'resultat' as const, value_kind: 'montant' as const, sort_order: 0, values })
+  const history = { periods: [], reports: [report(24), report(25)], lines: [line(1, [value(2023, 24), value(2024, 24), value(2025, null, 25)]), line(2, [value(2024, 25)]), line(3, [value(2024, 24)])] }
+  const found = (date: string) => periodReports(history, date).map((r) => [r.report.id, r.comparative])
+  expect(found('2023-03-31')).toEqual([[24, true]])
+  expect(found('2024-03-31')).toEqual([[24, false], [25, true]])
+  expect(found('2025-03-31')).toEqual([[25, false]])
+  expect(found('2022-03-31')).toEqual([])
+  expect(shortReportTitle("BICI CI : Rapport d'activités - 1er trimestre 2026")).toBe("Rapport d'activités - 1er trimestre 2026")
+  expect(shortReportTitle('Bilan 2022')).toBe('Bilan 2022')
 })

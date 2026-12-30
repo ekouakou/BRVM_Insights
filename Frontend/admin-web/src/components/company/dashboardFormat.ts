@@ -55,13 +55,13 @@ export function verdictBadgeClass(verdict: string | null | undefined) {
 export function verdictColor(verdict: string) {
   switch (verdict) {
     case 'sous-coté':
-      return '#059669'
+      return 'var(--chart-positive)'
     case 'surcoté':
-      return '#dc2626'
+      return 'var(--chart-negative)'
     case 'correctement valorisé':
       return '#4f46e5'
     default:
-      return '#6b7280'
+      return 'var(--chart-muted)'
   }
 }
 

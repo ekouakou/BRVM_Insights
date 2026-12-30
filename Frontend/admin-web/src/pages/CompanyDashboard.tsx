@@ -26,10 +26,8 @@ const RankingTab = lazy(() => import('../components/company/tabs/RankingTab').th
 const ReportsTab = lazy(() => import('../components/company/tabs/ReportsTab').then((m) => ({ default: m.ReportsTab })))
 const RiskTab = lazy(() => import('../components/company/tabs/RiskTab').then((m) => ({ default: m.RiskTab })))
 const StudyTab = lazy(() => import('../components/company/tabs/StudyTab').then((m) => ({ default: m.StudyTab })))
-const CompanyFinancialStatements = lazy(() => import('../components/CompanyFinancialStatements').then((m) => ({ default: m.CompanyFinancialStatements })))
-const CompanyAccountLines = lazy(() => import('../components/CompanyAccountLines').then((m) => ({ default: m.CompanyAccountLines })))
+const CompanyAccounts = lazy(() => import('../components/CompanyAccounts').then((m) => ({ default: m.CompanyAccounts })))
 const CompanyExternalAnalyses = lazy(() => import('../components/CompanyExternalAnalyses').then((m) => ({ default: m.CompanyExternalAnalyses })))
-const CompanyFundamentals = lazy(() => import('../components/CompanyFundamentals').then((m) => ({ default: m.CompanyFundamentals })))
 
 function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: CompanyDashboardData }) {
   switch (tab) {
@@ -42,11 +40,7 @@ function ActiveTab({ tab, common, data }: { tab: TabId; common: TabProps; data: 
     case 'etude':
       return <StudyTab {...common} />
     case 'fondamentaux':
-      return <CompanyFundamentals companyId={common.companyId} />
-    case 'etats-financiers':
-      return <CompanyFinancialStatements companyId={common.companyId} />
-    case 'comptes-compares':
-      return <CompanyAccountLines companyId={common.companyId} />
+      return <CompanyAccounts companyId={common.companyId} />
     case 'flux':
       return <FlowTab {...common} />
     case 'carnet':

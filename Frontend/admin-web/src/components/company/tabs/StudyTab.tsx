@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { CompanyProfile } from '../../CompanyProfile'
 import { CompanySeasonalityCalendar } from '../../CompanySeasonalityCalendar'
 import { CompanySeasonalComparison } from '../../CompanySeasonalComparison'
@@ -9,46 +10,84 @@ import { CompanyShareholders } from '../../CompanyShareholders'
 import { CompanyBusinessRelationships } from '../../CompanyBusinessRelationships'
 import { CompanySubsidiaries } from '../../CompanySubsidiaries'
 import { CompanyMarketPosition } from '../../CompanyMarketPosition'
+import { useCompanyStudy } from '../hooks/useCompanyStudy'
+import { StudyAutoCard } from '../StudyAutoCard'
+import { StudyGuidePanel } from '../StudyGuidePanel'
 import type { TabProps } from '../hooks/useCompanyDashboard'
 
-/** Onglet « Étude » : profil, saisonnalité, actionnariat et position de marché. */
-export function StudyTab({ companyId, selectedCompany }: Pick<TabProps, 'companyId' | 'selectedCompany'>) {
+const PARTS = [
+  { id: 'etude-guide', label: 'Étude automatique et lecture guidée' },
+  { id: 'etude-societe', label: 'La société' },
+  { id: 'etude-saisons', label: 'Saisons et cycles' },
+  { id: 'etude-dividende', label: 'Dividende' },
+  { id: 'etude-notes', label: 'Mes notes' },
+] as const
+
+function Part({ id, children }: { id: (typeof PARTS)[number]['id']; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4">
-      <CompanyProfile
-        companyId={companyId}
-        description={selectedCompany.description}
-        productsServices={selectedCompany.products_services}
-        isSeasonal={selectedCompany.is_seasonal}
-        seasonalDetail={selectedCompany.seasonal_detail}
-        isTradingCompany={selectedCompany.is_trading_company}
-        tradingClassificationNote={selectedCompany.trading_classification_note}
-      />
+    <section id={id} aria-labelledby={`${id}-titre`} className="flex scroll-mt-4 flex-col gap-4">
+      <h3 id={`${id}-titre`} className="text-lg font-semibold">
+        {PARTS.find((p) => p.id === id)!.label}
+      </h3>
+      {children}
+    </section>
+  )
+}
 
-      {selectedCompany.is_seasonal && selectedCompany.is_seasonal !== 'non' && (
-        <CompanySeasonalityCalendar companyId={companyId} />
-      )}
+/** Onglet « Étude » : les guides d'étude de la société remplis avec ses chiffres et ses comptes, puis sa fiche. */
+export function StudyTab({ companyId, selectedCompany }: Pick<TabProps, 'companyId' | 'selectedCompany'>) {
+  const data = useCompanyStudy(selectedCompany)
+  return (
+    <div className="flex flex-col gap-6">
+      <nav aria-label="Parties de l’étude" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {PARTS.map((p) => (
+          <button key={p.id} type="button" onClick={() => document.getElementById(p.id)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })} className="font-medium text-signal underline-offset-2 hover:underline">
+            {p.label}
+          </button>
+        ))}
+      </nav>
 
-      <CompanySeasonalComparison companyId={companyId} />
+      <Part id="etude-guide">
+        <StudyAutoCard company={selectedCompany} data={data} />
+        <StudyGuidePanel company={selectedCompany} data={data} />
+      </Part>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <CompanyCyclicality companyId={companyId} />
-        <CompanyInternationalPricingHistory companyId={companyId} />
-      </div>
+      <Part id="etude-societe">
+        <CompanyProfile
+          companyId={companyId}
+          description={selectedCompany.description}
+          productsServices={selectedCompany.products_services}
+          isSeasonal={selectedCompany.is_seasonal}
+          seasonalDetail={selectedCompany.seasonal_detail}
+          isTradingCompany={selectedCompany.is_trading_company}
+          tradingClassificationNote={selectedCompany.trading_classification_note}
+        />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CompanyShareholders companyId={companyId} />
+          <CompanyMarketPosition companyId={companyId} />
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CompanySubsidiaries companyId={companyId} />
+          <CompanyBusinessRelationships companyId={companyId} />
+        </div>
+      </Part>
 
-      <CompanyAnalysisNotes companyId={companyId} />
+      <Part id="etude-saisons">
+        {selectedCompany.is_seasonal && selectedCompany.is_seasonal !== 'non' && <CompanySeasonalityCalendar companyId={companyId} />}
+        <CompanySeasonalComparison companyId={companyId} />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <CompanyCyclicality companyId={companyId} />
+          <CompanyInternationalPricingHistory companyId={companyId} />
+        </div>
+      </Part>
 
-      <CompanyDividendYieldHistory companyId={companyId} />
+      <Part id="etude-dividende">
+        <CompanyDividendYieldHistory companyId={companyId} />
+      </Part>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <CompanyShareholders companyId={companyId} />
-        <CompanyBusinessRelationships companyId={companyId} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <CompanySubsidiaries companyId={companyId} />
-        <CompanyMarketPosition companyId={companyId} />
-      </div>
+      <Part id="etude-notes">
+        <CompanyAnalysisNotes companyId={companyId} />
+      </Part>
     </div>
   )
 }
