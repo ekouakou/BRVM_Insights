@@ -1279,9 +1279,23 @@ export interface DdmResult {
   growth_rate_percent: number | null
   growth_rate_source: 'dividend_cagr' | 'assumed_terminal_growth' | null
   projected_dividend_per_share: number | null
+  /** Hausse annuelle du dividende qui, dans la même formule, redonne le cours. */
+  implied_growth_percent: number | null
   value_per_share: number | null
   market_price: number | null
   upside_percent: number | null
+}
+
+/** Conclusion tirée des deux méthodes ; tout est null quand aucune ne s'applique. */
+export interface ValuationSummary {
+  verdict: 'sous-coté' | 'surcoté' | 'proche du cours' | 'contradictoire' | null
+  /** 'faible' dès qu'une réserve existe, 'limitée' avec une seule méthode ou deux résultats éloignés. */
+  confidence: 'correcte' | 'limitée' | 'faible' | null
+  value_low: number | null
+  value_high: number | null
+  upside_low: number | null
+  upside_high: number | null
+  warnings: string[]
 }
 
 /**
@@ -1323,6 +1337,31 @@ export interface ValuationModel {
   }
   dcf: DcfResult
   ddm: DdmResult
+  /** Données du calcul : cours et actions de la base, dividende du bulletin officiel (à défaut, du rapport). */
+  inputs: {
+    market_price: number | null
+    price_date: string | null
+    shares_outstanding: number | null
+    dividend_per_share: number | null
+    dividend_date: string | null
+    dividend_source: 'bulletin' | 'rapport' | null
+    /** Dividendes nets versés, du plus ancien au plus récent, ajustés des divisions d'actions. */
+    dividends: { date: string; amount: number }[]
+    /** Montants du rapport, en FCFA. */
+    revenue: number | null
+    net_income: number | null
+    operating_income: number | null
+    ebitda: number | null
+    total_debt: number | null
+    total_equity: number | null
+    cash_position: number | null
+    net_debt: number | null
+    free_cash_flow: number | null
+    interest_expense: number | null
+    report_title: string | null
+    report_date: string | null
+  }
+  summary: ValuationSummary
   disclaimer: string
 }
 

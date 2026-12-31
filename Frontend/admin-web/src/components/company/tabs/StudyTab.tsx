@@ -14,10 +14,12 @@ import { CompanyPriceSeasonality } from '../CompanyPriceSeasonality'
 import { useCompanyStudy } from '../hooks/useCompanyStudy'
 import { StudyAutoCard } from '../StudyAutoCard'
 import { StudyGuidePanel } from '../StudyGuidePanel'
+import { TheoreticalValueCard } from '../TheoreticalValueCard'
 import type { TabProps } from '../hooks/useCompanyDashboard'
 
 const PARTS = [
   { id: 'etude-guide', label: 'Étude automatique et lecture guidée' },
+  { id: 'etude-valeur', label: 'Valeur théorique' },
   { id: 'etude-societe', label: 'La société' },
   { id: 'etude-saisons', label: 'Saisons et cycles' },
   { id: 'etude-dividende', label: 'Dividende' },
@@ -26,7 +28,7 @@ const PARTS = [
 
 function Part({ id, children }: { id: (typeof PARTS)[number]['id']; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-titre`} className="flex scroll-mt-4 flex-col gap-4">
+    <section id={id} aria-labelledby={`${id}-titre`} className="flex scroll-mt-24 flex-col gap-4">
       <h3 id={`${id}-titre`} className="text-lg font-semibold">
         {PARTS.find((p) => p.id === id)!.label}
       </h3>
@@ -51,6 +53,10 @@ export function StudyTab({ companyId, selectedCompany }: Pick<TabProps, 'company
       <Part id="etude-guide">
         <StudyAutoCard company={selectedCompany} data={data} />
         <StudyGuidePanel company={selectedCompany} data={data} />
+      </Part>
+
+      <Part id="etude-valeur">
+        <TheoreticalValueCard company={selectedCompany} />
       </Part>
 
       <Part id="etude-societe">

@@ -14,6 +14,7 @@ import type {
   ReportDetail,
 } from '../lib/types'
 import { ErrorState, LoadingState, Modal, SearchableSelect, StatTile, Tabs } from './ui'
+import { TheoreticalValueSummary } from './TheoreticalValueSummary'
 import { ChartAiAnalysis } from './ChartAiAnalysis'
 import { FinancialsEditForm } from './FinancialsEditForm'
 import { fmt, fmtCompact } from '../lib/format'
@@ -516,9 +517,10 @@ function ValuationModelSection({
 
   return (
     <div className="flex flex-col gap-4 border-t border-gray-200 pt-4 dark:border-gray-800">
+      <TheoreticalValueSummary model={v} />
       <div>
         <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-          Valorisation intrinsèque (modèle)
+          Détail du calcul
         </h4>
         <p className="text-xs text-gray-500 dark:text-gray-400">
           Hypothèses : taux sans risque {pct(a.risk_free_rate_percent)}, prime de risque marché {pct(a.market_risk_premium_percent)},

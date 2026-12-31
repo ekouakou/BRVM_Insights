@@ -63,6 +63,8 @@ export function CompanyFundamentals({ companyId }: { companyId: number }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['fundamentals-history', companyId] })
       queryClient.invalidateQueries({ queryKey: ['fundamentals-list'] })
+      queryClient.invalidateQueries({ queryKey: ['company-valuation', companyId] })
+      queryClient.invalidateQueries({ queryKey: ['theoretical-values'] })
       queryClient.invalidateQueries({ queryKey: ['account-lines', companyId] })
       setConfirmDelete(null)
       setSelectedIndex(null)
@@ -72,6 +74,8 @@ export function CompanyFundamentals({ companyId }: { companyId: number }) {
   function refreshAfterSave() {
     queryClient.invalidateQueries({ queryKey: ['fundamentals-history', companyId] })
     queryClient.invalidateQueries({ queryKey: ['fundamentals-list'] })
+    queryClient.invalidateQueries({ queryKey: ['company-valuation', companyId] })
+    queryClient.invalidateQueries({ queryKey: ['theoretical-values'] })
     queryClient.invalidateQueries({ queryKey: ['account-lines', companyId] })
     setFormTarget(null)
   }

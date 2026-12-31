@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit;
 }
-foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService', 'PriceForecast', 'PriceSeasonality'] as $class) {
+foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService', 'PriceForecast', 'PriceSeasonality', 'ValuationModelService'] as $class) {
     require_once __DIR__ . "/../class/$class.php";
 }
 
@@ -760,6 +760,28 @@ check('conseil : fin de mois connue, le mois suivant', ['year' => 2027, 'month' 
 check('conseil : milieu de mois, le mois en cours', ['year' => 2026, 'month' => 12], PriceSeasonality::targetMonth('2026-12-15'));
 $adviceTest = PriceSeasonality::adviceTest(['2022-01' => 5, '2023-01' => 3, '2024-01' => 2, '2025-01' => -1, '2022-02' => -2, '2023-02' => -1, '2024-02' => -3, '2025-02' => -4]);
 check('conseil rejoué : seules les années d\'avant comptent', [['tests' => 1, 'right' => 0], ['tests' => 1, 'right' => 1], ['tests' => 8, 'right' => 3]], [array_slice($adviceTest['acheter'], 0, 2), array_slice($adviceTest['vendre'], 0, 2), array_slice($adviceTest['tous'], 0, 2)]);
+
+// --- Valeur théorique ----------------------------------------------------
+$millions = ValuationModelService::normalizeUnits(['source_report_id' => 5, 'revenue' => 98980.0, 'free_cash_flow' => 16030.0, 'total_equity' => 6.8e10, 'revenue_history' => [['report_id' => 4, 'value' => 9e10], ['report_id' => 5, 'value' => 9.898e10]]]);
+check('valeur : rapport en millions ramené en FCFA', [9.898e10, 1.603e10], [$millions['revenue'], $millions['free_cash_flow']]);
+check('valeur : une seule méthode, confiance limitée', 'limitée', ValuationModelService::summarize(['net_income' => 1e9, 'shares_outstanding' => 1e6, 'dividend_per_share' => 600.0], 1.0, ['applicable' => false], ['applicable' => true, 'value_per_share' => 900.0, 'upside_percent' => -10.0], '2026-12-31')['confidence']);
+check('valeur : très petite société jamais multipliée par mille', 5.5e8, ValuationModelService::normalizeUnits(['source_report_id' => 5, 'revenue' => 5.5e8, 'market_cap' => 5e9, 'revenue_history' => [['report_id' => 5, 'value' => 5.5e11]]])['revenue']);
+check('valeur : montant déjà en FCFA laissé tel quel', 6.8e10, $millions['total_equity']);
+check('valeur : semestre reconnu à son titre', [true, false, true], [ValuationModelService::coversPartOfYear('etats_financiers', 'BIIC BN : Etats financiers IFRS - 1er semestre 2026'), ValuationModelService::coversPartOfYear('etats_financiers', 'Etats financiers - Exercice 2025'), ValuationModelService::coversPartOfYear('trimestriel', null)]);
+check('valeur : dividende trop ancien ignoré', null, ValuationModelService::annualDividend([['date' => '2025-06-03', 'amount' => 209.3]], '2026-12-31'));
+check('valeur : un dividende par an', ['amount' => 174.0, 'date' => '2026-05-26', 'previous' => 165.5], ValuationModelService::annualDividend([['date' => '2025-05-22', 'amount' => 165.5], ['date' => '2026-05-26', 'amount' => 174.0]], '2026-12-31'));
+check('valeur : acompte et solde additionnés', 150.0, ValuationModelService::annualDividend([['date' => '2026-03-01', 'amount' => 50.0], ['date' => '2026-07-01', 'amount' => 100.0]], '2026-12-31')['amount']);
+$method = function (?float $upside) { return ['applicable' => $upside !== null, 'value_per_share' => $upside === null ? null : 1000 * (1 + $upside / 100), 'upside_percent' => $upside]; };
+$facts = ['net_income' => 1e9, 'free_cash_flow' => 9e8, 'net_debt' => 0.0, 'shares_outstanding' => 1e6, 'dividend_per_share' => 600.0, 'dividend_previous' => 550.0, 'source_report_type' => 'annuel', 'source_publish_date' => '2026-05-01'];
+$view = ValuationModelService::summarize($facts, 1.0, $method(20.0), $method(30.0), '2026-12-31');
+check('valeur : deux méthodes d\'accord', ['sous-coté', 'correcte'], [$view['verdict'], $view['confidence']]);
+check('valeur : fourchette', [1200.0, 1300.0], [$view['value_low'], $view['value_high']]);
+$view = ValuationModelService::summarize($facts, 1.0, $method(60.0), $method(-40.0), '2026-12-31');
+check('valeur : contradiction signalée', ['contradictoire', 'faible', 1], [$view['verdict'], $view['confidence'], count($view['warnings'])]);
+$view = ValuationModelService::summarize(['free_cash_flow' => 5e10] + $facts, 0.1, $method(500.0), $method(null), '2028-12-31');
+check('valeur : écart énorme, trésorerie exceptionnelle, risque mal mesuré, vieux comptes', 4, count($view['warnings']));
+check('valeur : aucun calcul possible', [null, null], array_values(array_intersect_key(ValuationModelService::summarize($facts, 1.0, $method(null), $method(null), '2026-12-31'), ['verdict' => 1, 'confidence' => 1])));
+check('valeur : dividende supérieur au bénéfice', 1, count(ValuationModelService::summarize(['dividend_per_share' => 1500.0, 'dividend_previous' => 1400.0] + $facts, 1.0, $method(null), $method(10.0), '2026-12-31')['warnings']));
 
 echo $failures ? "$failures échec(s) sur $count\n" : "$count tests réussis\n";
 exit($failures ? 1 : 0);

@@ -9,10 +9,12 @@ import type { HistoryPosition, LimitStreak, LimitStreaks, LiquidityExit, Valuati
 import { liquidityBadgeClass, pct } from '../components/company/dashboardFormat'
 import { NumberField } from '../components/NumberField'
 import { QueryState } from '../components/QueryState'
+import { TheoreticalValueTable } from '../components/TheoreticalValueTable'
 import { Card, InfoPanel, SearchableSelect, SortableTh, StatTile, Tabs } from '../components/ui'
 
 const TABS = [
   { id: 'valorisation', label: 'Valorisation' },
+  { id: 'valeur', label: 'Valeur théorique' },
   { id: 'limites', label: 'Séances à ±7,5 %' },
   { id: 'liquidite', label: 'Liquidité en FCFA' },
 ]
@@ -33,6 +35,7 @@ export function MarketInsights() {
       </div>
       <Tabs tabs={TABS} active={active} onChange={(id) => setSearchParams({ tab: id }, { replace: true })} />
       {active === 'valorisation' && <ValuationTab />}
+      {active === 'valeur' && <TheoreticalValueTable />}
       {active === 'limites' && <LimitTab />}
       {active === 'liquidite' && <LiquidityTab />}
     </div>

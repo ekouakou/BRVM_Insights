@@ -39,6 +39,7 @@ require_once 'class/DbConnect.php';
 require_once 'class/DynamiqueCrud.php';
 require_once 'class/AuthGuard.php';
 AuthGuard::requireAuth();
+require_once 'class/ValuationModelService.php';
 
 class FundamentalsAPI {
     /**
@@ -105,6 +106,9 @@ class FundamentalsAPI {
         $provider = isset($input['provider']) && $input['provider'] !== '' ? (string) $input['provider'] : null;
         $model = isset($input['model']) && $input['model'] !== '' ? (string) $input['model'] : null;
 
+        // Pour la valorisation : un trimestre ne dit rien d'une année entière.
+        $annualOnly = !empty($input['annual_only']);
+
         $rows = $this->fetchAnalysisRows(null, $provider, $model);
 
         $historyByCompany = [];
@@ -129,6 +133,9 @@ class FundamentalsAPI {
             // élément qui satisfait le filtre est donc le plus récent qui le satisfait.
             $chosen = null;
             foreach ($companyRows as $candidate) {
+                if ($annualOnly && ValuationModelService::coversPartOfYear($candidate['report_type'], $candidate['report_title'])) {
+                    continue;
+                }
                 if ($asOfYear === null || (int) date('Y', strtotime($candidate['publish_date'])) <= $asOfYear) {
                     $chosen = $candidate;
                     break;

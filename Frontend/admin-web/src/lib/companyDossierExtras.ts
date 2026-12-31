@@ -1,3 +1,4 @@
+import { CONFIDENCE, latestAnnual, VERDICTS } from './theoreticalValue'
 import { callApi } from './apiClient'
 import { dateOnly, fcfa, keyValues, num, numberOrNull, paragraph, pctText, percent, subtitle, table, text } from './dossierModel'
 import type { DossierBlock, DossierSection, Value } from './dossierModel'
@@ -297,7 +298,7 @@ export async function loadDossierExtras(company: Company, startDate: string, end
 
   const sectorId = base.screener?.find((r) => r.company_id === id)?.sector_id ?? null
   const peers = sectorId === null ? [] : (base.screener ?? []).filter((r) => r.sector_id === sectorId && r.company_id !== id).slice(0, MAX_CORRELATION_PEERS).map((r) => r.company_id)
-  const latestFundamentals = [...(base.fundamentals ?? [])].sort((a, b) => (b.source_publish_date ?? '').localeCompare(a.source_publish_date ?? ''))[0]
+  const latestFundamentals = latestAnnual(base.fundamentals ?? [])
   const reports = pickDocuments((base.reports ?? []).filter((r) => r.text_extracted), startDate, endDate)
   const announcements = pickDocuments((base.announcements?.announcements ?? []).filter((a) => Number(a.text_extracted) === 1), startDate, endDate)
 
@@ -656,8 +657,23 @@ export function fundamentalsMarketSection(id: number, x: ExtrasData): DossierSec
 
 export function valuationModelSection(model: ValuationModel | null | undefined): DossierSection | null {
   if (!model) return null
+  const { summary, inputs } = model
+  const conclusion: DossierBlock[] = [
+    subtitle('Résultat'),
+    keyValues([
+      ['Conclusion', summary.verdict ? VERDICTS[summary.verdict].label : 'Aucune des deux méthodes ne s’applique'],
+      ['Confiance', summary.confidence ? `${CONFIDENCE[summary.confidence].label} — ${CONFIDENCE[summary.confidence].help}` : '—'],
+      ['Comptes utilisés', inputs.report_title ?? '—'],
+      ['Cours', `${fcfa(inputs.market_price)}${inputs.price_date ? ` (${inputs.price_date})` : ''}`],
+      ['Nombre d’actions', num(inputs.shares_outstanding, 0)],
+      ['Dividende par action', `${fcfa(inputs.dividend_per_share, 2)}${inputs.dividend_source === 'bulletin' ? ` net, versé le ${inputs.dividend_date} (bulletin officiel)` : ''}`],
+      ['Hausse annuelle du dividende que suppose le cours', percent(model.ddm.implied_growth_percent)],
+    ]),
+    ...summary.warnings.map((w) => paragraph(`Réserve : ${w}`)),
+  ]
   const blocks: DossierBlock[] = [
-    paragraph('Estimations théoriques tirées du dernier rapport analysé. Elles dépendent entièrement des hypothèses ci-dessous : un petit changement d’hypothèse déplace beaucoup le résultat.'),
+    paragraph('Estimations théoriques tirées du dernier rapport annuel analysé, du dernier cours et du dividende officiel. Elles dépendent entièrement des hypothèses ci-dessous : un petit changement d’hypothèse déplace beaucoup le résultat.'),
+    ...conclusion,
     subtitle('Hypothèses et coût du capital'),
     keyValues([
       ['Taux sans risque', percent(model.assumptions.risk_free_rate_percent)],

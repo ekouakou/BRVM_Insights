@@ -42,6 +42,9 @@ class ValuationAPI {
                 case 'compute':
                     return $this->compute($input);
 
+                case 'compute_all':
+                    return $this->computeAll($input);
+
                 default:
                     throw new Exception("Action non reconnue: $action");
             }
@@ -68,6 +71,22 @@ class ValuationAPI {
         $service = new ValuationModelService($this->crud);
         $result = $service->compute($companyId, $fundamentals);
 
+        return ['success' => true, 'data' => $result];
+    }
+
+    /** Toutes les sociétés d'un coup, chacune avec ses propres fondamentaux (rows). */
+    private function computeAll($input) {
+        $rows = $input['rows'] ?? null;
+        if (!is_array($rows)) {
+            throw new Exception("rows requis (les lignes de api_fundamentals.php, action 'list')");
+        }
+        $service = new ValuationModelService($this->crud);
+        $result = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && (int) ($row['company_id'] ?? 0) > 0) {
+                $result[] = $service->compute((int) $row['company_id'], $row);
+            }
+        }
         return ['success' => true, 'data' => $result];
     }
 }
