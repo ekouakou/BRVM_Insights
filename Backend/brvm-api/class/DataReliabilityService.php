@@ -1,10 +1,12 @@
 <?php
 require_once __DIR__ . '/DataReliabilityRules.php';
+require_once __DIR__ . '/StockSplitService.php';
 
 /**
- * Contrôle de l'ensemble des données (rapports, documents, cours, entreprises,
- * dividendes, bulletins, indices) et correction depuis l'écran « Fiabilité des
- * données ».
+ * Contrôle de l'ensemble des données de l'application (rapports, comptes,
+ * documents, cours, calculs dérivés, entreprises, dividendes, historique des
+ * bulletins, indices, facteurs de marché, annonces, fraîcheur de chaque source)
+ * et correction depuis l'écran « Fiabilité des données ».
  *
  * - Une correction ne porte que sur les champs déclarés par l'alerte, retrouvée
  *   côté serveur : le client n'envoie que sa clé et les nouvelles valeurs.
@@ -14,13 +16,23 @@ require_once __DIR__ . '/DataReliabilityRules.php';
  */
 class DataReliabilityService {
     const DOMAINS = [
+        'fraicheur' => 'Mises à jour',
         'chiffres' => 'Chiffres des rapports',
+        'comptes' => 'Comptes des états financiers',
         'documents' => 'Documents',
         'cours' => 'Cours et séances',
+        'calculs' => 'Calculs dérivés',
+        'historique' => 'Historique des bulletins',
         'entreprises' => 'Fiches entreprises',
         'dividendes' => 'Dividendes et bulletins',
         'indices' => 'Indices',
+        'facteurs' => 'Facteurs de marché',
+        'actualites' => 'Annonces et actualités',
     ];
+    /** Postes stables d'une année sur l'autre : un écart de mille fois y trahit une erreur d'unité. */
+    const STABLE_LINES = ['total bilan', 'capitaux propres', 'chiffre d affaires', 'produit net bancaire', 'total actif immobilise', 'depots de la clientele', 'credits nets a la clientele'];
+    /** Poste comptable => chiffre de l'analyse du rapport de même clôture. */
+    const LINE_FIGURES = ['resultat net' => 'net_income', 'chiffre d affaires' => 'revenue', 'total bilan' => 'total_assets', 'capitaux propres' => 'total_equity'];
     /** Rapports dont les principaux montants sont attendus. */
     const FINANCIAL_TYPES = ['annuel', 'etats_financiers', 'semestriel', 'trimestriel', 'manuel'];
     const SESSION_TABLES = ['stock_quotes', 'index_values', 'technical_indicators', 'stock_daily_metrics', 'intraday_total_variation', 'intraday_execution_flow'];
@@ -31,6 +43,9 @@ class DataReliabilityService {
     private $issues = [];
     private $checked = [];
     private $companies = [];
+    /** Rapports analysés (voir checkFigures), repris par le contrôle des comptes. */
+    private $reports = [];
+    private $holidays = [];
     /** Indicateurs techniques à recalculer : entreprise => première date touchée. */
     private $toRebuild = [];
 
@@ -85,12 +100,19 @@ class DataReliabilityService {
         foreach ($this->rows($sql) as $row) {
             $this->companies[(int) $row['id']] = $row;
         }
+        $this->holidays = $this->column('SELECT holiday_date FROM market_holidays');
         $this->checkFigures();
+        $this->checkAccounts();
         $this->checkDocuments();
         $this->checkQuotes();
+        $this->checkDerived();
         $this->checkCompanies();
         $this->checkDividends();
+        $this->checkBulletinHistory();
         $this->checkIndices();
+        $this->checkFactors();
+        $this->checkAnnouncements();
+        $this->checkFreshness();
         return $this->issues;
     }
 
@@ -165,6 +187,7 @@ class DataReliabilityService {
             ];
         }
         $this->checked['chiffres'] = count($reports);
+        $this->reports = $reports;
 
         foreach ($reports as $report) {
             $this->checkReport($report, $reports);
@@ -475,7 +498,7 @@ class DataReliabilityService {
         }
         $dates = array_keys($quotes);
         $this->checked['cours'] = array_sum(array_map('count', $quotes));
-        $holidays = array_flip($this->column('SELECT holiday_date FROM market_holidays'));
+        $holidays = array_flip($this->holidays);
 
         $last = [];
         $previousDate = null;
@@ -686,6 +709,346 @@ class DataReliabilityService {
         }
     }
 
+    // --- Comptes des états financiers
+
+    private function checkAccounts(): void {
+        $rows = $this->rows('SELECT v.id, v.value, v.period_end_date, l.id AS line_id, l.company_id, l.label, l.label_key
+            FROM account_line_values v JOIN account_lines l ON l.id = v.line_id WHERE l.value_kind = \'montant\' ORDER BY l.id, v.period_end_date');
+        $this->checked['comptes'] = count($rows);
+        $byLine = [];
+        foreach ($rows as $row) {
+            $byLine[(int) $row['line_id']][] = $row;
+        }
+        $figures = [];
+        foreach ($this->reports as $report) {
+            foreach (self::LINE_FIGURES as $field) {
+                $value = DataReliabilityRules::num($report['figures'][$field] ?? null);
+                if ($value && $report['period_end']) {
+                    $figures[$report['company_id'] . ':' . $report['period_end'] . ':' . $field][] = $value * $report['factor'];
+                }
+            }
+        }
+        foreach ($byLine as $values) {
+            foreach ($values as $row) {
+                $companyId = (int) $row['company_id'];
+                $company = $this->companies[$companyId] ?? null;
+                if (!$company) {
+                    continue;
+                }
+                $value = (float) $row['value'];
+                $common = [
+                    'id' => $row['id'], 'domain' => 'comptes', 'company_id' => $companyId, 'date' => $row['period_end_date'], 'elements' => ['account:' . $row['id']],
+                    'target' => ['type' => 'row', 'table' => 'account_line_values', 'key' => ['id' => (int) $row['id']]],
+                    'link' => ['to' => '/company?symbol=' . $company['symbol'], 'label' => 'Ouvrir les comptes'],
+                ];
+                if (in_array($row['label_key'], self::STABLE_LINES, true)) {
+                    $others = [];
+                    foreach ($values as $other) {
+                        if ($other['id'] !== $row['id']) {
+                            $others[] = (float) $other['value'];
+                        }
+                    }
+                    $factor = DataReliabilityRules::lineUnitFactor($value, $others);
+                    if ($factor !== null) {
+                        $this->add($common + [
+                            'check' => 'compte_unite', 'severity' => 'erreur', 'title' => 'Poste dans une autre unité',
+                            'detail' => sprintf('%s : %s, alors que les autres années sont environ %s fois %s. Valeur proposée : convertie en francs.',
+                                $row['label'], number_format($value, 0, ',', ' '), number_format(max($factor, 1 / $factor), 0, ',', ' '), $factor > 1 ? 'plus grandes' : 'plus petites'),
+                            'fields' => [self::field('value', $row['label'], $value, $value * $factor)], 'confidence' => 'moyenne',
+                        ]);
+                        continue;
+                    }
+                }
+                $field = self::LINE_FIGURES[$row['label_key']] ?? null;
+                $known = $field ? ($figures[$companyId . ':' . $row['period_end_date'] . ':' . $field] ?? []) : [];
+                if ($known && $value != 0) {
+                    $closest = null;
+                    foreach ($known as $k) {
+                        if ($closest === null || abs($k - $value) < abs($closest - $value)) {
+                            $closest = $k;
+                        }
+                    }
+                    if (abs($closest / $value - 1) > 0.02) {
+                        $this->add($common + [
+                            'check' => 'compte_rapport', 'severity' => 'alerte', 'title' => 'Comptes différents du rapport analysé',
+                            'detail' => sprintf('%s : %s dans les comptes, %s dans le rapport analysé de même clôture. Comptes IFRS et SYSCOHADA, retraitement, ou erreur de saisie.',
+                                $row['label'], number_format($value, 0, ',', ' '), number_format($closest, 0, ',', ' ')),
+                            'fields' => [self::field('value', $row['label'], $value, $closest)],
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Calculs dérivés
+
+    private function checkDerived(): void {
+        $this->checked['calculs'] = (int) $this->column('SELECT COUNT(*) FROM stock_quotes')[0];
+        // La première séance d'une valeur n'a pas d'indicateur : rien avant pour le calculer.
+        foreach ($this->rows('SELECT q.company_id, COUNT(*) AS n, MIN(q.trading_date) AS first_date FROM stock_quotes q
+                LEFT JOIN technical_indicators t ON t.company_id = q.company_id AND t.trading_date = q.trading_date
+                WHERE t.id IS NULL AND q.trading_date > (SELECT MIN(q2.trading_date) FROM stock_quotes q2 WHERE q2.company_id = q.company_id)
+                GROUP BY q.company_id') as $row) {
+            $id = (int) $row['company_id'];
+            if (!isset($this->companies[$id])) {
+                continue;
+            }
+            $this->add([
+                'check' => 'indicateurs_manquants', 'id' => $id, 'domain' => 'calculs', 'severity' => 'alerte', 'company_id' => $id, 'date' => $row['first_date'],
+                'title' => 'Indicateurs techniques manquants', 'detail' => "{$row['n']} séance(s) sans moyennes mobiles, RSI ni MACD depuis le {$row['first_date']} : signaux et graphiques incomplets.",
+                'action' => ['endpoint' => 'api_data_reliability.php', 'action' => 'rebuild_indicators', 'params' => ['company_id' => $id], 'label' => 'Recalculer'],
+                'elements' => ["indicators:$id"],
+            ]);
+        }
+        // PER et rendement de la séance viennent du bulletin du même jour.
+        foreach ($this->rows('SELECT q.trading_date, COUNT(*) AS n FROM stock_quotes q
+                JOIN market_bulletins b ON b.publish_date = q.trading_date
+                LEFT JOIN stock_daily_metrics m ON m.company_id = q.company_id AND m.trading_date = q.trading_date
+                WHERE m.company_id IS NULL GROUP BY q.trading_date') as $row) {
+            $this->add([
+                'check' => 'per_quotidiens_manquants', 'id' => $row['trading_date'], 'domain' => 'calculs', 'severity' => 'alerte', 'date' => $row['trading_date'],
+                'title' => 'PER et rendements de la séance non enregistrés',
+                'detail' => "Le bulletin officiel du {$row['trading_date']} est là, mais {$row['n']} valeur(s) n'ont ni PER ni rendement pour cette séance (classements, filtres). La synchro (cron_sync_brvm.php) les reprend ; sinon : php scripts/import_bulletin_history.php --from={$row['trading_date']} --to={$row['trading_date']}.",
+                'elements' => ['metrics:' . $row['trading_date']],
+            ]);
+        }
+    }
+
+    // --- Historique des bulletins
+
+    private function checkBulletinHistory(): void {
+        $rows = $this->rows('SELECT m.id, m.bulletin_id, m.publish_date, m.company_id, m.symbol_raw, m.company_name_raw, m.close_price, b.file_url
+            FROM bulletin_stock_metrics m LEFT JOIN market_bulletins b ON b.id = m.bulletin_id ORDER BY m.company_id, m.publish_date');
+        $months = $this->column("SELECT DISTINCT DATE_FORMAT(publish_date, '%Y-%m') FROM market_bulletins WHERE publish_date IS NOT NULL");
+        $missing = DataReliabilityRules::missingMonths($months);
+        $this->checked['historique'] = count($rows) + count($months) + count($missing);
+
+        $orphans = [];
+        foreach ($rows as $row) {
+            if ($row['company_id'] === null) {
+                $orphans[$row['symbol_raw']][] = $row;
+            }
+        }
+        foreach ($orphans as $symbol => $group) {
+            $this->add([
+                'check' => 'bulletin_symbole', 'id' => md5($symbol), 'domain' => 'historique', 'severity' => 'alerte', 'title' => 'Symbole de bulletin non reconnu',
+                'detail' => "« $symbol » ({$group[0]['company_name_raw']}) : " . count($group) . " cours de bulletin rattaché(s) à aucune entreprise, absents de l'historique. À écarter si le titre n'est plus coté.",
+                'fields' => [self::field('company_id', 'Entreprise', null, null, 'company')], 'target' => ['type' => 'bulletin_symbol', 'symbol' => $symbol],
+                'elements' => array_map(function ($r) { return 'bsm:' . $r['id']; }, $group),
+            ]);
+        }
+        foreach ($missing as $month) {
+            $last = date('Y-m-t', strtotime("$month-01"));
+            $this->add([
+                'check' => 'bulletin_mois_manquant', 'id' => $month, 'domain' => 'historique', 'severity' => 'alerte', 'date' => "$month-01", 'title' => 'Mois sans bulletin officiel',
+                'detail' => "Aucun bulletin pour " . self::monthName($month) . " : ce mois manque dans l'historique des cours (saisonnalité, prévisions). À importer sur le serveur : php scripts/import_bulletin_history.php --from=$month-01 --to=$last.",
+                'elements' => ["month:$month"],
+            ]);
+        }
+
+        // Cours des bulletins comparés aux cours enregistrés, ajustés des divisions d'actions.
+        $splits = [];
+        foreach ($this->rows('SELECT company_id, effective_date, ratio FROM stock_splits WHERE ratio > 0') as $s) {
+            $splits[(int) $s['company_id']][] = $s;
+        }
+        $adjust = function (array $row) use ($splits) {
+            $close = (float) $row['close_price'];
+            foreach ($splits[(int) $row['company_id']] ?? [] as $s) {
+                if ($row['publish_date'] < $s['effective_date']) {
+                    $close /= (float) $s['ratio'];
+                }
+            }
+            return $close;
+        };
+        $quotes = [];
+        foreach ($this->rows('SELECT company_id, trading_date, close_price FROM stock_quotes') as $q) {
+            $quotes[$q['company_id'] . ':' . $q['trading_date']] = (float) $q['close_price'];
+        }
+        $firstQuote = [];
+        foreach ($this->rows('SELECT company_id, MIN(trading_date) AS d FROM stock_quotes GROUP BY company_id') as $q) {
+            $firstQuote[(int) $q['company_id']] = $q['d'];
+        }
+        $disagree = [];
+        $previous = null;
+        foreach ($rows as $row) {
+            $companyId = (int) $row['company_id'];
+            if (!$companyId || !isset($this->companies[$companyId]) || $row['close_price'] <= 0) {
+                continue;
+            }
+            $close = $adjust($row);
+            $quote = $quotes[$companyId . ':' . $row['publish_date']] ?? null;
+            if ($quote > 0 && abs($close / $quote - 1) > 0.02) {
+                $disagree[$companyId][] = [$row, $close, $quote];
+            }
+            // Avant la première cotation enregistrée, l'historique repose sur les seuls bulletins.
+            if ($previous && (int) $previous['company_id'] === $companyId && $row['publish_date'] < ($firstQuote[$companyId] ?? '9999')) {
+                $before = $adjust($previous);
+                $sessions = DataReliabilityRules::businessDaysAfter($previous['publish_date'], $row['publish_date'], $this->holidays);
+                if (DataReliabilityRules::impossibleJump($before, $close, $sessions)) {
+                    // Une baisse brutale qui dure est presque toujours une division d'actions : l'enregistrer remet l'historique d'avant à l'échelle.
+                    $measured = $before / $close;
+                    $ratio = StockSplitService::detectRatio($before, $close) ?? round($measured, 2);
+                    $this->add([
+                        'check' => 'bulletin_saut', 'id' => $row['id'], 'domain' => 'historique', 'severity' => 'erreur', 'company_id' => $companyId, 'date' => $row['publish_date'],
+                        'title' => $measured > 1 ? 'Division d\'actions non enregistrée ?' : 'Saut de cours impossible dans un bulletin',
+                        'detail' => sprintf('%s le %s, puis %s le %s (%d séance(s)), soit %s fois %s : la bourse limite la variation à 7,5 %% par séance. ',
+                            number_format($before, 2, ',', ' '), $previous['publish_date'], number_format($close, 2, ',', ' '), $row['publish_date'], $sessions,
+                            number_format(max($measured, 1 / $measured), 2, ',', ' '), $measured > 1 ? 'moins' : 'plus')
+                            . "Tout l'historique d'avant est faussé (saisonnalité, prévisions, performances). Vérifie le rapport (nouvelles actions pour une ancienne) dans l'avis BRVM, puis enregistre la division ; si c'est un cours mal lu, écarte l'alerte.",
+                        'fields' => [self::field('ratio', 'Rapport de division (nouvelles actions pour une ancienne)', null, $ratio)],
+                        'target' => ['type' => 'split', 'company_id' => $companyId, 'date' => $row['publish_date']],
+                        'documents' => [['kind' => 'bulletin', 'id' => (int) $row['bulletin_id'], 'title' => 'Bulletin du ' . $row['publish_date'], 'file_url' => $row['file_url']]],
+                        'elements' => ['bsm:' . $row['id']],
+                    ]);
+                }
+            }
+            $previous = $row;
+        }
+        foreach ($disagree as $companyId => $list) {
+            $examples = array_map(function ($d) {
+                return sprintf('%s : %s contre %s', $d[0]['publish_date'], number_format($d[1], 2, ',', ' '), number_format($d[2], 2, ',', ' '));
+            }, array_slice($list, -3));
+            $this->add([
+                'check' => 'bulletin_cours', 'id' => $companyId, 'domain' => 'historique', 'severity' => 'alerte', 'company_id' => $companyId, 'date' => end($list)[0]['publish_date'],
+                'title' => 'Bulletin et cours enregistré en désaccord',
+                'detail' => count($list) . ' séance(s) où le cours du bulletin officiel diffère de plus de 2 % du cours enregistré (' . implode(' ; ', $examples) . '). Division d\'actions non enregistrée, ou cours de la synchro faux.',
+                'link' => ['to' => '/company?symbol=' . $this->companies[$companyId]['symbol'], 'label' => 'Ouvrir la fiche'],
+                'elements' => array_map(function ($d) { return 'bsm:' . $d[0]['id']; }, $list),
+            ]);
+        }
+    }
+
+    private static function monthName(string $month): string {
+        $names = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+        return $names[(int) substr($month, 5, 2) - 1] . ' ' . substr($month, 0, 4);
+    }
+
+    // --- Facteurs de marché
+
+    private function checkFactors(): void {
+        $rows = $this->rows('SELECT v.factor_id, v.value_date, v.value, f.code, f.name, f.frequency FROM market_factor_values v
+            JOIN market_factors f ON f.id = v.factor_id ORDER BY v.factor_id, v.value_date');
+        $this->checked['facteurs'] = count($rows);
+        $previous = null;
+        foreach ($rows as $row) {
+            $value = (float) $row['value'];
+            $common = [
+                'id' => $row['factor_id'] . ':' . $row['value_date'], 'domain' => 'facteurs', 'date' => $row['value_date'],
+                'target' => ['type' => 'row', 'table' => 'market_factor_values', 'key' => ['factor_id' => (int) $row['factor_id'], 'value_date' => $row['value_date']]],
+                'fields' => [self::field('value', $row['name'], $value)],
+                'link' => ['to' => '/market-factors', 'label' => 'Voir les facteurs'],
+            ];
+            if ($value <= 0) {
+                $this->add($common + ['check' => 'facteur_nul', 'severity' => 'erreur', 'title' => 'Valeur nulle ou négative', 'detail' => "{$row['name']} au {$row['value_date']}."]);
+            } elseif ($previous && $previous['factor_id'] === $row['factor_id'] && $previous['value'] > 0) {
+                // Un cours de matière première peut bouger fort d'un mois sur l'autre, rarement de moitié ; le change, de quelques pour cent.
+                $limit = $row['frequency'] === 'quotidien' ? 1.1 : 1.6;
+                $ratio = $value / (float) $previous['value'];
+                if ($ratio > $limit || $ratio < 1 / $limit) {
+                    $this->add($common + [
+                        'check' => 'facteur_saut', 'severity' => 'alerte', 'title' => 'Saut de valeur invraisemblable',
+                        'detail' => sprintf('%s : %s le %s, puis %s le %s. Unité changée à la source ou valeur mal lue.',
+                            $row['name'], number_format((float) $previous['value'], 2, ',', ' '), $previous['value_date'], number_format($value, 2, ',', ' '), $row['value_date']),
+                    ]);
+                }
+            }
+            $previous = $row;
+        }
+    }
+
+    // --- Annonces et actualités
+
+    private function checkAnnouncements(): void {
+        $total = (int) $this->column('SELECT COUNT(*) FROM issuer_announcements')[0];
+        $news = $this->rows("SELECT COUNT(*) AS n, SUM(content_status = 'echec') AS failed,
+            SUM(NOT EXISTS (SELECT 1 FROM market_news_companies l WHERE l.news_id = n.id)) AS unlinked FROM market_news n")[0];
+        $this->checked['actualites'] = $total + (int) $news['n'];
+        // Un État ou un émetteur d'obligations n'a pas de fiche : seules les annonces d'actionnaires (assemblée, dividende, seuil) comptent.
+        foreach ($this->rows("SELECT company_name_raw, COUNT(*) AS n, MAX(publish_date) AS last_date, MAX(title) AS example,
+                SUM(announcement_type IN ('convocations_ag', 'paiement_dividendes', 'franchissements_seuil', 'projets_resolution')) AS equity FROM issuer_announcements
+                WHERE company_id IS NULL AND company_name_raw IS NOT NULL AND company_name_raw <> '' GROUP BY company_name_raw ORDER BY n DESC") as $row) {
+            $this->add([
+                'check' => 'annonce_non_rattachee', 'id' => md5($row['company_name_raw']), 'domain' => 'actualites', 'severity' => $row['equity'] > 0 ? 'alerte' : 'info', 'date' => $row['last_date'],
+                'title' => 'Annonces rattachées à aucune entreprise',
+                'detail' => "« {$row['company_name_raw']} » : {$row['n']} annonce(s) (convocations, dividendes, notations…) absentes des fiches. Exemple : {$row['example']}. À écarter si l'émetteur n'est pas coté.",
+                'fields' => [self::field('company_id', 'Entreprise', null, null, 'company')], 'target' => ['type' => 'announcements', 'name' => $row['company_name_raw']],
+                'elements' => array_map(function ($i) { return "announcement:$i"; }, $this->column('SELECT id FROM issuer_announcements WHERE company_id IS NULL AND company_name_raw = ?', [$row['company_name_raw']])),
+            ]);
+        }
+        if ($news['failed'] > 0) {
+            $this->add([
+                'check' => 'actualites_illisibles', 'id' => 'contenu', 'domain' => 'actualites', 'severity' => 'info', 'title' => 'Articles non lus',
+                'detail' => "{$news['failed']} article(s) dont le texte n'a pas pu être récupéré : seul le titre est utilisé.",
+            ]);
+        }
+    }
+
+    // --- Mises à jour
+
+    /** Chaque source doit avoir été mise à jour récemment : sinon tout ce qui en dépend est périmé. */
+    private function checkFreshness(): void {
+        $today = date('Y-m-d');
+        $one = function (string $sql) {
+            $value = $this->column($sql)[0] ?? null;
+            return $value ? substr($value, 0, 10) : null;
+        };
+        $lastQuote = $one('SELECT MAX(trading_date) FROM stock_quotes');
+        $lastBulletin = $one('SELECT MAX(publish_date) FROM market_bulletins');
+        $cron = 'Mis à jour par la synchro (cron_sync_brvm.php) à chaque passage : vérifier qu\'elle tourne.';
+        $bulletinStep = 'Importé par la synchro (cron_sync_brvm.php, étape « Bulletin officiel ») après 19 h les jours de bourse : vérifier qu\'elle tourne le soir.';
+        // [id, libellé, dernière date, retard permis en jours ouvrés, ce qui en dépend, comment c'est mis à jour, référence (null = aujourd'hui)]
+        $sources = [
+            ['cours', 'Cours des actions', $lastQuote, 1, 'tous les écrans de cours, alertes, signaux', $cron],
+            ['indices', 'Indices', $one('SELECT MAX(trading_date) FROM index_values'), 1, 'performance du marché, comparaisons', $cron],
+            ['intraday', 'Cours en séance', $one('SELECT MAX(quote_datetime) FROM intraday_quotes'), 1, 'suivi en séance, VWAP', $cron],
+            ['bulletins', 'Bulletins officiels', $lastBulletin, 2, 'PER, rendements, opérations sur titres', 'Repérés sur brvm.org par la synchro toutes les 2 heures : vérifier qu\'elle tourne.'],
+            ['per', 'PER, rendements et cours définitifs', $one('SELECT MAX(trading_date) FROM stock_daily_metrics'), 2, 'classements, filtres de valorisation', $bulletinStep],
+            ['carnet', "Carnet d'ordres", $one('SELECT MAX(snapshot_datetime) FROM order_book_snapshots'), 2, 'liquidité, écarts achat / vente', $bulletinStep . ' Il est lu dans le même bulletin que les PER.'],
+            ['actualites', 'Actualités', $one('SELECT MAX(published_at) FROM market_news'), 5, 'fil d\'actualités, étude des sociétés', 'Relevées par la synchro toutes les 3 heures.'],
+            ['annonces', 'Annonces des émetteurs', $one('SELECT MAX(publish_date) FROM issuer_announcements'), 20, 'convocations, dividendes, notations',
+                'La synchro ne les relève pas : bouton « Découvrir les annonces » de l\'écran Opérations sur titres.'],
+            ['rapports', 'Rapports des sociétés', $one('SELECT MAX(publish_date) FROM company_reports'), 40, 'fondamentaux, comptes', 'Repérés par la synchro, deux sociétés par passage, à tour de rôle.'],
+            ['indicateurs', 'Indicateurs techniques', $one('SELECT MAX(trading_date) FROM technical_indicators'), 0, 'signaux techniques', 'Recalculés par la synchro après chaque relevé des cours.', $lastQuote],
+            ['secteurs', 'Classements par secteur', $one('SELECT MAX(session_date) FROM sector_score_history'), 0, 'leaders par secteur', 'Recalculés par la synchro après chaque relevé des cours.', $lastQuote],
+        ];
+        foreach ($this->rows("SELECT code, name, frequency, last_synced_at, (SELECT MAX(value_date) FROM market_factor_values v WHERE v.factor_id = f.id) AS last_date
+                FROM market_factors f WHERE frequency <> 'decision'") as $factor) {
+            // Les séries mensuelles paraissent avec un à deux mois de décalage.
+            $sources[] = ['facteur_' . $factor['code'], $factor['name'], $factor['last_date'], $factor['frequency'] === 'quotidien' ? 5 : 50, 'facteurs de marché des sociétés exposées',
+                'Relevé une fois par jour par la synchro (Banque mondiale, BCE, BCEAO).', null, $factor['last_synced_at']];
+        }
+        $this->checked['fraicheur'] = count($sources);
+        foreach ($sources as $source) {
+            list($id, $label, $last, $allowed, $uses, $how) = $source;
+            $reference = $source[6] ?? $today;
+            $lag = $last && $reference ? DataReliabilityRules::businessDaysAfter($last, $reference, $this->holidays) : null;
+            if ($last !== null && $lag <= $allowed) {
+                continue;
+            }
+            // Relevé réussi il y a moins de trois jours : c'est la source qui n'a rien publié de plus récent, la synchro n'y peut rien.
+            $synced = $source[7] ?? null;
+            $sourceLate = $synced && DataReliabilityRules::businessDaysAfter(substr($synced, 0, 10), $today, $this->holidays) <= 2;
+            $this->add([
+                'check' => 'fraicheur', 'id' => $id, 'domain' => 'fraicheur', 'severity' => $sourceLate ? 'info' : 'alerte', 'date' => $last,
+                'title' => $sourceLate ? "$label : la source publie en retard" : "$label : pas à jour",
+                'detail' => $last === null ? "Aucune donnée. $how Sert à : $uses."
+                    : (isset($source[6]) ? "Calculé jusqu'au $last, alors que les données d'origine vont jusqu'au $reference. $how Sert à : $uses."
+                        : ($sourceLate ? "Dernière valeur publiée : $last. Relevé fait le " . substr($synced, 0, 10) . " sans valeur plus récente : la source n'a pas encore publié les mois suivants. Sert à : $uses."
+                            : "Dernière donnée le $last, soit $lag jour(s) ouvré(s) de retard (au plus $allowed attendu(s)). $how Sert à : $uses.")),
+                'elements' => ["source:$id"],
+            ]);
+        }
+        foreach ($this->rows("SELECT s.sync_type, s.started_at, s.error_message FROM sync_logs s
+                JOIN (SELECT sync_type, MAX(id) AS id FROM sync_logs GROUP BY sync_type) last ON last.id = s.id WHERE s.sync_status = 'failed'") as $row) {
+            $this->add([
+                'check' => 'synchro_echec', 'id' => $row['sync_type'], 'domain' => 'fraicheur', 'severity' => 'erreur', 'date' => substr($row['started_at'], 0, 10),
+                'title' => "Dernière synchro « {$row['sync_type']} » en échec", 'detail' => mb_substr((string) $row['error_message'], 0, 300) ?: 'Sans message d\'erreur.',
+                'elements' => ['sync:' . $row['sync_type']],
+            ]);
+        }
+    }
+
     // --- Indices
 
     private function checkIndices(): void {
@@ -701,6 +1064,16 @@ class DataReliabilityService {
                     ]);
                     break;
                 }
+            }
+        }
+
+        foreach ($this->rows('SELECT i.id, i.code, SUM(c.weight) AS total, COUNT(*) AS n FROM index_composition c JOIN market_indices i ON i.id = c.index_id
+                WHERE c.active = 1 AND i.active = 1 GROUP BY i.id') as $composition) {
+            if (abs($composition['total'] - 100) > 1) {
+                $this->add([
+                    'check' => 'indice_poids', 'id' => $composition['id'], 'domain' => 'indices', 'severity' => 'alerte', 'title' => 'Poids des valeurs de l\'indice',
+                    'detail' => sprintf('%s : les poids de ses %d valeurs font %s %% au lieu de 100 %%.', $composition['code'], $composition['n'], number_format($composition['total'], 2, ',', ' ')),
+                ]);
             }
         }
 
@@ -857,17 +1230,30 @@ class DataReliabilityService {
             case 'holiday':
                 return [$this->insert('market_holidays', ['holiday_date' => $target['date'], 'reason' => 'Jour de fermeture (écran Fiabilité des données)'], ['holiday_date'])];
             case 'operations':
-                if (!$values) {
-                    return [];
+                return $values ? $this->link('market_bulletin_corporate_actions', 'company_name_raw', $target['name'], $values['company_id'], true) : [];
+            case 'announcements':
+                return $values ? $this->link('issuer_announcements', 'company_name_raw', $target['name'], $values['company_id'], true) : [];
+            case 'split':
+                if (empty($values['ratio']) || $values['ratio'] <= 0) {
+                    throw new InvalidArgumentException('Rapport de division : nombre positif attendu.');
                 }
-                $changes = [];
-                foreach ($this->column('SELECT id FROM market_bulletin_corporate_actions WHERE company_id IS NULL AND company_name_raw = ?', [$target['name']]) as $id) {
-                    $changes[] = $this->update('market_bulletin_corporate_actions', ['id' => (int) $id], ['company_id' => $values['company_id'], 'match_confidence' => 'manuel']);
-                }
-                return $changes;
+                $source = 'Écran Fiabilité des données : saut de cours du bulletin du ' . $target['date'];
+                return [$this->insert('stock_splits', ['company_id' => $target['company_id'], 'effective_date' => $target['date'], 'ratio' => $values['ratio'], 'source' => $source], ['company_id', 'effective_date'])];
+            case 'bulletin_symbol':
+                return $values ? $this->link('bulletin_stock_metrics', 'symbol_raw', $target['symbol'], $values['company_id'], false) : [];
             default:
                 return $values ? [$this->writeRow($target['table'], $target['key'], $values)] : [];
         }
+    }
+
+    /** Rattache à une entreprise toutes les lignes orphelines portant ce nom ou ce symbole. */
+    private function link(string $table, string $column, string $name, int $companyId, bool $withConfidence): array {
+        $changes = [];
+        $values = ['company_id' => $companyId] + ($withConfidence ? ['match_confidence' => 'manuel'] : []);
+        foreach ($this->column("SELECT id FROM `$table` WHERE company_id IS NULL AND `$column` = ?", [$name]) as $id) {
+            $changes[] = $this->update($table, ['id' => (int) $id], $values);
+        }
+        return $changes;
     }
 
     private function writeRow(string $table, array $key, array $values): array {

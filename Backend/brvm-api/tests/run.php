@@ -4,7 +4,7 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit;
 }
-foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService', 'PriceForecast'] as $class) {
+foreach (['BulletinQuotesParser', 'StockSplitService', 'ReturnsCalculator', 'MarketAnalytics', 'BacktestEngine', 'PortfolioPerformance', 'CompositeScoreCalculator', 'TechnicalIndicatorsCalculator', 'DataReliabilityRules', 'MarketFactorAnalytics', 'MarketFactorsScraper', 'MarketNewsScraper', 'CompanyTagRules', 'AiClientInterface', 'ReportFieldBackfillService', 'DocumentHarvestService', 'SectorLeaderService', 'FundamentalRanking', 'SectorLeaderHistory', 'BulletinHistoryImporter', 'InvestorProfileService', 'PriceAlertService', 'PriceForecast', 'PriceSeasonality'] as $class) {
     require_once __DIR__ . "/../class/$class.php";
 }
 
@@ -138,6 +138,17 @@ check('unité : milliards', 1e9, $R::unitFactor(['revenue' => 1197.1, 'total_ass
 check('unité : déjà en francs', 1.0, $R::unitFactor(['revenue' => 3793900000, 'net_income' => -221700000], 14.8e9, 3));
 check('unité : sans capitalisation', null, $R::unitFactor(['revenue' => 1000], null));
 check('unité annoncée', 1e6, $R::declaredUnit('ACTIF (en millions de FCFA)'));
+check('retard : jeudi après mercredi', 1, $R::businessDaysAfter('2026-12-30', '2026-12-31'));
+check('retard : week-end et férié non comptés', 1, $R::businessDaysAfter('2026-12-24', '2026-12-28', ['2026-12-25']));
+check('retard : même jour', 0, $R::businessDaysAfter('2026-12-30', '2026-12-30'));
+check('mois manquants', ['2023-08', '2023-10'], $R::missingMonths(['2023-07', '2023-09', '2023-11', '2023-07']));
+check('poste en milliers parmi des francs', 1000.0, $R::lineUnitFactor(5200, [5.1e6, 4.9e6, 5.3e6]));
+check('poste en francs parmi des milliers', 0.001, $R::lineUnitFactor(5.2e9, [5.1e6, 4.9e6]));
+check('poste au même niveau', null, $R::lineUnitFactor(8e6, [5.1e6, 4.9e6]));
+check('poste : une seule autre année', null, $R::lineUnitFactor(5200, [5.1e6]));
+check('saut impossible le lendemain', true, $R::impossibleJump(24000, 2400, 1));
+check('variation permise sur trois séances', false, $R::impossibleJump(1000, 1180, 3));
+check('écart permis après deux mois', false, $R::impossibleJump(1000, 1800, 40));
 check('unités contradictoires', null, $R::declaredUnit('en millions puis en milliers'));
 $mixed = $R::rescale(['revenue' => 77672808, 'revenue_prior_year' => 69917211, 'total_assets' => 54277216, 'capex' => 1976220163, 'dividend_per_share' => 50], 1e3);
 check('conversion', 77672808000.0, $mixed['revenue']);
@@ -700,6 +711,55 @@ check('prévision : pas mieux que le repère, donc pas « utile »', 'moyenne', 
 check('prévision : fourchette ordonnée', true, $played['current']['low'] < $played['current']['mid'] && $played['current']['mid'] < $played['current']['high']);
 check('prévision : chaque prévision passée porte son résultat', true, count($played['past']) === $played['backtest']['evaluations'] && $played['past'][0]['date'] < $played['past'][1]['date']);
 check('prévision : trop court, rien', null, PriceForecast::evaluate(array_slice($days, 0, 60), array_slice($rising, 0, 60), 7)['current']);
+
+// --- Saisonnalité des cours ------------------------------------------------
+check('saison : fin de mois connue seulement près de la fin', ['2024-01' => 110.0], PriceSeasonality::monthEnds(['2024-01-10', '2024-01-29', '2024-02-12'], [100, 110, 120]));
+$monthly = PriceSeasonality::monthlyReturns(['2024-01' => 100.0, '2024-02' => 110.0, '2024-04' => 90.0]);
+check('saison : variation d\'un mois face au précédent, rien sans le mois d\'avant', [['2024-02'], 10.0], [array_keys($monthly), round($monthly['2024-02'], 6)]);
+check('saison : décembre suivi de janvier', ['2025-01' => -50.0], PriceSeasonality::monthlyReturns(['2024-12' => 100.0, '2025-01' => 50.0]));
+check('saison : médiane paire', 2.5, PriceSeasonality::median([4, 1, 2, 3]));
+check('saison : mois fort, faible, mixte, trop court', ['fort', 'faible', 'mixte', 'insuffisant'], [PriceSeasonality::label([2, 3, -1]), PriceSeasonality::label([-2, -3, 1]), PriceSeasonality::label([2, -3, 1, -1]), PriceSeasonality::label([5, 6])]);
+// Trois années : février monte toujours, septembre baisse toujours, le reste à plat.
+$seasonReturns = [];
+foreach ([2023, 2024, 2025] as $y) {
+    for ($m = 1; $m <= 12; $m++) {
+        $seasonReturns[sprintf('%04d-%02d', $y, $m)] = $m === 2 ? 5.0 : ($m === 9 ? -4.0 : 0.5);
+    }
+}
+$seasonMonths = PriceSeasonality::months($seasonReturns);
+check('saison : février fort, septembre faible', ['fort', 'faible', 'fort'], [$seasonMonths[2]['label'], $seasonMonths[9]['label'], $seasonMonths[5]['label']]);
+check('saison : années comptées avant l\'année testée', 2, PriceSeasonality::months($seasonReturns, 2025)[2]['years']);
+$seasonProfile = PriceSeasonality::profile($seasonMonths);
+// Tendance de fond retirée : creux fin janvier, juste avant la hausse de février ; sommet atteint dès fin février
+// (de mars à août le cours suit sa tendance, sans plus), et rendu en septembre.
+check('saison : année type, creux et sommet', [1, 2, 4.5], [$seasonProfile['buy'], $seasonProfile['sell'], $seasonProfile['gain']]);
+check('saison : année type, le chemin revient à zéro', 0.0, $seasonProfile['path'][12]);
+check('saison : mois tenus, même année', [2, 3, 4, 5, 6, 7, 8], PriceSeasonality::heldMonths(1, 8));
+check('saison : mois tenus, à cheval sur deux années', [11, 12, 1, 2], PriceSeasonality::heldMonths(10, 2));
+check('saison : trop peu de mois, pas d\'année type', null, PriceSeasonality::profile(PriceSeasonality::months(['2024-02' => 1.0, '2025-02' => 2.0])));
+// La même saison en 2026 : elle s'est répétée.
+$repeated = $seasonReturns;
+for ($m = 1; $m <= 12; $m++) {
+    $repeated[sprintf('2026-%02d', $m)] = $m === 2 ? 4.0 : ($m === 9 ? -3.0 : 0.2);
+}
+$seasonTest = PriceSeasonality::test($repeated);
+check('saison : mois forts testés sur l\'année suivante', ['tests' => 11, 'up' => 11], $seasonTest['fort']);
+check('saison : mois faibles testés sur l\'année suivante', ['tests' => 1, 'down' => 1], $seasonTest['faible']);
+// 2025 (jugée sur 2023 et 2024) et 2026 (sur 2023 à 2025).
+check('saison : fenêtre répétée', ['years' => 2, 'repeated' => 2], array_slice(PriceSeasonality::windowTest($repeated), 0, 2));
+$extremes = PriceSeasonality::yearExtremes(
+    array_map(function ($m) {
+        return sprintf('2025-%02d-15', $m);
+    }, range(1, 12)),
+    [100, 90, 95, 120, 130, 125, 110, 105, 100, 98, 97, 99]
+);
+check('saison : plus bas et plus haut d\'une année', ['2025-02-15', '2025-05-15', true], [$extremes[2025]['low_date'], $extremes[2025]['high_date'], $extremes[2025]['low_first']]);
+check('saison : année trop peu couverte ignorée', [], PriceSeasonality::yearExtremes(['2025-01-15', '2025-02-15'], [1, 2]));
+check('conseil : mois fort, acheter ; faible, vendre ; sinon attendre', ['acheter', 'vendre', 'attendre', 'attendre'], array_map(['PriceSeasonality', 'advice'], ['fort', 'faible', 'mixte', 'insuffisant']));
+check('conseil : fin de mois connue, le mois suivant', ['year' => 2027, 'month' => 1], PriceSeasonality::targetMonth('2026-12-30'));
+check('conseil : milieu de mois, le mois en cours', ['year' => 2026, 'month' => 12], PriceSeasonality::targetMonth('2026-12-15'));
+$adviceTest = PriceSeasonality::adviceTest(['2022-01' => 5, '2023-01' => 3, '2024-01' => 2, '2025-01' => -1, '2022-02' => -2, '2023-02' => -1, '2024-02' => -3, '2025-02' => -4]);
+check('conseil rejoué : seules les années d\'avant comptent', [['tests' => 1, 'right' => 0], ['tests' => 1, 'right' => 1], ['tests' => 8, 'right' => 3]], [array_slice($adviceTest['acheter'], 0, 2), array_slice($adviceTest['vendre'], 0, 2), array_slice($adviceTest['tous'], 0, 2)]);
 
 echo $failures ? "$failures échec(s) sur $count\n" : "$count tests réussis\n";
 exit($failures ? 1 : 0);

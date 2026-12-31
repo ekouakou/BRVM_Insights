@@ -2,14 +2,12 @@
 /**
  * Charge les cours et calcule les prévisions de class/PriceForecast.php.
  *
- * Cours : stock_quotes (déjà ajustés des divisions de titres), complétés vers
- * le passé par les clôtures des bulletins officiels (bulletin_stock_metrics),
- * ramenées au même pied en les divisant par les divisions survenues depuis.
- * Lecture seule : rien n'est enregistré.
+ * Cours : class/PriceHistory.php. Lecture seule : rien n'est enregistré.
  *
  * Compatible PHP 7.4.
  */
 require_once __DIR__ . '/PriceForecast.php';
+require_once __DIR__ . '/PriceHistory.php';
 
 class PriceForecastService {
     /** Séances regardées pour juger la liquidité. */
@@ -25,50 +23,6 @@ class PriceForecastService {
 
     public function __construct($crud) {
         $this->pdo = $crud->getPdo();
-    }
-
-    /** @return array<int, array{dates:string[],closes:float[],volumes:array,first_quote:?string}> */
-    private function series(?int $companyId): array {
-        $where = $companyId ? ' AND company_id = ' . (int) $companyId : '';
-        $series = [];
-        $quotes = $this->pdo->query("SELECT company_id, trading_date, close_price, volume FROM stock_quotes WHERE close_price > 0$where ORDER BY company_id, trading_date");
-        foreach ($quotes as $q) {
-            $id = (int) $q['company_id'];
-            if (!isset($series[$id])) {
-                $series[$id] = ['dates' => [], 'closes' => [], 'volumes' => [], 'first_quote' => $q['trading_date']];
-            }
-            $series[$id]['dates'][] = $q['trading_date'];
-            $series[$id]['closes'][] = (float) $q['close_price'];
-            $series[$id]['volumes'][] = (int) $q['volume'];
-        }
-        $splits = [];
-        foreach ($this->pdo->query('SELECT company_id, effective_date, ratio FROM stock_splits') as $s) {
-            $splits[(int) $s['company_id']][] = [$s['effective_date'], (float) $s['ratio']];
-        }
-        $older = [];
-        $rows = $this->pdo->query("SELECT company_id, publish_date, close_price FROM bulletin_stock_metrics WHERE company_id IS NOT NULL AND close_price > 0$where ORDER BY company_id, publish_date");
-        foreach ($rows as $b) {
-            $id = (int) $b['company_id'];
-            if (isset($series[$id]) && $b['publish_date'] >= $series[$id]['first_quote']) {
-                continue;
-            }
-            $close = (float) $b['close_price'];
-            foreach ($splits[$id] ?? [] as $split) {
-                if ($b['publish_date'] < $split[0] && $split[1] > 0) {
-                    $close /= $split[1];
-                }
-            }
-            $older[$id]['dates'][] = $b['publish_date'];
-            $older[$id]['closes'][] = $close;
-        }
-        foreach ($older as $id => $o) {
-            if (!isset($series[$id])) {
-                continue;
-            }
-            $series[$id]['dates'] = array_merge($o['dates'], $series[$id]['dates']);
-            $series[$id]['closes'] = array_merge($o['closes'], $series[$id]['closes']);
-        }
-        return $series;
     }
 
     private function companies(?int $companyId): array {
@@ -149,7 +103,7 @@ class PriceForecastService {
 
     /** Toute la cote, les trois horizons. */
     public function overview(): array {
-        $series = $this->series(null);
+        $series = (new PriceHistory($this->pdo))->series(null);
         $rows = [];
         $lastDate = null;
         foreach ($this->companies(null) as $company) {
@@ -168,7 +122,7 @@ class PriceForecastService {
         if (!$companies) {
             throw new Exception('Société introuvable');
         }
-        $series = $this->series($companyId);
+        $series = (new PriceHistory($this->pdo))->series($companyId);
         $serie = $series[$companyId] ?? null;
         $row = $this->row($companies[0], $serie, true);
         $chart = [];

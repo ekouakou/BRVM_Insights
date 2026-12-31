@@ -10,6 +10,7 @@ import { CompanyShareholders } from '../../CompanyShareholders'
 import { CompanyBusinessRelationships } from '../../CompanyBusinessRelationships'
 import { CompanySubsidiaries } from '../../CompanySubsidiaries'
 import { CompanyMarketPosition } from '../../CompanyMarketPosition'
+import { CompanyPriceSeasonality } from '../CompanyPriceSeasonality'
 import { useCompanyStudy } from '../hooks/useCompanyStudy'
 import { StudyAutoCard } from '../StudyAutoCard'
 import { StudyGuidePanel } from '../StudyGuidePanel'
@@ -73,6 +74,7 @@ export function StudyTab({ companyId, selectedCompany }: Pick<TabProps, 'company
       </Part>
 
       <Part id="etude-saisons">
+        <CompanyPriceSeasonality companyId={companyId} />
         {selectedCompany.is_seasonal && selectedCompany.is_seasonal !== 'non' && <CompanySeasonalityCalendar companyId={companyId} />}
         <CompanySeasonalComparison companyId={companyId} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

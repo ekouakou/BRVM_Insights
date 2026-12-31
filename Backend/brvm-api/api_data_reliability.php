@@ -43,6 +43,16 @@ try {
             $service->restore((string) ($input['key'] ?? ''));
             $data = null;
             break;
+        case 'rebuild_indicators':
+            // Recalcule les indicateurs techniques d'une valeur à partir de ses cours (aucune saisie : rien à journaliser).
+            ignore_user_abort(true);
+            set_time_limit(120);
+            $companyId = (int) ($input['company_id'] ?? 0);
+            if ($companyId <= 0) {
+                throw new InvalidArgumentException('Entreprise manquante.');
+            }
+            $data = ['rows' => (new TechnicalIndicatorsCalculator(new DynamiqueCrud()))->rebuildCompany($companyId)];
+            break;
         case 'corrections':
             $data = $service->corrections();
             break;

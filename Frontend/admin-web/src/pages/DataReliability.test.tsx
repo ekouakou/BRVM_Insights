@@ -155,3 +155,30 @@ it("ouvre chaque document cité par l'alerte", async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le n° 36' }))
   expect(openPdf).toHaveBeenLastCalledWith('api_reports.php?action=download&id=36', null)
 })
+
+it('division non enregistrée : la famille Historique filtre, et le rapport proposé est envoyé', async () => {
+  const SPLIT = issue({
+    key: 'bulletin_saut:5', fingerprint: 'fs', check: 'bulletin_saut', domain: 'historique', title: 'Division d’actions non enregistrée ?', symbol: 'SLBC',
+    fields: [{ name: 'ratio', label: 'Rapport de division', type: 'number', current: null, suggested: 9.31 }],
+  })
+  vi.mocked(callApi).mockImplementation(async (_endpoint, action) =>
+    (action === 'scan'
+      ? {
+          domains: [
+            { id: 'fraicheur', label: 'Mises à jour', checked: 24, faulty: 4, reliable_percent: 83.3 },
+            { id: 'historique', label: 'Historique des bulletins', checked: 100, faulty: 1, reliable_percent: 99 },
+          ],
+          issues: [SPLIT, issue({ key: 'fraicheur:carnet', domain: 'fraicheur', title: "Carnet d'ordres : pas à jour", symbol: null })],
+        }
+      : action === 'apply'
+        ? { applied: 1, errors: [] }
+        : []) as never,
+  )
+  show('/?domaine=historique')
+  fireEvent.click(await screen.findByRole('button', { name: /Division d’actions non enregistrée/ }))
+  expect(screen.queryByText("Carnet d'ordres : pas à jour")).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Corriger' }))
+  fireEvent.change(screen.getByLabelText(/Rapport de division/), { target: { value: '10' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la correction' }))
+  await waitFor(() => expect(params('apply')[0]).toMatchObject({ items: [{ key: 'bulletin_saut:5', values: { ratio: 10 } }] }))
+})

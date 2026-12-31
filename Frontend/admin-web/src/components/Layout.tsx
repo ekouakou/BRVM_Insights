@@ -117,6 +117,7 @@ const NAV_SECTIONS: { section: string; items: { to: string; label: string; icon:
       { to: '/market-insights', label: 'Analyses BRVM', icon: 'search' },
       { to: '/market-factors', label: 'Facteurs de marché', icon: 'globe' },
       { to: '/forecasts', label: 'Prévisions de cours', icon: 'line' },
+      { to: '/price-seasonality', label: 'Saisonnalité des cours', icon: 'history' },
       { to: '/backtest', label: 'Backtest marché', icon: 'history' },
     ],
   },

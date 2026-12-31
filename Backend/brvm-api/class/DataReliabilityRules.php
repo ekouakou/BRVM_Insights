@@ -206,4 +206,70 @@ class DataReliabilityRules {
         $confirmed = $lastClose > 0 && abs(($close / $lastClose - 1) * 100 - $variation) <= 0.1;
         return ['previous_close' => $confirmed ? $lastClose : null];
     }
+
+    /** Jours ouvrés (ni week-end ni férié) après $from, jusqu'à $to compris : le retard d'une donnée. */
+    public static function businessDaysAfter(string $from, string $to, array $holidays = []): int {
+        $holidays = array_flip($holidays);
+        $count = 0;
+        for ($day = strtotime($from . ' 12:00 +1 day'); $day <= strtotime($to . ' 12:00'); $day += 86400) {
+            if (date('N', $day) <= 5 && !isset($holidays[date('Y-m-d', $day)])) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /** Mois (« AAAA-MM ») absents entre le premier et le dernier de la liste. */
+    public static function missingMonths(array $months): array {
+        if (!$months) {
+            return [];
+        }
+        $known = array_flip($months);
+        $missing = [];
+        for ($month = min($months); $month < max($months); $month = date('Y-m', strtotime("$month-01 +1 month"))) {
+            if (!isset($known[$month])) {
+                $missing[] = $month;
+            }
+        }
+        return $missing;
+    }
+
+    /**
+     * Montant d'un poste comptable mille ou un million de fois plus grand ou plus
+     * petit que ceux des autres années : le multiplicateur qui le ramène à leur
+     * niveau (0,001, 1 000…), sinon null. Il faut deux autres années au moins.
+     */
+    public static function lineUnitFactor(float $value, array $others): ?float {
+        $others = array_values(array_filter(array_map('abs', $others), function ($v) { return $v > 0; }));
+        if ($value == 0 || count($others) < 2) {
+            return null;
+        }
+        sort($others);
+        $middle = intdiv(count($others), 2);
+        $median = count($others) % 2 ? $others[$middle] : ($others[$middle - 1] + $others[$middle]) / 2;
+        $ratio = abs($value) / $median;
+        foreach ([1e3, 1e6, 1e9] as $factor) {
+            if ($ratio > $factor / 4 && $ratio < $factor * 4) {
+                return 1 / $factor;
+            }
+            if ($ratio < 4 / $factor && $ratio > 1 / ($factor * 4)) {
+                return $factor;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Saut de cours impossible entre deux séances proches : la BRVM limite la
+     * variation à 7,5 % par séance. Au-delà de ce que permettent les jours
+     * ouvrés écoulés (avec une marge), le cours est mal lu ou une division
+     * d'actions n'est pas enregistrée.
+     */
+    public static function impossibleJump(float $before, float $after, int $sessions): bool {
+        if ($before <= 0 || $after <= 0) {
+            return false;
+        }
+        $limit = max(1.5, pow(1.075, max(1, $sessions)) * 1.2);
+        return $after / $before > $limit || $before / $after > $limit;
+    }
 }

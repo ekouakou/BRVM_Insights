@@ -72,7 +72,8 @@ export function DataReliability() {
         <div>
           <h2 className="text-xl font-semibold">Fiabilité des données</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Contrôle des rapports, documents, cours, entreprises, dividendes et indices, avec correction et annulation.
+            Contrôle de toutes les données de l’application : mises à jour, rapports, comptes, documents, cours, calculs, bulletins, entreprises, dividendes,
+            indices, facteurs de marché et annonces, avec correction et annulation.
           </p>
         </div>
         <Button variant="secondary" disabled={scan.isFetching} onClick={() => void scan.refetch()}>
@@ -116,6 +117,12 @@ export function DataReliability() {
             <p>
               Corriger un rapport crée une version « manuel » utilisée par toute l'application, sans modifier l'analyse de l'IA. Toute correction
               s'annule depuis le journal. Une alerte écartée réapparaît si la donnée change.
+            </p>
+            <p>
+              <strong>Mises à jour</strong> : chaque source (cours, bulletins, carnet d’ordres, annonces, facteurs…) doit être récente ; une source en
+              retard rend périmé tout ce qui en dépend. <strong>Calculs dérivés</strong> : indicateurs techniques et PER calculés pour chaque séance.
+              <strong> Historique des bulletins</strong> : les cours d’avant 2025 qui nourrissent la saisonnalité et les prévisions ; un saut impossible y
+              signale souvent une division d’actions à enregistrer.
             </p>
           </InfoPanel>
 
