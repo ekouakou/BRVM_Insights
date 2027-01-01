@@ -37,7 +37,7 @@ import { errorMessage, reportActionError } from '../lib/toast'
 import { Button, Card, ErrorState, InfoPanel, Input, LoadingState, Modal } from './ui'
 import { HighlightList } from './HighlightList'
 import { ReportContent } from './ReportContent'
-import { EditIcon, IconButton, TrashIcon } from './icons'
+import { CloseIcon, EditIcon, IconButton, TrashIcon } from './icons'
 
 /**
  * Vue « Comparaison N / N-1 » de l'onglet Fondamentaux : chaque ligne
@@ -62,6 +62,56 @@ interface ReportLinks {
   open: (id: number) => void
 }
 
+const QUARTER_LABELS: Record<string, string> = {
+  '03-31': 'T1',
+  '06-30': 'S1',
+  '09-30': 'T3',
+  '12-31': 'Annuel',
+}
+
+/** Sélectionne la période la plus récente dont la clôture précède ou égale la date du jour (MM-DD). */
+function defaultMonthDayForToday(groups: { monthDay: string }[]): string | null {
+  if (groups.length === 0) return null
+  const now = new Date()
+  const todayMmDd = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const pastOrToday = groups.filter((g) => g.monthDay <= todayMmDd)
+  if (pastOrToday.length > 0) return pastOrToday[pastOrToday.length - 1].monthDay
+  // En début d'année (avant le 31 mars), on revient à la dernière clôture disponible (souvent 31 décembre).
+  return groups[groups.length - 1].monthDay
+}
+
+const HIDDEN_CHARTS_KEY = 'brvm_hidden_account_charts'
+const DEFAULT_VISIBLE_CHARTS = 3
+
+/** Par défaut, ne garde que les 3 graphiques les plus importants d'une section. */
+function defaultHiddenForSection(charted: AccountLine[]): string[] {
+  if (charted.length <= DEFAULT_VISIBLE_CHARTS) return []
+  const ranked = [...charted].sort((a, b) => Number(isImportant(b)) - Number(isImportant(a)))
+  const keep = new Set(ranked.slice(0, DEFAULT_VISIBLE_CHARTS).map((line) => line.label))
+  return charted.filter((line) => !keep.has(line.label)).map((line) => line.label)
+}
+
+function readHiddenCharts(companyId: number): string[] | null {
+  try {
+    const raw = window.localStorage.getItem(`${HIDDEN_CHARTS_KEY}:${companyId}`)
+    if (raw === null) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : null
+  } catch {
+    return null
+  }
+}
+
+function writeHiddenCharts(companyId: number, labels: string[] | null) {
+  try {
+    const key = `${HIDDEN_CHARTS_KEY}:${companyId}`
+    if (labels === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, JSON.stringify(labels))
+  } catch {
+    // Stockage local indisponible (navigation privée, quota) : le masquage reste actif pour la session.
+  }
+}
+
 function LineChart({
   line,
   monthDay,
@@ -69,6 +119,7 @@ function LineChart({
   unit,
   reports,
   onSave,
+  onHide,
 }: {
   line: AccountLine
   monthDay: string
@@ -76,6 +127,7 @@ function LineChart({
   unit: number
   reports: ReportLinks
   onSave: SaveValues
+  onHide?: () => void
 }) {
   /** Date dont la case est ouverte en premier ; null : le graphique est affiché. */
   const [editing, setEditing] = useState<string | null>(null)
@@ -91,11 +143,18 @@ function LineChart({
         <p className="min-w-0 truncate text-sm font-medium" title={line.label}>
           {line.label}
         </p>
-        {editing === null && last && !isComputed(line) && (
-          <IconButton title={`Modifier les valeurs : ${line.label}`} onClick={() => setEditing(`${last.year}-${monthDay}`)}>
-            <EditIcon />
-          </IconButton>
-        )}
+        <div className="flex shrink-0 items-center gap-0.5">
+          {editing === null && last && !isComputed(line) && (
+            <IconButton title={`Modifier les valeurs : ${line.label}`} onClick={() => setEditing(`${last.year}-${monthDay}`)}>
+              <EditIcon />
+            </IconButton>
+          )}
+          {editing === null && onHide && (
+            <IconButton title={`Masquer le graphique : ${line.label}`} onClick={onHide}>
+              <CloseIcon />
+            </IconButton>
+          )}
+        </div>
       </div>
       <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
         {last ? (
@@ -824,7 +883,11 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
     queryFn: () => callApi<AccountHistory>(ACCOUNT_LINES_ENDPOINT, 'history', { company_id: companyId }),
   })
   const history = useMemo(() => withRatios(safeHistory(query.data)), [query.data])
-  const groups = useMemo(() => periodGroups(history.periods), [history.periods])
+  const groups = useMemo(
+    () => [...periodGroups(history.periods)].sort((a, b) => a.monthDay.localeCompare(b.monthDay)),
+    [history.periods],
+  )
+  const todayMonthDay = useMemo(() => defaultMonthDayForToday(groups), [groups])
 
   const [monthDay, setMonthDay] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -836,6 +899,13 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
   const [tableUnit, setTableUnit] = useState(1_000_000)
   const [message, setMessage] = useState<string | null>(null)
   const [openReportId, setOpenReportId] = useState<number | null>(null)
+  const [showPeriodReports, setShowPeriodReports] = useState(false)
+  const [hiddenCharts, setHiddenCharts] = useState<string[] | null>(() => readHiddenCharts(companyId))
+
+  const updateHiddenCharts = (next: string[]) => {
+    setHiddenCharts(next)
+    writeHiddenCharts(companyId, next)
+  }
 
   // Changer de société remet l'écran à zéro : la période choisie n'existe pas forcément chez l'autre.
   useEffect(() => {
@@ -843,12 +913,13 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
     setEntryOpen(false)
     setEditingId(null)
     setMessage(null)
+    setHiddenCharts(readHiddenCharts(companyId))
     setSearch('')
     setImportantOnly(null)
     setNorm(null)
   }, [companyId])
 
-  const group = groups.find((g) => g.monthDay === monthDay) ?? groups[0]
+  const group = groups.find((g) => g.monthDay === monthDay) ?? groups.find((g) => g.monthDay === todayMonthDay) ?? groups[0]
   const refresh = () => queryClient.invalidateQueries({ queryKey: historyKey(companyId) })
 
   // Une par une, les valeurs avant les effacements : une ligne reprise est créée par la première, et disparaît avec sa dernière valeur.
@@ -890,6 +961,18 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
   const interims = group?.monthDay === '12-31' ? history.periods.filter((end) => end > lastYearEnd && visible.some((line) => line.values.some((v) => v.period_end_date === end))).sort() : []
   const highlights = group ? highlightsOf(history, group.monthDay) : null
   const sections = ACCOUNT_SECTIONS.map((section) => ({ ...section, lines: visible.filter((line) => line.section === section.id) })).filter((s) => s.lines.length > 0)
+  const defaultHiddenLabels = group
+    ? sections.flatMap((section) => defaultHiddenForSection(section.lines.filter((line) => yearSeries(line, group.monthDay).length > 0)))
+    : []
+  const effectiveHidden = hiddenCharts ?? defaultHiddenLabels
+  const hideChart = (label: string) => {
+    if (!effectiveHidden.includes(label)) updateHiddenCharts([...effectiveHidden, label])
+  }
+  const showChart = (label: string) => updateHiddenCharts(effectiveHidden.filter((item) => item !== label))
+  const showCharts = (labels: string[]) => {
+    const toRestore = new Set(labels)
+    updateHiddenCharts(effectiveHidden.filter((item) => !toRestore.has(item)))
+  }
 
   if (query.isLoading) return <LoadingState label="Chargement des comptes…" />
   if (query.isError) return <ErrorState message={errorMessage(query.error)} />
@@ -942,21 +1025,51 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
         )
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Période comparée">
-              {groups.map((g) => (
-                <button
-                  key={g.monthDay}
-                  type="button"
-                  aria-pressed={g.monthDay === group.monthDay}
-                  onClick={() => setMonthDay(g.monthDay)}
-                  className={pillClass(g.monthDay === group.monthDay)}
-                >
-                  {g.label} · {g.years.length > 1 ? `${g.years[0]} à ${g.years[g.years.length - 1]}` : g.years[0]}
-                </button>
-              ))}
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="min-w-0 flex-1 overflow-x-auto pb-1" role="group" aria-label="Période comparée">
+              <div className="relative flex min-w-[22rem] items-start justify-between gap-2 pt-1">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-6 right-6 top-[0.9rem] h-0.5 bg-gray-200 dark:bg-gray-800"
+                />
+                {groups.map((g) => {
+                  const active = g.monthDay === group.monthDay
+                  const isToday = g.monthDay === todayMonthDay
+                  const yearsText = g.years.length > 1 ? `${g.years[0]}–${g.years[g.years.length - 1]}` : String(g.years[0])
+                  const shortTag = QUARTER_LABELS[g.monthDay]
+                  return (
+                    <button
+                      key={g.monthDay}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMonthDay(g.monthDay)}
+                      title={`${g.label} · ${yearsText}${isToday ? ' (période correspondant à la date actuelle)' : ''}`}
+                      className="group relative z-10 flex flex-1 flex-col items-center gap-1 rounded px-2 py-0.5 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    >
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-[10px] font-bold transition-all ${
+                          active
+                            ? 'border-primary bg-primary text-on-primary shadow-sm ring-4 ring-primary/15'
+                            : isToday
+                              ? 'border-primary/60 bg-surface text-ink group-hover:border-primary'
+                              : 'border-gray-300 bg-surface text-gray-500 group-hover:border-gray-500 dark:border-gray-700 dark:text-gray-400'
+                        }`}
+                      >
+                        {shortTag === 'Annuel' ? 'AN' : shortTag ?? '•'}
+                      </span>
+                      <span className={`whitespace-nowrap text-xs ${active ? 'font-semibold text-ink' : 'font-medium text-gray-600 group-hover:text-ink dark:text-gray-400'}`}>
+                        {g.label}
+                      </span>
+                      <span className="whitespace-nowrap text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+                        {yearsText}
+                        {isToday && <span className="ml-1 text-primary dark:text-signal-bright">• actuel</span>}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-            <div className="ml-auto w-56">
+            <div className="w-full sm:w-56">
               <Input type="search" placeholder="Chercher une ligne…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Chercher une ligne" />
             </div>
           </div>
@@ -994,12 +1107,63 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
           {sections.map((section) => {
             const charted = section.lines.filter((line) => yearSeries(line, group.monthDay).length > 0)
             if (charted.length === 0) return null
+            const hiddenSet = new Set(effectiveHidden)
+            const visibleCharted = charted.filter((line) => !hiddenSet.has(line.label))
+            const hiddenCharted = charted.filter((line) => hiddenSet.has(line.label))
             return (
               <section key={section.id}>
-                <h3 className="mb-2 text-sm font-semibold">{section.label}</h3>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{section.label}</h3>
+                  {hiddenCharted.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="text-gray-500 dark:text-gray-400">
+                        {hiddenCharted.length} masqué{hiddenCharted.length > 1 ? 's' : ''} :
+                      </span>
+                      {hiddenCharted.map((line) => (
+                        <button
+                          key={line.label}
+                          type="button"
+                          onClick={() => showChart(line.label)}
+                          title={`Réafficher le graphique : ${line.label}`}
+                          className="rounded-full border border-gray-300 bg-white px-2 py-0.5 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                        >
+                          + {line.label}
+                        </button>
+                      ))}
+                      {hiddenCharted.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => showCharts(hiddenCharted.map((line) => line.label))}
+                          className="rounded border border-gray-300 px-2 py-0.5 font-medium text-ink hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800"
+                        >
+                          Afficher les {hiddenCharted.length} autres
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    charted.length > DEFAULT_VISIBLE_CHARTS && (
+                      <button
+                        type="button"
+                        onClick={() => updateHiddenCharts([...effectiveHidden, ...defaultHiddenForSection(charted)])}
+                        className="text-xs font-medium text-gray-600 underline underline-offset-2 hover:text-ink dark:text-gray-400"
+                      >
+                        Réduire aux {DEFAULT_VISIBLE_CHARTS} principaux
+                      </button>
+                    )
+                  )}
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {charted.map((line) => (
-                    <LineChart key={`${line.label}-${group.monthDay}`} line={line} monthDay={group.monthDay} years={group.years} unit={tableUnit} reports={reports} onSave={saveValues} />
+                  {visibleCharted.map((line) => (
+                    <LineChart
+                      key={`${line.label}-${group.monthDay}`}
+                      line={line}
+                      monthDay={group.monthDay}
+                      years={group.years}
+                      unit={tableUnit}
+                      reports={reports}
+                      onSave={saveValues}
+                      onHide={() => hideChart(line.label)}
+                    />
                   ))}
                   <NewLineCard
                     key={`${companyId}-${group.monthDay}`}
@@ -1032,37 +1196,62 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
                 {interims.length > 0 && ' À droite du trait : les périodes parues depuis, cumulées depuis le 1er janvier et comparées à la même période un an plus tôt.'}
               </span>
             </div>
-            <div className="overflow-x-auto">
-              <table aria-label={`Tableau ${group.label.toLowerCase()}`} className="w-full text-sm">
+            <p className="mb-1.5 text-[11px] text-gray-500 dark:text-gray-400 sm:hidden">
+              Faites défiler le tableau horizontalement pour voir toutes les années →
+            </p>
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <table aria-label={`Tableau ${group.label.toLowerCase()}`} className="w-full border-collapse text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-gray-200 text-left text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
-                    <th className="px-2 py-1.5 font-medium">Ligne</th>
+                  <tr className="border-b border-gray-300 text-left text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                    <th className="sticky left-0 z-10 min-w-[10.5rem] bg-surface px-2 py-2 font-medium shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] sm:min-w-[13rem]">Ligne</th>
                     {shownYears.map((year) => (
-                      <th key={year} className="px-2 py-1.5 text-right font-medium">
+                      <th key={year} className="min-w-[6.5rem] whitespace-nowrap px-2 py-2 text-right font-medium">
                         {year}
                       </th>
                     ))}
-                    <th className="px-2 py-1.5 text-right font-medium">Évolution{interims.length > 0 && ` ${lastYearEnd.slice(0, 4)}`}</th>
+                    <th className="min-w-[6rem] whitespace-nowrap px-2 py-2 text-right font-medium">Évolution{interims.length > 0 && ` ${lastYearEnd.slice(0, 4)}`}</th>
                     {interims.map((end, i) => (
-                      <th key={end} title="Chiffres cumulés depuis le 1er janvier ; l’évolution compare avec la même période un an plus tôt" className={`px-2 py-1.5 text-right font-medium ${i === 0 ? INTERIM_EDGE : ''}`}>
+                      <th key={end} title="Chiffres cumulés depuis le 1er janvier ; l’évolution compare avec la même période un an plus tôt" className={`min-w-[7rem] whitespace-nowrap px-2 py-2 text-right font-medium ${i === 0 ? INTERIM_EDGE : ''}`}>
                         {periodLabel(end.slice(5)).replace(/^À fin/, 'Fin')} {end.slice(0, 4)}
                       </th>
                     ))}
                     <th />
                   </tr>
-                  <tr className="border-b border-gray-200 text-xs text-gray-600 dark:border-gray-800 dark:text-gray-400">
-                    <th scope="row" className="px-2 py-1.5 text-left align-top font-medium">
-                      Rapport d’où viennent les chiffres
+                  <tr className="border-b border-gray-300 text-xs text-gray-600 dark:border-gray-700 dark:text-gray-400">
+                    <th scope="row" className="sticky left-0 z-10 bg-surface px-2 py-2 text-left align-top font-medium shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Rapport d’où viennent les chiffres</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowPeriodReports((v) => !v)}
+                          aria-expanded={showPeriodReports}
+                          className="shrink-0 rounded border border-gray-300 px-1.5 py-0.5 text-[11px] font-normal text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                        >
+                          {showPeriodReports ? 'Masquer' : 'Afficher'}
+                        </button>
+                      </div>
                     </th>
                     {shownYears.map((year) => (
-                      <td key={year} className="px-2 py-1.5 align-top">
-                        <PeriodReportList reports={periodReports({ ...history, lines: visible }, `${year}-${group.monthDay}`)} year={year} onOpen={setOpenReportId} />
+                      <td key={year} className={`${showPeriodReports ? 'min-w-[8rem]' : 'min-w-[6.5rem]'} px-2 py-2 align-top`}>
+                        <PeriodReportList
+                          reports={periodReports({ ...history, lines: visible }, `${year}-${group.monthDay}`)}
+                          year={year}
+                          expanded={showPeriodReports}
+                          onExpand={() => setShowPeriodReports(true)}
+                          onOpen={setOpenReportId}
+                        />
                       </td>
                     ))}
                     <td />
                     {interims.map((end, i) => (
-                      <td key={end} className={`px-2 py-1.5 align-top ${i === 0 ? INTERIM_EDGE : ''}`}>
-                        <PeriodReportList reports={periodReports({ ...history, lines: visible }, end)} year={Number(end.slice(0, 4))} onOpen={setOpenReportId} />
+                      <td key={end} className={`${showPeriodReports ? 'min-w-[8rem]' : 'min-w-[7rem]'} px-2 py-2 align-top ${i === 0 ? INTERIM_EDGE : ''}`}>
+                        <PeriodReportList
+                          reports={periodReports({ ...history, lines: visible }, end)}
+                          year={Number(end.slice(0, 4))}
+                          expanded={showPeriodReports}
+                          onExpand={() => setShowPeriodReports(true)}
+                          onOpen={setOpenReportId}
+                        />
                       </td>
                     ))}
                     <td />
@@ -1109,9 +1298,35 @@ export function CompanyAccountLines({ companyId }: { companyId: number }) {
   )
 }
 
-/** Sous l'année : le ou les rapports qui donnent ses chiffres, à ouvrir d'un clic. */
-function PeriodReportList({ reports, year, onOpen }: { reports: PeriodReport[]; year: number; onOpen: (id: number) => void }) {
-  if (reports.length === 0) return <p className="text-right">Aucun rapport</p>
+/** Sous l'année : le ou les rapports qui donnent ses chiffres, à ouvrir d'un clic (repliable pour garder le tableau compact). */
+function PeriodReportList({
+  reports,
+  year,
+  expanded,
+  onExpand,
+  onOpen,
+}: {
+  reports: PeriodReport[]
+  year: number
+  expanded: boolean
+  onExpand: () => void
+  onOpen: (id: number) => void
+}) {
+  if (reports.length === 0) return <p className="text-right text-gray-400 dark:text-gray-500">{expanded ? 'Aucun rapport' : '—'}</p>
+  if (!expanded) {
+    return (
+      <div className="text-right">
+        <button
+          type="button"
+          onClick={onExpand}
+          title={reports.map((r) => r.report.title).join(' · ')}
+          className="text-xs font-medium text-ink underline underline-offset-2"
+        >
+          {reports.length} rapport{reports.length > 1 ? 's' : ''}
+        </button>
+      </div>
+    )
+  }
   return (
     <ul className="ml-auto flex max-w-56 flex-col gap-1.5 text-right">
       {reports.map(({ report, comparative }) => (
@@ -1162,8 +1377,8 @@ function SectionRows({
 }) {
   return (
     <>
-      <tr>
-        <th colSpan={99} scope="colgroup" className="px-2 pb-1 pt-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <tr className="border-b border-gray-300 dark:border-gray-700">
+        <th colSpan={99} scope="colgroup" className="px-2 pb-1.5 pt-4 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           {label}
         </th>
       </tr>
@@ -1177,8 +1392,8 @@ function SectionRows({
         return editingId === line.id ? (
           <LineEditor key={line.id} line={line} onClose={() => onEdit(null)} onSaved={onLineSaved} />
         ) : (
-          <tr key={line.id} className={`border-b border-gray-100 dark:border-gray-900 ${important ? 'bg-signal/10 font-semibold' : ''}`}>
-            <th scope="row" className={`px-2 py-1 text-left ${important ? 'font-semibold' : 'font-normal'}`} title={isComputed(line) ? `Calculé : ${formulaOf(line)}` : undefined}>
+          <tr key={line.id} className={`border-b border-gray-200 transition-colors hover:bg-gray-50/70 dark:border-gray-800 dark:hover:bg-gray-900/40 ${important ? 'bg-signal/10 font-semibold' : ''}`}>
+            <th scope="row" className={`sticky left-0 z-10 min-w-[10.5rem] bg-surface px-2 py-2 text-left shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] sm:min-w-[13rem] ${important ? 'font-semibold' : 'font-normal'}`} title={isComputed(line) ? `Calculé : ${formulaOf(line)}` : undefined}>
               {line.label}
               {warning !== '' && (
                 <span role="img" aria-label={`À surveiller : ${warning}`} title={warning} className="ml-1.5 inline-block w-4 rounded-full border border-current text-center text-xs leading-4 text-red-700 dark:text-red-400">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { fmt } from '../../lib/format'
+import { fmt, fmtCompact } from '../../lib/format'
 import { keyFigureRank, useCompanyKeyFigures } from '../../lib/useCompanyKeyFigures'
 import { CompanyTags } from '../CompanyTags'
 import { QueryState } from '../QueryState'
@@ -24,6 +24,7 @@ export function CompanyBanner({
   // Mêmes chiffres que la carte de la société dans le carrousel : PER et rendement net officiels du bulletin BRVM.
   const keyFigures = useCompanyKeyFigures()
   const official = keyFigures.get(selectedCompany.company_id)
+  const capRank = keyFigureRank(keyFigures, selectedCompany.company_id, (f) => f.market_cap)
   const perRank = keyFigureRank(keyFigures, selectedCompany.company_id, (f) => f.per, false)
   const yieldRank = keyFigureRank(keyFigures, selectedCompany.company_id, (f) => f.yield_percent)
   const officialDate = official?.valuation_date ? ` du ${frDate(official.valuation_date)}` : ''
@@ -54,10 +55,22 @@ export function CompanyBanner({
           <CompanyTags companyId={selectedCompany.company_id} symbol={selectedCompany.symbol} />
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-4">
-          {/* PER et rendement : chiffres officiels du bulletin BRVM, identiques à ceux
-              du carrousel. À défaut de rendement officiel, on retombe sur le dernier
-              dividende connu ÷ dernier cours, en le disant. Le détail des versements
-              vit dans Opérations sur titres, onglet « dividendes ». */}
+          {/* Capitalisation boursière (valorisation), PER et rendement : chiffres
+              officiels du bulletin BRVM, identiques à ceux du carrousel. À défaut
+              de rendement officiel, on retombe sur le dernier dividende connu ÷
+              dernier cours, en le disant. Le détail des versements vit dans
+              Opérations sur titres, onglet « dividendes ». */}
+          {official && official.market_cap !== null && (
+            <BannerStat
+              label="Capitalisation"
+              value={fmtCompact(official.market_cap)}
+              rank={capRank?.rank}
+              total={capRank?.total}
+              tone="neutral"
+              title={`Capitalisation boursière (valorisation de l'entreprise) au dernier cours : ${fmt(official.market_cap, 0)} FCFA (cours × nombre d'actions). Rang 1 = la plus grosse capitalisation du marché.`}
+              onClick={() => setActiveTab('fondamentaux')}
+            />
+          )}
           {official && official.per !== null && (
             <BannerStat
               label="PER"
@@ -212,15 +225,26 @@ export function CompanyBanner({
                     : '—'}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowSignalHelp(true)}
-                title={`${signalQuery.data.label} — signal technique calculé à partir des cours passés. Cliquer pour comprendre ce que ça veut dire.`}
-                className={`rounded-full px-3 py-1 text-sm font-semibold ${signalBadgeClass(signalQuery.data.score)}`}
-              >
-                {signalQuery.data.label}
-                <span className="ml-1.5 opacity-70" aria-hidden="true">?</span>
-              </button>
+              <div className="flex flex-col items-end gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSignalHelp(true)}
+                  title={`${signalQuery.data.label}${signalQuery.data.signal_date ? ` au ${frDate(signalQuery.data.signal_date)}` : ''}${signalQuery.data.label_start ? ` (au début de la période : ${signalQuery.data.label_start})` : ''} — signal technique calculé à partir des cours passés. Cliquer pour comprendre ce que ça veut dire.`}
+                  className={`rounded-full px-3 py-1 text-sm font-semibold ${signalBadgeClass(signalQuery.data.score)}`}
+                >
+                  {signalQuery.data.label}
+                  <span className="ml-1.5 opacity-70" aria-hidden="true">?</span>
+                </button>
+                {(signalQuery.data.label_start || signalQuery.data.signal_date) && (
+                  <span className="text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+                    {signalQuery.data.label_start
+                      ? `${signalQuery.data.label_start} → ${signalQuery.data.label}`
+                      : signalQuery.data.signal_date
+                        ? `au ${frDate(signalQuery.data.signal_date)}`
+                        : null}
+                  </span>
+                )}
+              </div>
             </>
           )}
         </div>

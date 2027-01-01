@@ -26,6 +26,22 @@ export function SignalExplanation({ signal }: { signal: CompanySignal }) {
         {signal.score !== null && (
           <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">score {signal.score} sur une échelle de −2 à +2</span>
         )}
+        {signal.signal_date && (
+          <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            Calculé à la séance du <strong className="tabular-nums">{signal.signal_date.split('-').reverse().join('/')}</strong>
+            {signal.label_start && signal.signal_date_start && (
+              <>
+                {' '}· au début de la période ({signal.signal_date_start.split('-').reverse().join('/')}) :{' '}
+                <strong>{signal.label_start}</strong>
+                {signal.score_change !== null && signal.score_change !== undefined && (
+                  <span className="ml-1 tabular-nums">
+                    ({signal.score_change > 0 ? `+${signal.score_change}` : signal.score_change} pt)
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {meaning && <p className="text-gray-700 dark:text-gray-300">{meaning}</p>}

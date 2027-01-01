@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { STUDY_GUIDES } from '../../lib/companyGuides'
 import { studyCounts, type CompanyStudy, type StudyReading, type StudyStatus } from '../../lib/companyStudy'
+import { buildGuideAnswers } from '../../lib/studyGuideAnswers'
 import type { Company } from '../../lib/types'
 import { errorMessage } from '../../lib/toast'
 import { TagBadge } from '../CompanyTags'
@@ -35,39 +36,64 @@ function Indicator({ reading, symbol }: { reading: StudyReading; symbol: string 
     if (known) known.tags.push(tag)
     else verdicts.set(verdict.why, { ...verdict, tags: [tag] })
   }
+  const verdictList = [...verdicts.values()]
+  const primaryStatus: StudyStatus = verdictList.some((v) => v.status === 'vigilance')
+    ? 'vigilance'
+    : verdictList.some((v) => v.status === 'bon')
+      ? 'bon'
+      : 'neutre'
+
   return (
-    <li className="grid gap-x-6 gap-y-2 py-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div>
-        <Link to={`/dictionnaire#${reading.id}`} className="text-sm text-ink-2 underline-offset-2 hover:underline" title="Voir la définition dans le dictionnaire">
+    <li className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface-2/40 p-3 text-sm transition-colors hover:border-gray-300 dark:hover:border-gray-700">
+      <div className="flex items-start justify-between gap-2">
+        <Link to={`/dictionnaire#${reading.id}`} className="min-w-0 text-xs font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline" title="Voir la définition dans le dictionnaire">
           {reading.label}
         </Link>
-        <p className="mt-0.5 text-lg font-semibold tabular-nums">{reading.value}</p>
-        {reading.detail && <p className="mt-0.5 text-xs text-ink-3">{reading.detail}</p>}
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${STATUS[primaryStatus].className}`}>
+          <span aria-hidden>{STATUS[primaryStatus].mark} </span>
+          {STATUS[primaryStatus].label}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <p className="text-base font-semibold tabular-nums text-ink">{reading.value}</p>
+        {reading.detail && <p className="text-[11px] text-ink-3">{reading.detail}</p>}
+      </div>
+
+      {verdictList.length > 0 && (
+        <div className="flex flex-col gap-1 text-xs text-ink-2">
+          {verdictList.map((v) => (
+            <p key={v.why} className="leading-snug">
+              {v.why}
+              {verdictList.length > 1 && <span className="text-ink-3"> ({v.tags.join(', ')})</span>}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+        {reading.guides.length > 0 ? (
+          <details className="w-full">
+            <summary className="cursor-pointer select-none text-ink-3 hover:text-ink">
+              Conseil{reading.guides.length > 1 ? 's' : ''} ({reading.guides.map((g) => g.tag).join(', ')})
+            </summary>
+            <div className="mt-1.5 flex flex-col gap-1 border-t border-line pt-1.5 text-xs text-ink-2">
+              {reading.guides.map((g) => (
+                <p key={g.code} className="leading-snug">
+                  <span className="font-medium text-ink">{g.tag} : </span>
+                  {g.hint}
+                </p>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <span />
+        )}
         {reading.tab !== 'etude' && (
-          <Link to={tabLink(symbol, reading)} className={`mt-1 inline-block text-xs ${linkClass}`}>
-            Voir dans « {TABS.find((t) => t.id === reading.tab)!.label} »
+          <Link to={tabLink(symbol, reading)} className={`ml-auto shrink-0 ${linkClass}`}>
+            {TABS.find((t) => t.id === reading.tab)!.label} →
           </Link>
         )}
-      </div>
-      <div className="flex flex-col gap-2 text-sm">
-        {[...verdicts.values()].map((v) => (
-          <p key={v.why} className="flex items-start gap-2">
-            <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${STATUS[v.status].className}`}>
-              <span aria-hidden>{STATUS[v.status].mark} </span>
-              {STATUS[v.status].label}
-            </span>
-            <span>
-              {v.why}
-              {verdicts.size > 1 && <span className="text-ink-3"> ({v.tags.join(', ')})</span>}
-            </span>
-          </p>
-        ))}
-        {reading.guides.map((g) => (
-          <p key={g.code} className="text-ink-2">
-            <span className="font-medium">{g.tag} : </span>
-            {g.hint}
-          </p>
-        ))}
       </div>
     </li>
   )
@@ -88,39 +114,41 @@ function Indicators({ study, symbol, loading }: { study: CompanyStudy; symbol: s
   const shown = known.filter((r) => filter === 'all' || statusOf(r) === filter)
   return (
     <Card title="Les indicateurs qui comptent pour cette société">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer les indicateurs">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrer les indicateurs">
         {choices.map((c) => (
           <button
             key={c.id}
             type="button"
             aria-pressed={filter === c.id}
             onClick={() => setFilter(c.id)}
-            className={`rounded-md border px-3 py-1.5 text-sm ${filter === c.id ? 'border-gray-900 font-semibold dark:border-gray-100' : 'border-line text-ink-2 hover:bg-surface-2'}`}
+            className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${filter === c.id ? 'border-gray-900 bg-gray-900 font-semibold text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900' : 'border-line text-ink-2 hover:bg-surface-2'}`}
           >
             {c.label} ({c.count})
           </button>
         ))}
       </div>
       {loading && <div className="mt-3"><LoadingState label="Des chiffres arrivent encore…" /></div>}
-      {shown.length === 0 && !loading && <p className="mt-4 text-sm text-ink-2">Aucun indicateur dans cette catégorie.</p>}
-      <ul className="mt-1 divide-y divide-line">
+      {shown.length === 0 && !loading && <p className="mt-3 text-sm text-ink-2">Aucun indicateur dans cette catégorie.</p>}
+      <ul className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {shown.map((r) => (
           <Indicator key={r.id} reading={r} symbol={symbol} />
         ))}
       </ul>
       {!loading && missing.length > 0 && (
-        <details className="mt-2 border-t border-line pt-3">
-          <summary className="cursor-pointer text-sm font-medium">À vérifier toi-même ({missing.length}) : pas de chiffre dans l’application</summary>
-          <ul className="mt-2 divide-y divide-line text-sm">
+        <details className="mt-3 border-t border-line pt-2.5">
+          <summary className="cursor-pointer text-xs font-medium text-ink-2 hover:text-ink">
+            À vérifier toi-même ({missing.length}) : pas de chiffre dans l’application
+          </summary>
+          <ul className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
             {missing.map((r) => (
-              <li key={r.id} className="py-2">
+              <li key={r.id} className="rounded-md border border-line bg-surface-2/30 px-2.5 py-2">
                 <Link to={`/dictionnaire#${r.id}`} className="font-medium underline-offset-2 hover:underline">
                   {r.label}
                 </Link>{' '}
-                : {r.missing}.{' '}
+                : <span className="text-ink-2">{r.missing}.</span>{' '}
                 {r.tab !== 'etude' && (
                   <Link to={tabLink(symbol, r)} className={linkClass}>
-                    Ouvrir « {TABS.find((t) => t.id === r.tab)!.label} »
+                    {TABS.find((t) => t.id === r.tab)!.label} →
                   </Link>
                 )}
               </li>
@@ -202,27 +230,27 @@ export function StudyGuidePanel({ company, data }: { company: Company; data: Stu
           </p>
         )}
         {accounts && (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3">
             {accounts.outdated && (
-              <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              <p className="rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
                 Le dernier exercice connu est celui de {accounts.annual.label} : ces chiffres ne disent peut-être plus rien de la société aujourd’hui.
               </p>
             )}
-            <div className="grid gap-6 xl:grid-cols-2">
+            <div className="grid gap-3 xl:grid-cols-2">
               <PeriodAccounts title={`Exercice ${accounts.annual.label}${accounts.norm ? ` (${accounts.norm})` : ''}`} period={accounts.annual} onOpen={setReportId} />
               {accounts.interim && (
                 <PeriodAccounts title={`Depuis : ${accounts.interim.label}`} period={accounts.interim} onOpen={setReportId} note="Une partie d’année ne se compare qu’à la même partie de l’année d’avant." />
               )}
             </div>
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
               <Link to={accountsLink} className={linkClass}>
-                Tous les ratios et la valorisation
+                Tous les ratios et la valorisation →
               </Link>
               <Link to={`${accountsLink}&vue=comparaison`} className={linkClass}>
-                Comparer les {accounts.years.length} exercices connus
+                Comparer les {accounts.years.length} exercices connus →
               </Link>
               <Link to={`${accountsLink}&vue=etats`} className={linkClass}>
-                États détaillés
+                États détaillés →
               </Link>
             </p>
           </div>
@@ -237,7 +265,7 @@ export function StudyGuidePanel({ company, data }: { company: Company; data: Stu
               <details key={tag.id} open={index === 0} className="py-3">
                 <summary className="cursor-pointer text-sm font-semibold">{tag.label}</summary>
                 <div className="mt-3">
-                  <StudyGuideContent guide={STUDY_GUIDES[tag.code]} withIndicators={false} />
+                  <StudyGuideContent guide={STUDY_GUIDES[tag.code]} withIndicators={false} answers={buildGuideAnswers(tag.code, study)} />
                 </div>
               </details>
             ))}

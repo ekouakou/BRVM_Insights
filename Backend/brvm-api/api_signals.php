@@ -215,10 +215,11 @@ class SignalsAPI {
             $companyId = $company[0]['id'];
         }
 
-        $date = $input['date'] ?? $this->getLatestIndicatorsDate($companyId);
+        $requestedDate = !empty($input['date']) ? $input['date'] : null;
+        $date = $requestedDate ? $this->getIndicatorsDateAtOrBefore($requestedDate) : $this->getLatestIndicatorsDate($companyId);
 
         if (!$date) {
-            throw new Exception("Aucun indicateur technique disponible pour cette entreprise");
+            throw new Exception("Aucun indicateur technique disponible pour cette entreprise à cette date");
         }
 
         $sql = "
@@ -247,14 +248,42 @@ class SignalsAPI {
         $rows = $this->crud->executeCustomQuery($sql, [$companyId, $date]) ?: [];
 
         if (empty($rows)) {
+            $fallbackDate = $this->getLatestIndicatorsDate($companyId);
+            if ($fallbackDate && $fallbackDate <= $date) {
+                $date = $fallbackDate;
+                $rows = $this->crud->executeCustomQuery($sql, [$companyId, $date]) ?: [];
+            }
+        }
+
+        if (empty($rows)) {
             throw new Exception("Aucun indicateur technique disponible pour cette entreprise à cette date");
         }
 
         $liquidityByCompany = (new MarketAnalytics($this->crud))->liquidityLabels();
+        $signal = $this->buildSignal($rows[0], $liquidityByCompany[$companyId] ?? null);
+        $signal['signal_date'] = $date;
+
+        $startDate = !empty($input['start_date']) ? $this->getIndicatorsDateAtOrBefore($input['start_date']) : null;
+        $signal['signal_date_start'] = $startDate;
+        $signal['score_start'] = null;
+        $signal['label_start'] = null;
+        $signal['score_change'] = null;
+
+        if ($startDate && $startDate !== $date) {
+            $startRows = $this->crud->executeCustomQuery($sql, [$companyId, $startDate]) ?: [];
+            if (!empty($startRows)) {
+                $startSignal = $this->buildSignal($startRows[0], $liquidityByCompany[$companyId] ?? null);
+                $signal['score_start'] = $startSignal['score'];
+                $signal['label_start'] = $startSignal['label'];
+                if ($signal['score'] !== null && $startSignal['score'] !== null) {
+                    $signal['score_change'] = $signal['score'] - $startSignal['score'];
+                }
+            }
+        }
 
         return [
             'success' => true,
-            'data' => $this->buildSignal($rows[0], $liquidityByCompany[$companyId] ?? null)
+            'data' => $signal
         ];
     }
 

@@ -8,9 +8,14 @@ import type { DashboardContext } from './useCompanyDashboard'
 /** Chiffres du bandeau résumé : toujours chargés, quel que soit l'onglet actif. */
 export function useBannerData({ companyId, companies, startDate, endDate }: DashboardContext) {
   const signalQuery = useQuery({
-    queryKey: ['dashboard-signal', companyId],
-    queryFn: () => callApi<CompanySignal>('api_signals.php', 'get', { company_id: companyId }),
-    enabled: !!companyId,
+    queryKey: ['dashboard-signal', companyId, startDate, endDate],
+    queryFn: () =>
+      callApi<CompanySignal>('api_signals.php', 'get', {
+        company_id: companyId,
+        start_date: startDate,
+        date: endDate,
+      }),
+    enabled: !!companyId && startDate <= endDate,
     meta: { silentError: true },
   })
 

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { callApi } from '../lib/apiClient'
 import { fmt, fmtCompact } from '../lib/format'
@@ -10,7 +10,7 @@ import { liquidityBadgeClass, pct } from '../components/company/dashboardFormat'
 import { NumberField } from '../components/NumberField'
 import { QueryState } from '../components/QueryState'
 import { TheoreticalValueTable } from '../components/TheoreticalValueTable'
-import { Card, InfoPanel, SearchableSelect, SortableTh, StatTile, Tabs } from '../components/ui'
+import { Card, InfoPanel, Modal, SearchableSelect, SortableTh, StatTile, Tabs } from '../components/ui'
 
 const TABS = [
   { id: 'valorisation', label: 'Valorisation' },
@@ -73,6 +73,7 @@ function Position({ position }: { position: HistoryPosition | null }) {
 
 function ValuationTab() {
   const [companyId, setCompanyId] = useState<number | null>(null)
+  const [modalCompanyId, setModalCompanyId] = useState<number | null>(null)
   const { sort, header } = useSort<'symbol' | 'sector' | 'per' | 'per_position' | 'per_vs_sector' | 'yield' | 'yield_position'>('per_position', 'asc')
   const overview = useQuery({
     queryKey: ['valuation-overview'],
@@ -93,6 +94,7 @@ function ValuationTab() {
     return [...(overview.data?.rows ?? [])].sort((a, b) => compareNullable(value(a), value(b), sort.dir))
   }, [overview.data, sort])
   const selected = companyId ?? rows[0]?.company_id ?? null
+  const modalRow = rows.find((r) => r.company_id === modalCompanyId) ?? null
 
   return (
     <>
@@ -112,6 +114,9 @@ function ValuationTab() {
         <p>
           Un PER bas n'est pas forcément une bonne affaire : le marché peut attendre une baisse des bénéfices, et le PER
           officiel repose sur le dernier exercice publié. Le secteur est résumé par sa médiane (3 titres au moins).
+        </p>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Astuce : clique sur une ligne du tableau pour ouvrir son analyse détaillée dans une fenêtre dédiée.
         </p>
       </InfoPanel>
       <QueryState query={overview} loadingLabel="Chargement des valorisations…" />
@@ -136,9 +141,22 @@ function ValuationTab() {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <tr key={r.company_id} className={`border-t border-gray-100 dark:border-gray-800 ${r.company_id === selected ? 'bg-gray-50 dark:bg-gray-900' : ''}`}>
+                    <tr
+                      key={r.company_id}
+                      onClick={() => { setCompanyId(r.company_id); setModalCompanyId(r.company_id) }}
+                      className={`cursor-pointer border-t border-gray-100 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-900/60 ${r.company_id === selected ? 'bg-gray-50 dark:bg-gray-900' : ''}`}
+                    >
                       <td className="py-2 pr-3">
-                        <button type="button" onClick={() => setCompanyId(r.company_id)} className="text-left hover:underline" title="Voir l'évolution">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setCompanyId(r.company_id)
+                            setModalCompanyId(r.company_id)
+                          }}
+                          className="text-left hover:underline"
+                          title="Ouvrir le détail de la valorisation"
+                        >
                           <span className="font-medium">{r.symbol}</span> <span className="text-gray-500 dark:text-gray-400">{r.name}</span>
                         </button>
                       </td>
@@ -166,7 +184,290 @@ function ValuationTab() {
           {selected !== null && <ValuationHistoryCharts companyId={selected} />}
         </>
       )}
+
+      {modalRow && (
+        <ValuationDetailModal
+          row={modalRow}
+          peers={rows.filter((r) => modalRow.sector !== null && r.sector === modalRow.sector)}
+          firstDate={overview.data?.first_date ?? null}
+          lastDate={overview.data?.last_date ?? null}
+          onSelectPeer={(id) => {
+            setCompanyId(id)
+            setModalCompanyId(id)
+          }}
+          onClose={() => setModalCompanyId(null)}
+        />
+      )}
     </>
+  )
+}
+
+function positionToneLabel(percentile: number, kind: 'per' | 'yield', value: number | null): { text: string; tone: 'positive' | 'negative' | 'default' } {
+  if (kind === 'per') {
+    if (value !== null && value > 50) {
+      return { text: 'PER très élevé (souvent lié à un bénéfice très faible)', tone: 'negative' }
+    }
+    if (percentile <= 25) return { text: 'Plutôt bas par rapport à son passé', tone: 'positive' }
+    if (percentile >= 75) return { text: 'Plutôt élevé par rapport à son passé', tone: 'negative' }
+    return { text: 'Dans sa moyenne habituelle', tone: 'default' }
+  }
+  if (percentile >= 75) return { text: 'Plutôt élevé par rapport à son passé', tone: 'positive' }
+  if (percentile <= 25) return { text: 'Plutôt bas par rapport à son passé', tone: 'negative' }
+  return { text: 'Dans sa moyenne habituelle', tone: 'default' }
+}
+
+function formatSectorGap(kind: 'per' | 'yield', value: number | null, sectorValue: number | null, vsSectorPercent: number | null | undefined) {
+  if (value === null || sectorValue === null || vsSectorPercent === undefined || vsSectorPercent === null) return null
+  if (Math.abs(vsSectorPercent) < 3) {
+    return { text: 'Proche du reste du secteur', tone: 'default' as const }
+  }
+  if (kind === 'per') {
+    if (vsSectorPercent > 0) {
+      const ratio = sectorValue > 0 ? value / sectorValue : null
+      const text = ratio !== null && ratio >= 2
+        ? `${fmt(ratio, 1)}× plus cher que le secteur (+${fmt(vsSectorPercent, 0)} %)`
+        : `${fmt(vsSectorPercent, 0)} % plus cher que le secteur`
+      return { text, tone: 'negative' as const }
+    }
+    return { text: `${fmt(Math.abs(vsSectorPercent), 0)} % moins cher que le secteur`, tone: 'positive' as const }
+  }
+  if (vsSectorPercent > 0) {
+    return { text: `${fmt(vsSectorPercent, 0)} % plus généreux que le secteur`, tone: 'positive' as const }
+  }
+  return { text: `${fmt(Math.abs(vsSectorPercent), 0)} % moins généreux que le secteur`, tone: 'negative' as const }
+}
+
+function MetricBreakdownCard({
+  title,
+  value,
+  unit = '',
+  position,
+  sectorValue,
+  sectorName,
+  vsSectorPercent,
+  kind,
+  explanation,
+}: {
+  title: string
+  value: number | null
+  unit?: string
+  position: HistoryPosition | null
+  sectorValue: number | null
+  sectorName: string | null
+  vsSectorPercent?: number | null
+  kind: 'per' | 'yield'
+  explanation: string
+}) {
+  const verdict = position ? positionToneLabel(position.percentile, kind, value) : null
+  const toneClass =
+    verdict?.tone === 'positive'
+      ? 'text-emerald-700 dark:text-emerald-400'
+      : verdict?.tone === 'negative'
+        ? 'text-red-700 dark:text-red-400'
+        : 'text-gray-700 dark:text-gray-300'
+  const gap = formatSectorGap(kind, value, sectorValue, vsSectorPercent)
+  const gapClass =
+    gap?.tone === 'positive'
+      ? 'text-emerald-700 dark:text-emerald-400'
+      : gap?.tone === 'negative'
+        ? 'text-red-700 dark:text-red-400'
+        : 'text-gray-600 dark:text-gray-400'
+
+  return (
+    <Card title={title}>
+      <div className="flex flex-col gap-3 text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-2xl font-semibold tabular-nums text-ink">
+            {value !== null ? `${fmt(value)}${unit}` : 'Non publié'}
+          </span>
+          {verdict && <span className={`text-xs font-medium ${toneClass}`}>{verdict.text}</span>}
+        </div>
+
+        <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">{explanation}</p>
+
+        {position ? (
+          <div className="space-y-1.5 rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-gray-800 dark:bg-gray-900/50">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-gray-700 dark:text-gray-300">Où se situe ce chiffre par rapport à son passé ?</span>
+              <span className="font-semibold tabular-nums">{position.percentile} %</span>
+            </div>
+            <div className="relative h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700">
+              <div
+                className="h-2 rounded-full bg-primary/30"
+                style={{ width: `${Math.max(0, Math.min(100, position.percentile))}%` }}
+              />
+              <span
+                className="absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-900 dark:bg-gray-100"
+                style={{ left: `${Math.max(0, Math.min(100, position.percentile))}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+              <span>Plus bas : {fmt(position.min)}{unit}</span>
+              <span>Milieu : {fmt(position.median)}{unit}</span>
+              <span>Plus haut : {fmt(position.max)}{unit}</span>
+            </div>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              Sur {position.sessions} jours de bourse observés, ce chiffre a été <strong>plus bas pendant {position.percentile} % des séances</strong> (et plus élevé pendant {100 - position.percentile} % du temps).
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-gray-500 dark:text-gray-400">Pas assez de données pour comparer ce chiffre à son passé.</p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2 text-xs dark:border-gray-800">
+          <span className="text-gray-500 dark:text-gray-400">
+            Niveau typique du secteur {sectorName ? `(${sectorName})` : ''} :
+            {' '}<strong className="tabular-nums text-ink">{sectorValue !== null ? `${fmt(sectorValue)}${unit}` : '—'}</strong>
+          </span>
+          {gap && <span className={`font-medium tabular-nums ${gapClass}`}>{gap.text}</span>}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function ValuationDetailModal({
+  row,
+  peers,
+  firstDate,
+  lastDate,
+  onSelectPeer,
+  onClose,
+}: {
+  row: ValuationOverview['rows'][number]
+  peers: ValuationOverview['rows']
+  firstDate: string | null
+  lastDate: string | null
+  onSelectPeer: (companyId: number) => void
+  onClose: () => void
+}) {
+  const sortedPeers = [...peers].sort((a, b) => compareNullable(a.per, b.per, 'asc'))
+  const perExplanation = row.per !== null
+    ? `Si l’entreprise gagne chaque année le même bénéfice qu’aujourd’hui, il faudrait environ ${fmt(row.per)} ans pour « rembourser » le prix de l’action. Plus ce nombre est petit, moins l’action est chère par rapport à ses gains.`
+    : "Ce chiffre n’est pas disponible dans les derniers bulletins officiels (bénéfice nul, perte ou donnée non publiée)."
+
+  const yieldExplanation = row.yield_percent !== null
+    ? `Si tu achètes l’action aujourd’hui, le dernier dividende net versé (sur les 15 derniers mois) te rapporte ${fmt(row.yield_percent)} % par an. Attention : un taux très élevé peut venir d’un versement exceptionnel ou d’une chute du prix de l’action.`
+    : "Aucun dividende récent (moins de 15 mois) n’a été publié pour cette entreprise dans les bulletins officiels."
+
+  const yieldVsSector = row.yield_percent !== null && row.sector_yield !== null && row.sector_yield > 0
+    ? ((row.yield_percent - row.sector_yield) / row.sector_yield) * 100
+    : null
+
+  return (
+    <Modal title={`${row.symbol} — ${row.name}`} onClose={onClose} wide>
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>Secteur : <strong className="text-ink">{row.sector ?? 'Non renseigné'}</strong></span>
+            {firstDate && lastDate && (
+              <span>Période analysée : <strong className="tabular-nums text-ink">{firstDate} → {lastDate}</strong></span>
+            )}
+          </div>
+          <Link
+            to={`/company?symbol=${row.symbol}&tab=synthese`}
+            className="font-medium text-ink underline underline-offset-2 hover:opacity-80"
+          >
+            Ouvrir la fiche entreprise →
+          </Link>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <MetricBreakdownCard
+            title="PER — Prix par rapport aux bénéfices"
+            value={row.per}
+            unit="×"
+            position={row.per_history}
+            sectorValue={row.sector_per}
+            sectorName={row.sector}
+            vsSectorPercent={row.per_vs_sector_percent}
+            kind="per"
+            explanation={perExplanation}
+          />
+          <MetricBreakdownCard
+            title="Rendement net (ce que rapporte le dividende)"
+            value={row.yield_percent}
+            unit=" %"
+            position={row.yield_history}
+            sectorValue={row.sector_yield}
+            sectorName={row.sector}
+            vsSectorPercent={yieldVsSector}
+            kind="yield"
+            explanation={yieldExplanation}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-ink">Évolution comparée au niveau typique du secteur</h3>
+          <ValuationHistoryCharts companyId={row.company_id} />
+        </div>
+
+        {sortedPeers.length > 0 && (
+          <Card title={`Comparer avec les autres titres du secteur (${row.sector})`}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-400 dark:border-gray-800 dark:text-gray-500">
+                    <th className="py-2 pr-3">Titre</th>
+                    <th className="py-2 pr-3 text-right">PER</th>
+                    <th className="py-2 pr-3 text-right">Vs secteur</th>
+                    <th className="py-2 text-right">Rendement net</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedPeers.map((peer) => {
+                    const isCurrent = peer.company_id === row.company_id
+                    return (
+                      <tr
+                        key={peer.company_id}
+                        className={`border-b border-gray-100 dark:border-gray-800 ${isCurrent ? 'bg-signal/10 font-semibold' : 'hover:bg-gray-50 dark:hover:bg-gray-900/60'}`}
+                      >
+                        <td className="py-1.5 pr-3">
+                          {isCurrent ? (
+                            <span>
+                              {peer.symbol} <span className="font-normal text-gray-500 dark:text-gray-400">{peer.name} (ce titre)</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onSelectPeer(peer.company_id)}
+                              className="text-left underline-offset-2 hover:underline"
+                              title={`Voir le détail de ${peer.symbol}`}
+                            >
+                              <span className="font-medium">{peer.symbol}</span> <span className="text-gray-500 dark:text-gray-400">{peer.name}</span>
+                            </button>
+                          )}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{peer.per !== null ? `${fmt(peer.per)}×` : '—'}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{pct(peer.per_vs_sector_percent, 0)}</td>
+                        <td className="py-1.5 text-right tabular-nums">{peer.yield_percent !== null ? `${fmt(peer.yield_percent)} %` : '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+              Niveau typique (médiane) du secteur {row.sector} : PER{' '}
+              <strong className="tabular-nums text-ink">{row.sector_per !== null ? `${fmt(row.sector_per)}×` : '—'}</strong> · Rendement net{' '}
+              <strong className="tabular-nums text-ink">{row.sector_yield !== null ? `${fmt(row.sector_yield)} %` : '—'}</strong>.
+              Clique sur un autre titre pour comparer son détail.
+            </p>
+          </Card>
+        )}
+
+        <div className="rounded-lg border border-gray-200 bg-gray-50/70 p-3 text-xs leading-relaxed text-gray-600 dark:border-gray-800 dark:bg-gray-900/50 dark:text-gray-400">
+          <p className="mb-1 font-semibold text-ink">À retenir avant de décider</p>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>Un <strong>PER bas</strong> ne veut pas toujours dire « bonne affaire » : vérifie aussi si les bénéfices montent ou baissent et si l’entreprise est endettée.</li>
+            <li>Un <strong>PER très élevé</strong> (comme 50× ou plus) signifie souvent que le bénéfice de l’année écoulée a été très faible, pas forcément que l’action est excellente.</li>
+            <li>Le <strong>PER affiché par la BRVM</strong> utilise le bénéfice de la dernière année publiée, pas une prévision future.</li>
+            <li>Un <strong>rendement très élevé</strong> peut venir d’un dividende exceptionnel (qui ne reviendra peut-être pas l’année prochaine) ou d’une baisse récente du cours.</li>
+            <li>Le <strong>niveau typique du secteur</strong> (la valeur du milieu, ou médiane) n’est affiché que s’il y a au moins 3 entreprises comparables.</li>
+          </ul>
+        </div>
+      </div>
+    </Modal>
   )
 }
 
